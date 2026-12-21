@@ -51,12 +51,14 @@ public static partial class ResourceSettlementCertification
                 row.ProtectionToken == token.Value ? row with { LeaseTickets = schedule == ResourceConfirmationCertification.Case.EmptyAlreadyConfirmed
                     ? [] : row.LeaseTickets.Where(ticket => ticket.PoolName == "X").ToArray() } : row).ToArray() };
             var expected = await f.VersionAsync();
+            // The historical lexical cache is partial. The provider checkpoint binding is intact.
+            var overlay = checkpoint with { Payload = modified.Serialize(), StreamVersion = new(expected.Value + 1) };
             Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
             {
                 StreamId = new(f.Owner), ExpectedVersion = expected,
                 Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),
                     InstanceId = f.Owner, CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = f.Clock.Now }],
-                Checkpoint = checkpoint with { Payload = modified.Serialize(), StreamVersion = new(expected.Value + 1) }
+                Checkpoint = overlay, OwnerProtectedHead = ProtectedPosition.From(overlay)
             }, f.Ct)).IsSuccess);
             Assert.Equal(schedule == ResourceConfirmationCertification.Case.EmptyAlreadyConfirmed ? 0 : 1,
                 ConfirmationLease(await f.CheckpointAsync(), token).LeaseTickets.Count);

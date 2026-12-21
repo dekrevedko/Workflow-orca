@@ -48,8 +48,11 @@ internal static class DurableScopedReservationRecovery
             var token = LeaseProtectionToken.Parse(obligation.ProtectionToken);
             await CloseAsync(closer, checkpoint.InstanceId, obligation.HolderKey, token, now, cancellationToken).ConfigureAwait(false);
             var receipt = (await pools.GetReleaseEvidenceAsync(token, cancellationToken).ConfigureAwait(false)).Value;
-            if (!receipt.HolderInstanceId.Equals(checkpoint.InstanceId) || receipt.HolderKey != obligation.HolderKey)
-                throw new InvalidOperationException("Lease closure receipt identifies another occurrence.");
+            if (!receipt.HolderInstanceId.Equals(checkpoint.InstanceId) || receipt.HolderKey != obligation.HolderKey ||
+                !token.Equals(receipt.ProtectionToken) || receipt.ConfirmationId is not null ||
+                receipt.ReleasedTickets.Count != 0 &&
+                !DurableLeaseGrantAuthority.IsCompleteGroup(checkpoint.InstanceId, obligation, receipt.ReleasedTickets))
+                throw new InvalidOperationException("Lease closure receipt conflicts with the pending reservation.");
 
             var closed = obligation with
             {
@@ -224,7 +227,10 @@ internal static class DurableScopedReservationRecovery
             var current = await events.LoadCheckpointAsync(id, cancellationToken).ConfigureAwait(false);
             if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) return;
             var checkpoint = current.Value;
-            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            // Discovery does not own the workflow. Unreadable candidates must
+            // neither authorize cleanup nor prevent the rest of the sweep.
+            var envelope = DurableCommitMaterializer.ReadPosition(id, checkpoint);
+            if (envelope is null) return;
             if (NeedsSettlement(checkpoint, envelope) || envelope.OwnedObligations.Any(o => NeedsClose(id, o)))
             {
                 // Take a grant only for discovered cleanup. Reload under it before
@@ -242,7 +248,11 @@ internal static class DurableScopedReservationRecovery
                     if (!latest.HasValue || latest.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
                         latest.Value.StreamVersion != checkpoint.StreamVersion) return false;
                     var position = latest.Value;
-                    var state = DurableExecutionEnvelopeV2.Deserialize(position.Payload);
+                    if (owner is not null &&
+                        !await owner.VerifyInheritedPositionAsync(position, cancellationToken).ConfigureAwait(false))
+                        return false;
+                    var state = DurableCommitMaterializer.ReadPosition(id, position);
+                    if (state is null) return false;
                     var now = await processor.DecisionTimeAsync(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
                     await SettleAsync(events, pools, position, now, cancellationToken).ConfigureAwait(false);
                     foreach (var obligation in state.OwnedObligations.Where(o => NeedsClose(id, o)))

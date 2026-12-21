@@ -197,7 +197,7 @@ public static partial class ResourceSettlementCertification
         var otherPath = Assert.Single(acquisitions, row => row != f.Lease.AuthoredPath);
         var modified = envelope with { OwnedObligations = envelope.OwnedObligations.Select(row => row.ObligationId == f.Lease.ObligationId ? row with { AuthoredPath = otherPath } : row).ToArray() };
         var command = CommandId.New(); var expectedPreparationW = await f.VersionAsync();
-        var prepared = await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        var prepared = await InstanceOwnerTests.AppendProtectedFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(f.Owner), ExpectedVersion = expectedPreparationW,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()), InstanceId = f.Owner,
@@ -235,7 +235,29 @@ public static partial class ResourceSettlementCertification
             if (actual.LeasePhase == "Quarantined") Assert.True(observed, "R07.NewQuarantineRequiresNativeEntryWitness:");
             if (observed) at = entry.At;
         }
-        Assert.Equal(JsonSerializer.Serialize(original with { LeasePhase = actual.LeasePhase, LeaseQuarantinedAt = at }), JsonSerializer.Serialize(actual));
+        // New dispatch observations are append-only. The post-join dependency
+        // may move to the parent without changing the original ticket owner.
+        var history = original.ProtectedEffects?.Observations ?? [];
+        var observedEffects = actual.ProtectedEffects?.Observations ?? [];
+        Assert.Equal(history, observedEffects.Take(history.Length));
+        Assert.Equal(observedEffects.Length, observedEffects.Select(o => o.Dispatch.DispatchId).Distinct().Count());
+        Assert.All(observedEffects, observation =>
+        {
+            Assert.NotEqual(Guid.Empty, observation.Dispatch.Correlation);
+            Assert.NotEqual(Guid.Empty, observation.Dispatch.DispatchId);
+            Assert.True(observation.Dispatch.Ordinal > 0);
+        });
+        if (actual.DependentFiberId is not null)
+        {
+            Assert.Equal("Quarantined", actual.LeasePhase);
+            Assert.False(string.IsNullOrWhiteSpace(actual.DependentFiberId));
+            if (actual.DependentFiberId == original.FiberId) Assert.Equal(original.ScopeId, actual.DependentScopeId);
+        }
+        Assert.Equal(JsonSerializer.Serialize(original with
+        {
+            LeasePhase = actual.LeasePhase, LeaseQuarantinedAt = at, ProtectedEffects = actual.ProtectedEffects,
+            DependentFiberId = actual.DependentFiberId, DependentScopeId = actual.DependentScopeId
+        }), JsonSerializer.Serialize(actual));
     }
     private static async Task AssertQuarantinedAsync(Fixture f)
     {

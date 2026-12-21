@@ -5,15 +5,15 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': '60079e48c19b57c0a979e08eaa777f3b0f3e7b3f203d8ccab9ab4eeb6a57878d',
-           'SqlServer': 'ca07b462d8e36ae6b85285b9b4409c5d908d29f635b016e03dc1629025ea78fd'}
+DIGESTS = {'PostgreSql': '1c23040bc7a6c8d6f891fb723990f958e66c4710f822745f63ebd7a5724aaf1a',
+           'SqlServer': 'ef7eaa4f46504502d892b21d9a4cade29f388cbb19f8c50a4e76791a64cb6e54'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': 'a01c662f1c88304180134ce30f7a4252710d36209df82e5b5a0387cd59e87563',
-            'SqlServer': 'f2189770b94fb46b6ca8a30959d6b89b57b52a90ad50f94587bfe1c28dfd3961'}
+CATALOGS = {'PostgreSql': 'dcdd36650a71c82a84636bd79563e52cbff0d01bd0f3a08d198e2aed7028528e',
+            'SqlServer': '300031d1b21d7f4872ddedeee3d42ca836e297f05a31a1bae9905dfac4e0602b'}
 
 
 def validate_workflow_catalog(catalog, binding, require, case):
@@ -33,6 +33,14 @@ def validate_workflow_catalog(catalog, binding, require, case):
 def validate_work_frame(frame, sql, origin, binding, completed, require):
     instance = origin['instanceId']
     def rows(key): return [json.loads(r) for r in frame[key]]
+    stores = rows('orcacore_execution_store')
+    authorities = rows('orcacore_instance_authority')
+    require(len(stores) == 1 and stores[0]['singleton'] is True and stores[0]['protocol'] == 2 and
+            uuid.UUID(stores[0]['incarnation']).int != 0, 'P03 execution store protocol mismatch')
+    require(len(authorities) == 1 and authorities[0]['instance_id'] == instance, 'P03 execution authority missing')
+    authority = json.loads(authorities[0]['payload'])
+    require(authority['Store'] == stores[0]['incarnation'] and authority['Instance'] == instance,
+            'P03 execution authority binding mismatch')
     if sql:
         # Logical slices are emitted from this very native document; bind both representations.
         documents = [r for r in rows('orcacore_provider_state') if r['state_key'] == 'workflow']
@@ -62,7 +70,6 @@ def validate_work_frame(frame, sql, origin, binding, completed, require):
                   'definitionVersion': 'definition_version', 'definitionFingerprint': 'definition_fingerprint', 'inputFingerprint': 'input_fingerprint',
                   'inputSchemaDigest': 'input_schema_digest', 'contractDigest': 'contract_digest'}
         require(rows('orcacore_start_idempotency') == [{native: binding[field] for field, native in fields.items()}], 'P03 native start binding mismatch')
-        authorities = rows('orcacore_instance_authority')
         key = f"{uuid.UUID(binding['definitionId']).hex}/{binding['definitionVersion']}"
         require(len(authorities) == 1 and authorities[0]['instance_id'] == instance and
                 authorities[0]['worker_definition'] == key and
@@ -115,6 +122,8 @@ def validate_initialization_output(text, provider, name, require):
         for field in ['definitionId', 'definitionVersion', 'definitionFingerprint', 'inputFingerprint', 'inputSchemaDigest', 'contractDigest']:
             require(origin[field] == binding[field] == seed_binding[field], 'P03 original start binding mismatch')
         require(origin['inputPayload'] == base64.b64encode(b'41').decode() and origin['inputFingerprint'] == hashlib.sha256(b'41').hexdigest().upper(), 'P03 original input mismatch')
+        require(seed['orcacore_execution_store'] == recovered['orcacore_execution_store'],
+                'P03 execution store changed during recovery')
         validate_work_frame(seed, sql, origin, seed_binding, False, require)
         validate_work_frame(recovered, sql, origin, binding, True, require)
         write, final = data['outbox'], data['finalContinuation']

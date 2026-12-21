@@ -79,7 +79,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R04-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == 'a2267aed87bdf713748e5236b2711aae5c46f056c4b6bf2571cd7c62ac8b1940'
+    assert sha(registry.read_bytes()) == '271a3e25c6ac84f96786bb1dfa39f8b09338052deb9577ad5ac729b3e7bc8691'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}

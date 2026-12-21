@@ -15,7 +15,7 @@ begin
         raise exception 'Restore target is not isolated';
     end if;
     lock table drill.orcacore_execution_store, drill.orcacore_instance_authority in access exclusive mode;
-    select incarnation into strict original from drill.orcacore_execution_store where protocol = 1;
+    select incarnation into strict original from drill.orcacore_execution_store where protocol = 2;
     if original = replacement or not exists (select 1 from drill.orcacore_instance_authority)
        or exists (select 1 from drill.orcacore_instance_authority
                   where (payload::jsonb->>'Store')::uuid is distinct from original
@@ -30,7 +30,8 @@ begin
         select instance_id, (payload::jsonb->>'Epoch')::bigint > 0 and
                not (payload::jsonb->>'Purged')::boolean and
                (not (payload::jsonb->>'Terminal')::boolean or
-                (payload::jsonb->>'CleanupPending')::boolean) as due
+                (payload::jsonb->>'CleanupPending')::boolean or
+                 jsonb_array_length(payload::jsonb->'PendingConfirmations') > 0) as due
         from drill.orcacore_instance_authority
     )
     update drill.orcacore_instance_authority a
@@ -48,4 +49,4 @@ begin
 end
 $rotation$;
 commit;
-select incarnation from drill.orcacore_execution_store where protocol = 1;
+select incarnation from drill.orcacore_execution_store where protocol = 2;

@@ -66,11 +66,13 @@ public sealed class DurableWorkerControlTests
                 }).ToArray()
             };
             await using var writer = await DurableInstanceOwner.TryTakeAsync(processor.Runtime, id, InstanceControl.None, token);
+            // Isolate the wait proof fault from a damaged checkpoint binding.
+            var altered = checkpoint with { Payload = changed.Serialize() };
             (await store.AppendAsync(new ProviderCommitBatch
             {
-                Owner = writer!.Grant,
+                Owner = writer!.Grant, OwnerProtectedHead = ProtectedPosition.From(altered),
                 StreamId = new WorkflowStreamId(id), ExpectedVersion = checkpoint.StreamVersion,
-                Checkpoint = checkpoint with { Payload = changed.Serialize() }
+                Checkpoint = altered
             }, token)).IsSuccess.Should().BeTrue();
         }
 

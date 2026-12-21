@@ -495,3 +495,7 @@ Expose aggregate eligible and deferred backlog, oldest age, capacity failures, r
 ### OB-091 Dead-letter evidence
 
 Record an immutable operational audit with trusted actor and time, scope, action, delivery, episode, request identity, expected and resulting revisions, bounded reason and outcome as applicable. Audit denied access and privileged inspection without leaking sensitive data. Exclude payloads and raw exception text from normal results, logs, audit and labels. Report open count, oldest age and outcomes by bounded reason, direction and disposition separately from unsupported-worker and unmatched-event backlog under OB-090.
+
+### OB-092 Protected disposition evidence
+
+Report pending and blocked duties, oldest age, reconciliation attempts, latency and disposition transitions by bounded provider, purpose, reason and result. Distinguish a pending close, inconsistent evidence, outstanding physical invocation and externally uncertain effect. Preserve existing capacity and quarantine observations. Do not charge business, delivery or poison budgets for repair deferrals. Keep high-cardinality identities outside metrics. Restrict exact occurrence, ticket, evidence, dispatch, election, intent and revision correlations to authorized redacted diagnostics. Exclude business payloads, credentials and raw exception text. Audit privileged access, denials and every repair transition with actor, provider time, scope, reason, original and resulting revision and outcome. Retain audit evidence through the governing recovery and retention windows.

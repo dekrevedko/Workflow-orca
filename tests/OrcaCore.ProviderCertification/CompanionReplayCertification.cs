@@ -96,7 +96,17 @@ public static class CompanionReplayCertification
         await using var next = Owner(createProvider, definition, clock, jobs, "continuation");
         var reopened = await Definition(next, definition).GetInstanceAsync(instance, token);
         var pools = next.GetRequiredService<IResourcePoolStore>();
-        await DriveUntilAsync(next, instance, async () => (await pools.GetPoolAsync(Pool.Value, token)).Value.QueuedWaiters.Count > 0, token);
+        // A dependent loop visit must stop before queuing against its own prior reservation.
+        var events = next.GetRequiredService<IWorkflowEventStore>();
+        async Task<DurableExecutionEnvelopeV2> ReadAsync() =>
+            DurableExecutionEnvelopeV2.Deserialize((await events.LoadCheckpointAsync(instance, token)).Value.Payload);
+        await DriveUntilAsync(next, instance, async () => (await ReadAsync()).Fibers.Any(
+            f => f.Blocked?.Reason == DurableFiberBlockedReason.Predecessor), token);
+        var blocked = await ReadAsync();
+        var predecessor = Assert.Single(blocked.Fibers, f => f.Blocked?.Reason == DurableFiberBlockedReason.Predecessor);
+        var detached = Assert.Single(blocked.OwnedObligations, o => o.LeasePhase == "Quarantined");
+        Assert.Equal(detached.ObligationId, predecessor.Blocked!.ObligationId);
+        Assert.Equal(firstJob.Protection, detached.ProtectionToken);
         var firstHistory = await HistoryAsync(next, instance, token);
         var firstMatch = Assert.Single(firstHistory.OfType<WorkflowWaitMatchedEvent>());
         Assert.Equal(accepted!.Event, firstMatch.MatchedEventId);
@@ -115,7 +125,11 @@ public static class CompanionReplayCertification
         var beforeConfirmation = (await pools.GetPoolAsync(Pool.Value, token)).Value;
         var oldTicket = Assert.Single(beforeConfirmation.HeldTickets);
         Assert.Equal(instance, oldTicket.HolderInstanceId);
-        Assert.NotEqual(oldTicket.HolderKey, Assert.Single(beforeConfirmation.QueuedWaiters).HolderKey);
+        Assert.Empty(beforeConfirmation.QueuedWaiters);
+        Assert.Equal(detached.HolderKey, oldTicket.HolderKey);
+        var retainedTicket = Assert.Single(detached.LeaseTickets);
+        Assert.Equal(oldTicket.TicketId, Guid.Parse(retainedTicket.TicketId));
+        Assert.Equal(oldTicket.ProviderGeneration, retainedTicket.ProviderGeneration);
         Assert.Equal(2, jobs.Attempts.Count);
         Assert.Single(jobs.Created);
         var terminalJob = jobs.Get(firstJob.Uid);
@@ -147,6 +161,7 @@ public static class CompanionReplayCertification
         Assert.Equal(first.Job.Protection, replay.Job.Protection);
         Assert.Equal(first.Job.Spec, replay.Job.Spec);
         Assert.Equal([1, 2], new[] { first.Attempt, replay.Attempt });
+        Assert.NotEqual(first.Job.Protection, subsequent.Job.Protection);
         Assert.NotEqual(first.Job.Operation, subsequent.Job.Operation);
         Assert.NotEqual(first.Job.Uid, subsequent.Job.Uid);
         Assert.Equal(1, subsequent.Attempt);
@@ -165,6 +180,12 @@ public static class CompanionReplayCertification
         Assert.Equal([firstJob.Uid, subsequent.Job.Uid], jobs.Validations);
         Assert.Single(history.OfType<WorkflowStartedEvent>());
         Assert.Single(history.OfType<WorkflowCompletedEvent>());
+        var remaining = (await pools.GetPoolAsync(Pool.Value, token)).Value;
+        Assert.Empty(remaining.HeldTickets);
+        Assert.Empty(remaining.QueuedWaiters);
+        var normal = (await pools.GetReleaseEvidenceAsync(LeaseProtectionToken.Parse(subsequent.Job.Protection), token)).Value;
+        Assert.Null(normal.ConfirmationId);
+        Assert.NotEqual(oldTicket.TicketId, Assert.Single(normal.ReleasedTickets).TicketId);
     }
 
     private static ServiceProvider Owner(Func<IServiceCollection> createProvider, DurableWorkflowDefinition<int, int> definition,
@@ -173,6 +194,8 @@ public static class CompanionReplayCertification
         var services = createProvider();
         services.AddSingleton<TimeProvider>(clock.TimeProvider);
         services.AddSingleton(jobs);
+        services.AddSingleton<IProtectedEffectReader>(jobs);
+        services.AddSingleton(new ProtectedEffectPolicy(typeof(Submit), jobs.Issuer, typeof(Validate)));
         services.AddSingleton(new Boot(boot));
         services.AddTransient<Submit>();
         services.AddTransient<Validate>();
@@ -246,8 +269,35 @@ public static class CompanionReplayCertification
     private sealed record SubmitAttempt(string Host, int Attempt, Job Job);
     private sealed record WatchResponse(EventId Event, WorkflowEventAcceptanceResult Outcome, InboxRecordState InboxState);
 
-    private sealed class JobApi
+    private sealed class JobApi : IProtectedEffectReader
     {
+        public ProtectedEffectIssuer Issuer { get; } = new("companion-replay", 1, "job-status-v1");
+        private readonly Dictionary<Guid, string> submissions = [];
+        private readonly Dictionary<Guid, string> validations = [];
+
+        public ValueTask<ProtectedEffectEvidence?> ReadAsync(ProtectedEffectQuery query, CancellationToken ct)
+        {
+            if (!query.Failed && query.Submission is null && submissions.TryGetValue(query.Correlation, out var uid))
+                return new(new ProtectedEffectEvidence(Issuer, query.Correlation, query.OccurrenceDigest,
+                    ProtectedEffectVerdict.Accepted, uid + "-accepted", $"jobs/{uid}/accepted", uid));
+            if (!query.Failed && query.Submission is { } prior && submissions.TryGetValue(prior.Correlation, out uid)
+                && prior.ExternalIncarnation == uid && validations.GetValueOrDefault(query.Correlation) == uid
+                && Get(uid).CompletedAt is not null)
+                return new(new ProtectedEffectEvidence(Issuer, query.Correlation, query.OccurrenceDigest,
+                    ProtectedEffectVerdict.Terminal, uid + "-done", $"jobs/{uid}/complete", uid, prior.Correlation));
+            return new((ProtectedEffectEvidence?)null);
+        }
+
+        internal void Validate(TerminalReport report)
+        {
+            var job = Get(report.Uid);
+            Assert.Equal(job.Protection, report.Protection);
+            Assert.Equal(job.Operation, report.Operation);
+            Assert.NotNull(job.CompletedAt);
+            validations.Add(ProtectedEffectQuery.CurrentCorrelation, job.Uid);
+            Validations.Add(job.Uid);
+        }
+
         private readonly Dictionary<string, Job> byOperation = new(StringComparer.Ordinal);
         internal List<SubmitAttempt> Attempts { get; } = [];
         internal List<Job> Created { get; } = [];
@@ -267,6 +317,7 @@ public static class CompanionReplayCertification
             Assert.Equal(protection, job.Protection);
             Attempts.Add(new SubmitAttempt(boot, attempt, job));
             if (created && Created.Count == 1) throw new IOException("The Job was created but the submit response was lost.");
+            submissions.Add(ProtectedEffectQuery.CurrentCorrelation, job.Uid);
             return job;
         }
 
@@ -299,8 +350,7 @@ public static class CompanionReplayCertification
             Assert.Equal(context.State.Uid, report.Uid);
             Assert.Equal(context.State.Operation, report.Operation);
             Assert.Equal(context.ResourceLease!.ProtectionToken.Value, report.Protection);
-            Assert.NotNull(jobs.Get(report.Uid).CompletedAt);
-            jobs.Validations.Add(report.Uid);
+            jobs.Validate(report);
             context.ReplaceState(context.State with { Occurrence = context.State.Occurrence + 1 });
             return ValueTask.FromResult<StepResult>(new StepResult.Completed());
         }

@@ -17,8 +17,35 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
     // A returned protected root failure is elected before the exact ticket
     // release. Its runnable position owns only the outstanding cleanup.
     internal static bool HasPendingFailure(DurableExecutionEnvelopeV2 envelope) =>
+        envelope.PendingRegistrationFailure is not null ||
         envelope.Fibers.Any(fiber => fiber.FiberId == envelope.RootFiberId &&
-            fiber.Phase == DurableFiberPhase.Runnable && fiber.Failure is not null && !fiber.AttemptInFlight);
+            (fiber.Phase == DurableFiberPhase.Runnable ||
+             fiber.Blocked?.Reason == DurableFiberBlockedReason.Settlement) &&
+            fiber.Failure is not null && !fiber.AttemptInFlight);
+
+    // A missing binding is valid only for a readable, unprotected position.
+    // Invalid persisted identifiers can fail in their converters before the
+    // serializer constructs the envelope.
+    internal static DurableExecutionEnvelopeV2? ReadPosition(InstanceId instance, CheckpointWrite checkpoint)
+    {
+        if (!instance.Equals(checkpoint.InstanceId) ||
+            checkpoint.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
+        try
+        {
+            var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+            return instance.Equals(envelope.InstanceId) && envelope.PlanBinding is not null &&
+                envelope.Fibers is { } fibers && !fibers.Contains(null) &&
+                envelope.OwnedObligations is { } leases && !leases.Contains(null) ? envelope : null;
+        }
+        catch (Exception error) when (error is JsonException or FormatException or ArgumentException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    internal static bool RequiresProtectedPosition(DurableExecutionEnvelopeV2? position) =>
+        position is not null && (position.PlanBinding?.ProtectedPolicyDigest is not null ||
+            position.OwnedObligations.Any(o => o.Kind == DurableOwnedObligationKind.Resource && o.ProtectionToken is not null));
 
     internal ProviderCommitBatch CreateBatch(
         InstanceId instanceId,
@@ -55,11 +82,31 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
             OwnerCleanupPending = position is not null &&
                 DurableScopedReservationRecovery.NeedsSettlement(decision.Checkpoint!, position) ? true : null,
             OwnerDecision = DurableInstanceOwner.For(instanceId)?.Decision,
+            OwnerProtectedHead = RequiresProtectedPosition(position)
+                ? ProtectedPosition.From(decision.Checkpoint!) : null,
+            OwnerVerifiedSettlements = DurableInstanceOwner.For(instanceId)?.VerifiedSettlements,
+            OwnerConfirmedTokens = position?.OwnedObligations
+                .Where(o => o.LeasePhase == "Released" && o.AcceptedConfirmationId is not null)
+                .Select(o => o.ProtectionToken!).ToArray(),
+            OwnerSettlementIntents = position?.OwnedObligations.Where(o => o.Settlement is not null)
+                .Select(o => o.Settlement!.IntentId).ToArray(),
+            // Terminal checkpoint repair retains the historical blocked fibers,
+            // but their completed workflow has no predecessor left to resume.
+            OwnerAwaitingRelease = decision.Checkpoint is { } current && !DurableScopedReservationRecovery.IsTerminal(current) &&
+                position?.Fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Predecessor) == true,
             OwnerFailureElected = position is not null && HasPendingFailure(position),
             OwnerCurrentAttempts = position?.Fibers
-                .Where(fiber => fiber.AttemptInFlight && fiber.LogicalOperationKey is not null)
-                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => new AttemptPosition(
-                    position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline), StringComparer.Ordinal),
+                .Where(fiber => (fiber.AttemptInFlight || fiber.RetryAttempt > 1) && fiber.LogicalOperationKey is not null)
+                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => fiber.AttemptInFlight
+                    ? new AttemptPosition(position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline)
+                    {
+                        DispatchAdmitted = DurableInstanceOwner.For(instanceId)?.ProtectedAdmission == fiber.LogicalOperationKey
+                            ? false : null
+                    }
+                    // Retain the exact preceding admission through timer wakeups and
+                    // capacity waits. Eligibility alone grants no dispatch authority.
+                    : new AttemptPosition(position.ContinueAsNewGeneration, fiber.RetryAttempt - 1, null)
+                        { AwaitingRetry = true }, StringComparer.Ordinal),
             InboxOperations = CreateInboxOperations(inboxDelivery, decision),
             InboxRouteMutations = inboxDelivery?.Match?.RouteRevisions
                 .Select(revision => new InboxRouteMutation(revision.Route, revision.Revision))

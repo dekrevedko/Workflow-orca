@@ -124,10 +124,12 @@ internal sealed class DurableDefinitionRegistry
 
         var key = new DurableDefinitionKey(definition.DefinitionId, definition.DefinitionVersion);
         var plan = definition.CompiledPlan;
+        string? policy = null;
         if (Contracts is { } contracts)
         {
-            var candidate = new WorkflowContractCandidate(key.DefinitionId.Value,
-                key.DefinitionVersion.Value, plan.Fingerprint, plan.Contracts);
+            var candidate = contracts.Effects.Bind(new WorkflowContractCandidate(key.DefinitionId.Value,
+                key.DefinitionVersion.Value, plan.Fingerprint, plan.Contracts), definition);
+            policy = candidate.ProtectedPolicyDigest;
             if (!contracts.Set.Contains(candidate) && contracts.Set.Bind([candidate]) is { } conflict)
                 throw new InvalidOperationException(conflict.Diagnostic);
         }
@@ -138,7 +140,7 @@ internal sealed class DurableDefinitionRegistry
         // workflows (including adversarial runtime-shape certification fixtures).
         var dagBinding = initializers is [{ InputType: { } inputType }] && endings.Length == 1
             ? new DurableDagDefinitionBinding(fingerprint, inputType, endings[0].OutputType,
-                endings[0].OutputSchemaIdentity, plan.Contracts.Digest)
+                endings[0].OutputSchemaIdentity, plan.Contracts.Digest) { ProtectedPolicyDigest = policy }
             : null;
         var registered = new RegisteredDefinition(
             definition,
@@ -146,6 +148,7 @@ internal sealed class DurableDefinitionRegistry
             typeof(TState),
             fingerprint,
             dagBinding,
+            policy,
             initializers is [var init] ? init.InputType : null,
             DurableDriverCatalog.CreateExecutor(
                 definition,
@@ -267,6 +270,7 @@ internal sealed class DurableDefinitionRegistry
                 registered.Fingerprint)
             {
                 InputType = registered.InputType,
+                ProtectedPolicyDigest = registered.ProtectedPolicyDigest,
                 ContractDigest = WorkflowContractSet.Manifest(registered.Definition).Digest
             }
             : null;
@@ -291,6 +295,7 @@ internal sealed class DurableDefinitionRegistry
         Type StateType,
         string Fingerprint,
         DurableDagDefinitionBinding? DagBinding,
+        string? ProtectedPolicyDigest,
         Type? InputType,
         IDurableDriverExecutor Executor);
 }
@@ -316,11 +321,13 @@ internal sealed record DurableRegisteredDefinitionBinding(
     string Fingerprint)
 {
     internal Type? InputType { get; init; }
+    internal string? ProtectedPolicyDigest { get; init; }
     internal string? ContractDigest { get; init; }
 }
 
 internal sealed record DurableDagDefinitionBinding(string Fingerprint, Type InputType, Type? OutputType,
     string? OutputSchemaIdentity, string ContractDigest)
 {
+    internal string? ProtectedPolicyDigest { get; init; }
     internal string ChildFingerprint { get; } = DefinitionFingerprint.ForDagChild(Fingerprint, ContractDigest).Value;
 }

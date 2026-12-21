@@ -55,6 +55,9 @@ public sealed record StartWorkflowCommand : WorkflowCommand
     /// <summary>Identifies the exact role-labelled contract at admission.</summary>
     public string? ContractDigest { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? ProtectedPolicyDigest { get; init; }
+
     /// <summary>
     /// Gets the content type of the serialized start input, when the driver starts the instance.
     /// </summary>

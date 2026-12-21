@@ -374,6 +374,7 @@ type public sealed class OrcaCore.Abstractions.Durable.DurableExecutionEnvelopeV
   property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] WorkflowDeadline { get:public; init:public }
   property [System.Private.CoreLib]System.String! RootFiberId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   property [System.Private.CoreLib]System.String! StateContentType { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.String? PendingRegistrationFailure { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public enum OrcaCore.Abstractions.Durable.DurableExecutionScopeKind : [System.Private.CoreLib]System.Int32
   field public [System.Private.CoreLib]System.Int32 value__
   field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableExecutionScopeKind ForEach = 2
@@ -421,9 +422,11 @@ type public sealed class OrcaCore.Abstractions.Durable.DurableFiberBlock interfa
   property [System.Private.CoreLib]System.String! ObligationId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
 type public enum OrcaCore.Abstractions.Durable.DurableFiberBlockedReason : [System.Private.CoreLib]System.Int32
   field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberBlockedReason Predecessor = 6
   field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberBlockedReason Resource = 3
   field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberBlockedReason Retry = 4
   field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberBlockedReason Scope = 2
+  field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberBlockedReason Settlement = 5
   field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberBlockedReason Timer = 1
   field public const [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberBlockedReason Wait = 0
 type public sealed class OrcaCore.Abstractions.Durable.DurableFiberFailure interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableFiberFailure~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0), [System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
@@ -540,6 +543,25 @@ type public sealed class OrcaCore.Abstractions.Durable.DurableForEachScopeState 
   property [System.Private.CoreLib]System.Int32 NextAdmissionOffset { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   property [System.Private.CoreLib]System.String! FailurePolicy { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   property [System.Private.CoreLib]System.String! JoinPolicy { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+type public sealed class OrcaCore.Abstractions.Durable.DurableLeaseSettlement interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0), [System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  ctor public .ctor() attributes [[System.Private.CoreLib]System.ObsoleteAttribute("Constructors of types with required members are not supported in this version of your compiler.", true)]
+  method public <Clone>$() -> [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement!
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.DateTimeOffset ElectedAt { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.Guid IntentId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.Guid Store { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.Int64 ControlRevision { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.Int64 Generation { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.Int64 Position { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] Attempt { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Instruction { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.String! Purpose { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [System.Private.CoreLib]System.String? Operation { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public sealed class OrcaCore.Abstractions.Durable.DurableLeaseTicketState interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseTicketState~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0), [System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   ctor public .ctor() attributes [[System.Private.CoreLib]System.ObsoleteAttribute("Constructors of types with required members are not supported in this version of your compiler.", true)]
   method public <Clone>$() -> [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseTicketState!
@@ -571,7 +593,9 @@ type public sealed class OrcaCore.Abstractions.Durable.DurableOwnedObligationSta
   method public virtual sealed Equals([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableOwnedObligationState? other) -> [System.Private.CoreLib]System.Boolean
   operator public static op_Equality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableOwnedObligationState? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableOwnedObligationState? right) -> [System.Private.CoreLib]System.Boolean
   operator public static op_Inequality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableOwnedObligationState? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableOwnedObligationState? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseSettlement? Settlement { get:public; init:public }
   property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableOwnedObligationKind Kind { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
+  property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory? ProtectedEffects { get:public; init:public }
   property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableLeaseTicketState!]! LeaseTickets { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
   property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore]OrcaCore.Abstractions.Providers.ResourcePoolRequirement!]! LeaseRequirements { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
   property [System.Private.CoreLib]System.Int64 RegistrationSequence { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
@@ -582,6 +606,8 @@ type public sealed class OrcaCore.Abstractions.Durable.DurableOwnedObligationSta
   property [System.Private.CoreLib]System.String! ObligationId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1), [System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   property [System.Private.CoreLib]System.String? AcceptedConfirmationId { get:public; init:public }
   property [System.Private.CoreLib]System.String? AuthoredPath { get:public; init:public }
+  property [System.Private.CoreLib]System.String? DependentFiberId { get:public; init:public }
+  property [System.Private.CoreLib]System.String? DependentScopeId { get:public; init:public }
   property [System.Private.CoreLib]System.String? HolderKey { get:public; init:public }
   property [System.Private.CoreLib]System.String? InstructionId { get:public; init:public }
   property [System.Private.CoreLib]System.String? LeasePhase { get:public; init:public }
@@ -613,6 +639,60 @@ type public sealed class OrcaCore.Abstractions.Durable.DurablePlanBinding interf
   property [System.Private.CoreLib]System.String! CompilerProfileId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   property [System.Private.CoreLib]System.String! PlanFingerprint { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   property [System.Private.CoreLib]System.String? ContractDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? ProtectedPolicyDigest { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+type public sealed class OrcaCore.Abstractions.Durable.DurableProtectedDispatch interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Guid Store, [System.Private.CoreLib]System.Guid Boot, [System.Private.CoreLib]System.Int64 Epoch, [System.Private.CoreLib]System.Int64 Revision, [System.Private.CoreLib]System.Int64 ControlRevision, [System.Private.CoreLib]System.Guid DispatchId, [System.Private.CoreLib]System.Guid Correlation, [System.Private.CoreLib]System.String! Operation, [System.Private.CoreLib]System.Int32 Ordinal, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] Deadline, [System.Private.CoreLib]System.String! OccurrenceDigest)
+  method public <Clone>$() -> [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch!
+  method public Deconstruct(out [System.Private.CoreLib]System.Guid Store, out [System.Private.CoreLib]System.Guid Boot, out [System.Private.CoreLib]System.Int64 Epoch, out [System.Private.CoreLib]System.Int64 Revision, out [System.Private.CoreLib]System.Int64 ControlRevision, out [System.Private.CoreLib]System.Guid DispatchId, out [System.Private.CoreLib]System.Guid Correlation, out [System.Private.CoreLib]System.String! Operation, out [System.Private.CoreLib]System.Int32 Ordinal, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] Deadline, out [System.Private.CoreLib]System.String! OccurrenceDigest) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Guid Boot { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Correlation { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid DispatchId { get:public; init:public }
+  property [System.Private.CoreLib]System.Guid Store { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 Ordinal { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 ControlRevision { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 Epoch { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 Revision { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.DateTimeOffset] Deadline { get:public; init:public }
+  property [System.Private.CoreLib]System.String! OccurrenceDigest { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Operation { get:public; init:public }
+type public sealed class OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation![]! Observations, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation![]! PendingExternalWork)
+  method public <Clone>$() -> [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory!
+  method public Deconstruct(out [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation![]! Observations, out [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation![]! PendingExternalWork) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedEffectHistory? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation![]! Observations { get:public; init:public }
+  property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation![]! PendingExternalWork { get:public; init:public }
+type public sealed class OrcaCore.Abstractions.Durable.DurableProtectedObservation interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch! Dispatch, [System.Private.CoreLib]System.String! Issuer, [System.Private.CoreLib]System.Int32 Version, [System.Private.CoreLib]System.String! PolicyDigest, [System.Private.CoreLib]System.String! Verdict, [System.Private.CoreLib]System.String? EvidenceId attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], [System.Private.CoreLib]System.String? Reference attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], [System.Private.CoreLib]System.String? ExternalIncarnation attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] SubmissionCorrelation = null, [System.Private.CoreLib]System.String? ValidationPath = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)])
+  method public <Clone>$() -> [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation!
+  method public Deconstruct(out [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch! Dispatch, out [System.Private.CoreLib]System.String! Issuer, out [System.Private.CoreLib]System.Int32 Version, out [System.Private.CoreLib]System.String! PolicyDigest, out [System.Private.CoreLib]System.String! Verdict, out [System.Private.CoreLib]System.String? EvidenceId attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], out [System.Private.CoreLib]System.String? Reference attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], out [System.Private.CoreLib]System.String? ExternalIncarnation attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] SubmissionCorrelation, out [System.Private.CoreLib]System.String? ValidationPath attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation? left, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedObservation? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableProtectedDispatch! Dispatch { get:public; init:public }
+  property [System.Private.CoreLib]System.Int32 Version { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Guid] SubmissionCorrelation { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Issuer { get:public; init:public }
+  property [System.Private.CoreLib]System.String! PolicyDigest { get:public; init:public }
+  property [System.Private.CoreLib]System.String! Verdict { get:public; init:public }
+  property [System.Private.CoreLib]System.String? EvidenceId { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? ExternalIncarnation { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? Reference { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.String? ValidationPath { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public sealed class OrcaCore.Abstractions.Durable.DurableSubscription interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableSubscription~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.String! Name, [System.Private.CoreLib]System.String? Correlation attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], [System.Private.CoreLib]System.String! BindingDigest, [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableSubscriptionMember![]! Members)
   method public <Clone>$() -> [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.DurableSubscription!
@@ -707,6 +787,7 @@ type public sealed class OrcaCore.Abstractions.Durable.StartWorkflowCommand : [O
   property [System.Private.CoreLib]System.String? InputContentType { get:public; init:public }
   property [System.Private.CoreLib]System.String? InputFingerprint { get:public; init:public }
   property [System.Private.CoreLib]System.String? InputSchemaDigest { get:public; init:public }
+  property [System.Private.CoreLib]System.String? ProtectedPolicyDigest { get:public; init:public }
   property [System.Private.CoreLib]System.Type! EqualityContract { get:protected override } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
 type public sealed class OrcaCore.Abstractions.Durable.TerminateWorkflowCommand : [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.WorkflowCommand~ interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.TerminateWorkflowCommand~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor() attributes [[System.Private.CoreLib]System.ObsoleteAttribute("Constructors of types with required members are not supported in this version of your compiler.", true)]
@@ -942,6 +1023,7 @@ type public sealed class OrcaCore.Abstractions.Durable.WorkflowStartedEvent : [O
   property [System.Private.CoreLib]System.String? InputContentType { get:public; init:public }
   property [System.Private.CoreLib]System.String? InputFingerprint { get:public; init:public }
   property [System.Private.CoreLib]System.String? InputSchemaDigest { get:public; init:public }
+  property [System.Private.CoreLib]System.String? ProtectedPolicyDigest { get:public; init:public }
   property [System.Private.CoreLib]System.Type! EqualityContract { get:protected override } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(1)]
 type public sealed class OrcaCore.Abstractions.Durable.WorkflowStepCompletedEvent : [OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.WorkflowEvent~ interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore.Runtime.Protocol]OrcaCore.Abstractions.Durable.WorkflowStepCompletedEvent~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0), [System.Private.CoreLib]System.Runtime.CompilerServices.RequiredMemberAttribute()]
   ctor public .ctor() attributes [[System.Private.CoreLib]System.ObsoleteAttribute("Constructors of types with required members are not supported in this version of your compiler.", true)]

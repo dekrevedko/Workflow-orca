@@ -69,6 +69,46 @@ public sealed class LeaseFailureBoundaryTests
         await next.StopAsync(ct);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Issue128_UnverifiedRejectionRetainsBothTicketsEvenOnTheOriginalWorker(bool submitted)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        budget.CancelAfter(TimeSpan.FromSeconds(50));
+        var ct = budget.Token;
+        await using var db = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await db.StartAsync(ct);
+        await using var data = NpgsqlDataSource.Create(db.GetConnectionString());
+        var store = new ProtectedEvidenceStore(data);
+        await store.InitializeAsync(ct);
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i)
+            .AcquireResources(Pair, scope => scope.Then<Reject>()).End(s => s.Value).Build();
+        var reject = new Reject { IndependentSend = submitted ? store : null };
+        using var first = Worker(db, flow, reject);
+        await first.StartAsync(ct);
+        var handle = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+        var start = Task.Run(async () => await handle.StartOrGetAsync(1, StartIdempotencyKey.Create("reject"), ct), ct);
+        var id = await reject.Entered.Task.WaitAsync(ct);
+        var held = await SingleAsync(first, ct);
+        reject.Return.TrySetResult();
+        await start;
+        var instance = await handle.GetInstanceAsync(id, ct);
+        WorkflowInstanceSnapshot result;
+        while ((result = await instance.GetSnapshotAsync(ct)).CompletedAt is null)
+            await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, ct);
+        Assert.Equal(WorkflowInstanceStatus.Failed, result.Status);
+        Assert.Equal("INVALID", result.Failure?.Code);
+        Assert.Equal(1, reject.Entries);
+        Assert.Equal((0, submitted ? 1 : 0), await store.CountsAsync(ct));
+        var retained = await first.Services.GetRequiredService<IDurableResourceLeaseDiagnostics>().GetAsync(held.ProtectionToken, ct);
+        Assert.NotNull(retained);
+        Assert.Equal(DurableResourceLeaseObligationStatus.Quarantined, retained.Status);
+        Assert.Equal(held.Tickets, retained.Tickets);
+        await AssertReservedAsync(first, 1, ct);
+        await first.StopAsync(ct);
+    }
+
     [Fact]
     public async Task Issue128_TerminalFailureWaitsForExactPairRelease()
     {
@@ -79,7 +119,10 @@ public sealed class LeaseFailureBoundaryTests
         await db.StartAsync(ct);
         var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i)
             .AcquireResources(Pair, scope => scope.Then<Reject>()).End(s => s.Value).Build();
-        var reject = new Reject();
+        await using var data = NpgsqlDataSource.Create(db.GetConnectionString());
+        var source = new ProtectedEvidenceStore(data);
+        await source.InitializeAsync(ct);
+        var reject = new Reject { RejectionSource = source };
         using var first = Worker(db, flow, reject);
         using var peer = Worker(db, flow, reject);
         await first.StartAsync(ct);
@@ -125,6 +168,7 @@ public sealed class LeaseFailureBoundaryTests
         await AssertReservedAsync(peer, 0, ct);
         var released = await peer.Services.GetRequiredService<IDurableResourceLeaseDiagnostics>().GetAsync(held.ProtectionToken, ct);
         Assert.Equal(DurableResourceLeaseObligationStatus.Released, released?.Status);
+        Assert.Equal((1, 0), await source.CountsAsync(ct));
         Assert.Equal(1, reject.Entries);
         await first.StopAsync(ct);
         await peer.StopAsync(ct);
@@ -140,7 +184,10 @@ public sealed class LeaseFailureBoundaryTests
         await db.StartAsync(ct);
         var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i)
             .AcquireResources(Pair, scope => scope.Then<Reject>()).End(s => s.Value).Build();
-        var reject = new Reject();
+        await using var data = NpgsqlDataSource.Create(db.GetConnectionString());
+        var source = new ProtectedEvidenceStore(data);
+        await source.InitializeAsync(ct);
+        var reject = new Reject { RejectionSource = source };
         using var first = Worker(db, flow, reject);
         await first.StartAsync(ct);
         foreach (var pump in first.Services.GetServices<IHostedService>().OfType<BackgroundService>())
@@ -202,6 +249,7 @@ public sealed class LeaseFailureBoundaryTests
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>().AddSingleton(reject);
+        reject.RejectionSource?.Register<Reject>(builder.Services);
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
         builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
@@ -220,6 +268,8 @@ public sealed class LeaseFailureBoundaryTests
     private sealed class Rejection() : OrcaCoreException("INVALID", "Invalid order");
     private sealed class Reject : IStep<int>
     {
+        internal ProtectedEvidenceStore? IndependentSend { get; init; }
+        internal ProtectedEvidenceStore? RejectionSource { get; init; }
         public TaskCompletionSource<InstanceId> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Return { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Entries;
@@ -228,6 +278,8 @@ public sealed class LeaseFailureBoundaryTests
             Interlocked.Increment(ref Entries);
             Entered.TrySetResult(context.Execution.WorkflowInstanceId);
             await Return.Task.WaitAsync(token);
+            if (IndependentSend is not null) await IndependentSend.SendAsync(context.Execution.OperationId.Value, token);
+            if (RejectionSource is not null) await RejectionSource.RecordAsync("Rejected", token);
             return new StepResult.Failed(new Rejection());
         }
     }

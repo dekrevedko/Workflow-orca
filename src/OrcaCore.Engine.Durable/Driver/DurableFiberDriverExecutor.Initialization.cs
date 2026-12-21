@@ -302,79 +302,15 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     ? CorrelationId.Create(key) : null)
             : global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.WaitTimeout(
                 instruction.EventContract, ResolveWaitCorrelation(execution, fiber, state, instruction));
-        var failure = FailureProvenance.Create(
-            plan,
-            execution,
-            fiber,
-            instruction,
-            exception.Code,
-            exception.Message);
-        if (fiber.OwningScopeId is { } scopeId &&
-            execution.Scopes[scopeId] is { Kind: CompiledScopeKind.ForEach } forEachScope)
-        {
-            execution = ScopeReducer.RecordForEachTerminal(
-                execution,
-                plan.GetScope(forEachScope.ScopePlanId),
-                scopeId,
-                fiber.Id,
-                resultPayload: null,
-                failure,
-                maxConcurrentExecutionPathsPerInstance).State;
-        }
-        else
-        {
-            execution = FailFiberAndAncestors(execution, fiber, failure);
-        }
-
+        // Timeout consumed this wait. Keep its authored coordinate for the
+        // private exit instead of accidentally classifying the following step.
         ownedObligations.Remove(obligation);
-        var occurredAt = context.TimeProvider.GetUtcNow();
-        var cleanup = RemoveTerminalFiberObligations(execution, ownedObligations, occurredAt);
-        DurableCommandResult commit;
-        DurableSegmentResult result;
-        if (RootFailed(execution))
-        {
-            commit = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-                new DurableStepFailedCommand(
-                    CommandId.New(),
-                    context.InstanceId,
-                    occurredAt,
-                    instruction.Path,
-                    $"{failure.Code}: {failure.Message}",
-                    BuildEnvelope(context, execution, state, ownedObligations))
-                {
-                    ExpectedStreamVersion = currentVersion,
-                    CancelWaitIds = cleanup.WaitIds,
-                    CancelTimerIds = cleanup.TimerIds,
-                    TerminalFiberIds = cleanup.TerminalFiberIds
-                },
-                CancellationToken.None)).ConfigureAwait(false);
-            result = DurableSegmentResult.Terminal;
-        }
-        else
-        {
-            commit = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-                new DurableFiberFailedCommand(
-                    CommandId.New(),
-                    context.InstanceId,
-                    occurredAt,
-                    instruction.Path,
-                    $"{failure.Code}: {failure.Message}",
-                    BuildEnvelope(context, execution, state, ownedObligations))
-                {
-                    ExpectedStreamVersion = currentVersion,
-                    CancelWaitIds = cleanup.WaitIds,
-                    CancelTimerIds = cleanup.TimerIds,
-                    TerminalFiberIds = cleanup.TerminalFiberIds
-                },
-                CancellationToken.None)).ConfigureAwait(false);
-            result = DurableSegmentResult.Yielded;
-        }
-
-        return new SuspensionRecoveryResult(
-            execution,
-            commit.StreamVersion,
-            checked(commands + 1),
-            commit.Outcome == DurableCommandOutcome.Committed ? result : Conflict(commit));
+        var returned = FiberReducer.Resume(fiber) with { InstructionId = instruction.Id };
+        execution = ResumeDisposition(execution, returned);
+        var result = await CommitInstructionFailureAsync(context, execution, returned, instruction,
+            state, ownedObligations, currentVersion, null, exception.Code, exception.Message,
+            cancellationToken).ConfigureAwait(false);
+        return new SuspensionRecoveryResult(execution, currentVersion, checked(commands + 1), result);
     }
 
     private Task<DurableCommandResult> CommitScopeStartAsync(

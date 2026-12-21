@@ -841,7 +841,8 @@ public static class LeaseAdmissionScenarioHost
         CheckpointWrite checkpoint,
         DurableExecutionEnvelopeV2 envelope)
     {
-        var result = await global::OrcaCore.ProviderCertification.InstanceOwnerTests.AppendFixtureAsync(
+        // Keep the outer checkpoint binding valid so the driver reaches the forged inner invariant.
+        var result = await global::OrcaCore.ProviderCertification.InstanceOwnerTests.AppendProtectedFixtureAsync(
             store.NativeEvents, new ProviderCommitBatch
             {
                 StreamId = new WorkflowStreamId(checkpoint.InstanceId),

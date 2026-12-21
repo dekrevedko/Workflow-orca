@@ -117,11 +117,13 @@ public sealed partial class GovernanceRecoveryTests
         var workflows = services.GetRequiredService<IWorkflowEventStore>();
         SerializedResourceGovernanceAggregate Restart() => new(store, options, workflows);
         var time = DateTimeOffset.UnixEpoch;
-        var first = await PendingScopedRequestAsync(services, options, [new("db", 1), new("io", 1)], time, "first");
+        ResourcePoolAcquireResult? active = null;
+        var first = await PendingScopedRequestAsync(services, options, [new("db", 1), new("io", 1)], time, "first",
+            async request => active = await Restart().AcquireAsync(request, token));
+        Assert.NotNull(active);
         var second = await PendingScopedRequestAsync(services, options, [new("db", 1), new("io", 1)], time.AddSeconds(1), "second");
         var third = await PendingScopedRequestAsync(services, options, [new("db", 1), new("io", 1)], time.AddSeconds(thirdRequestedAtSeconds), "third");
         var checkpoints = await CaptureScopedCheckpointsAsync(workflows, first, second, third);
-        var active = await Restart().AcquireAsync(first, token);
         Assert.Equal(ResourcePoolAcquireStatus.Granted, active.Status);
         Assert.Equal(2, active.Tickets.Count);
         Assert.Equal(ResourcePoolAcquireStatus.Queued, (await Restart().AcquireAsync(second, token)).Status);

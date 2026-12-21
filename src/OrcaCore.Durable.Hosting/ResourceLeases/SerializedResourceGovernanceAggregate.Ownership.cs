@@ -134,7 +134,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate
                 if (currentW is null || currentW.StreamVersion != checkpoint.StreamVersion) return null;
                 return new(MaterializeProof(prior), false);
             }
-            var proof = NewProof(owner, expectedWorkflowVersion, version + 1, obligation.LeaseRequirements, held);
+            var proof = NewProof(owner, expectedWorkflowVersion, version + 1, obligation.LeaseRequirements, held)
+                with { Store = state.ReservationProvenance.SingleOrDefault(p => p.ProtectionToken == owner.ProtectionToken)?.Store
+                    ?? GovernanceFence.Owner.Value?.Store ?? Guid.Empty };
             var confirmed = state with { OwnershipConfirmations = [.. state.OwnershipConfirmations, proof] };
             if (store is not ICheckpointGuardedResourceGovernanceStore guarded)
                 throw new NotSupportedException("Active lease confirmation requires a workflow journal head fence.");
@@ -267,7 +269,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate
         foreach (var confirmation in state.OwnershipConfirmations)
         {
             var origin = state.ReservationProvenance.SingleOrDefault(p => p.ProtectionToken == confirmation.ProtectionToken);
-            if (origin is not null && (ProofOwner(origin) != ProofOwner(confirmation) ||
+            if (origin is not null && (origin.Store != confirmation.Store || ProofOwner(origin) != ProofOwner(confirmation) ||
                 origin.WorkflowVersion >= confirmation.WorkflowVersion || origin.GovernanceVersion >= confirmation.GovernanceVersion ||
                 !ExactTickets(origin.Tickets, confirmation.Tickets.Select(MaterializeTicket).ToArray())))
                 throw new InvalidOperationException("Confirmation conflicts with reservation provenance.");
@@ -281,5 +283,8 @@ internal sealed partial class SerializedResourceGovernanceAggregate
     private sealed record ScopedRequestRead(ResourcePoolAcquireRequest Request, DurableResourceLeaseOwner Owner, long Version);
     private sealed record LeaseProofDocument(string InstanceId, int Generation, string ObligationId, string FiberOccurrence,
         string ScopeOccurrence, string HolderKey, string ProtectionToken, long WorkflowVersion, long GovernanceVersion,
-        RequirementDocument[] Requirements, TicketDocument[] Tickets);
+        RequirementDocument[] Requirements, TicketDocument[] Tickets)
+    {
+        public Guid Store { get; init; }
+    }
 }

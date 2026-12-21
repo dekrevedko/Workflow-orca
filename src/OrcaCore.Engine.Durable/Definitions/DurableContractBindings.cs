@@ -14,14 +14,16 @@ internal sealed class DurableContractBindings
     private readonly ContractMapping[] declarations;
     private readonly EventAdapterMapping[] writers;
     internal WorkflowContractSet Set { get; }
+    internal ProtectedExecutionPolicies Effects { get; }
 
     private readonly bool dispatcherAvailable;
 
     internal DurableContractBindings(IWorkflowContractCatalog catalog, IEnumerable<EventAdapterMapping> mappings,
-        bool dispatcherAvailable = false)
+        bool dispatcherAvailable = false, ProtectedExecutionPolicies? effects = null)
     {
         this.catalog = catalog;
         this.dispatcherAvailable = dispatcherAvailable;
+        Effects = effects ?? new([], []);
         var adapters = mappings.ToArray();
         writers = adapters.Where(m => m.Writer).ToArray();
         declarations = adapters.Select(m =>
@@ -50,14 +52,20 @@ internal sealed class DurableContractBindings
                 return cached.Capabilities;
             var local = Set.Snapshot();
             var capabilities = new WorkerCapabilities(catalog.Incarnation,
-                local.Definitions.Select(d => WorkerCapabilities.DefinitionKey(d.Id, d.Version))
+                local.Definitions.Where(d => d.CanExecuteLocally).Select(d => WorkerCapabilities.DefinitionKey(d.Id, d.Version))
                     .ToFrozenSet(StringComparer.Ordinal),
-                local.Definitions.Select(d => WorkerCapabilities.ExecutionKey(d.Id, d.Version, d.Fingerprint, d.Manifest.Digest))
+                local.Definitions.Where(d => d.CanExecuteLocally).Select(d => WorkerCapabilities.ExecutionKey(d.Id, d.Version, d.Fingerprint, d.Manifest.Digest, d.ProtectedPolicyDigest))
                     .ToFrozenSet(StringComparer.Ordinal),
                 local.Mappings.Where(d => !d.Writer).Select(d => WorkerCapabilities.ReaderKey(d.Name, d.Version,
                     WireDigest(d.PayloadType), WorkflowWireSchema.Nominal(d.PayloadType))).ToFrozenSet(StringComparer.Ordinal),
                 local.Mappings.Where(d => dispatcherAvailable && d.Writer).Select(d => WorkerCapabilities.WriterKey(d.Name, d.Version,
-                    WireDigest(d.PayloadType))).ToFrozenSet(StringComparer.Ordinal)) { Partition = partition };
+                    WireDigest(d.PayloadType))).ToFrozenSet(StringComparer.Ordinal))
+            {
+                Partition = partition,
+                SettlementOnlyExecutions = local.Definitions.Where(d => !d.CanExecuteLocally)
+                    .Select(d => WorkerCapabilities.ExecutionKey(d.Id, d.Version, d.Fingerprint, d.Manifest.Digest, d.ProtectedPolicyDigest))
+                    .ToFrozenSet(StringComparer.Ordinal)
+            };
             snapshot = (local.Revision, capabilities);
             return capabilities;
         }

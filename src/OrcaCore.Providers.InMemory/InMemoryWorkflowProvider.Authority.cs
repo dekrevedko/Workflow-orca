@@ -1,4 +1,5 @@
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Providers.InMemory;
 
@@ -7,17 +8,22 @@ internal sealed partial class InMemoryWorkflowProvider : IInstanceAuthorityStore
     private readonly Guid incarnation = Guid.CreateVersion7();
     private readonly Dictionary<Guid, InstanceAuthority> authorities = [];
 
-    internal T WithGovernanceFence<T>(GovernanceFence fence, Func<bool, T> operation)
+    internal ValueTask<ResourceGovernanceAppendResult> WithGovernanceFence(GovernanceFence fence,
+        Func<bool, ResourceGovernanceAppendResult> operation)
     {
         lock (gate)
         {
+            if (fence.ExpectedHead is { } head &&
+                !WithCurrentWorkflowHead(head.Instance, head.Version, static current => current))
+                return ValueTask.FromResult(operation(false));
             var now = ClaimNow();
             var rows = fence.Keys.Select(key => authorities.GetValueOrDefault(key)
                 ?? new InstanceAuthority { Instance = key, Store = incarnation }).ToArray();
-            if (!rows.All(row => fence.Allows(row, now))) return operation(false);
-            var result = operation(true);
-            foreach (var row in rows) fence.Signal(row);
-            return result;
+            if (!rows.All(row => fence.Allows(row, now))) return ValueTask.FromResult(operation(false));
+            var committed = operation(true);
+            if (committed is ResourceGovernanceAppendResult.Committed)
+                foreach (var row in rows) fence.Signal(row);
+            return ValueTask.FromResult(committed);
         }
     }
 

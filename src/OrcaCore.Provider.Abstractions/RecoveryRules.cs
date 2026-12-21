@@ -33,6 +33,7 @@ internal static class RecoveryRules
     private static bool Current(InstanceAuthority? authority, WorkflowProjectionSnapshot? snapshot,
         Guid target, DateTimeOffset now) =>
         authority is { Terminal: false, Purged: false, PendingFailure: false, CleanupPending: false, Reserved: false,
+            PendingConfirmations.Count: 0, Settlements.Count: 0, AwaitingReleaseAt: null,
             Control: InstanceControl.None, Partition: not null } &&
         authority.Instance == target && snapshot?.InstanceId.Value == target &&
         snapshot.Status is WorkflowInstanceStatus.Waiting or WorkflowInstanceStatus.Running &&

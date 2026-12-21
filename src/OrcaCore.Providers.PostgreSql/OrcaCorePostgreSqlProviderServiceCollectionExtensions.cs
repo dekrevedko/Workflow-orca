@@ -109,7 +109,9 @@ public static class OrcaCorePostgreSqlProviderServiceCollectionExtensions
         services.TryAddSingleton<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>(
             provider => provider.GetRequiredService<PostgreSqlWorkflowStore>().LoadCheckpointsAsync);
         services.TryAddSingleton<PostgreSqlResourcePoolStore>();
-        services.TryAddSingleton<PostgreSqlResourceGovernanceStore>();
+        services.TryAddSingleton(provider => new PostgreSqlResourceGovernanceStore(
+            provider.GetRequiredService<NpgsqlDataSource>(),
+            provider.GetRequiredService<PostgreSqlWorkflowStore>().IncarnationGuard));
         services.TryAddSingleton<IWorkflowContractCatalog>(provider =>
             provider.GetRequiredService<PostgreSqlWorkflowStore>());
         services.TryAddSingleton<IWorkflowEventStore>(provider =>

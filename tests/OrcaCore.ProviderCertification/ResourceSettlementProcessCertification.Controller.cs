@@ -213,15 +213,44 @@ public static partial class ResourceSettlementProcessCertification
             var quarantineEntry = Assert.Single(committed.SelectMany(row => row.QuarantineEntries ?? []), row => row.Token == seed.Token);
             Assert.True(boundaryLease?.LeasePhase == (expired ? "Quarantined" : "AmbiguousHeld"),
                 "R05.RecoveredScopeQuarantine: independent native entry/failure W must retain the complete original obligation before acknowledgement");
-            Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = boundaryLease.LeasePhase,
-                LeaseQuarantinedAt = expired ? quarantineEntry.At : null }), JsonSerializer.Serialize(boundaryLease));
+            var quarantined = lease with
+            {
+                LeasePhase = "Quarantined", LeaseQuarantinedAt = quarantineEntry.At,
+                DependentFiberId = lease.FiberId, DependentScopeId = lease.ScopeId
+            };
+            var expectedBoundary = expired
+                ? quarantined with { ProtectedEffects = new([], []) }
+                : lease with { LeasePhase = "AmbiguousHeld" };
+            Assert.Equal(JsonSerializer.Serialize(expectedBoundary), JsonSerializer.Serialize(boundaryLease));
             if (!expired) Assert.Equal(Assert.Single(entries, row => row.Pid == recovered.Id).W, atBoundary.StreamVersion.Value);
             var final = (await events.LoadCheckpointAsync(owner, ct)).Value;
             Assert.Equal(expired ? WorkflowInstanceStatus.Failed : WorkflowInstanceStatus.Completed, final.Status);
             var env = DurableExecutionEnvelopeV2.Deserialize(final.Payload);
             var detached = env.OwnedObligations.SingleOrDefault(row => row.ProtectionToken == seed.Token);
             Assert.True(detached?.LeasePhase == "Quarantined", "R05.RecoveredScopeQuarantine: a lost submitter retains full capacity after recovery outcome");
-            Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = detached.LeasePhase, LeaseQuarantinedAt = quarantineEntry.At }), JsonSerializer.Serialize(detached));
+            var effects = Assert.IsType<DurableProtectedEffectHistory>(detached.ProtectedEffects);
+            Assert.Empty(effects.PendingExternalWork);
+            if (expired) Assert.Empty(effects.Observations);
+            else
+            {
+                var observation = Assert.Single(effects.Observations);
+                var replay = await authority.UpdateAuthorityAsync(owner.Value, (row, _) =>
+                {
+                    var activity = Assert.Single(row.Activity.Values, item => item.Dispatch.Id != dispatch.Id);
+                    Assert.NotNull(activity.Returned);
+                    return activity.Dispatch;
+                }, ct);
+                var grant = replay.Grant;
+                Assert.Equal((seed.Operation, seed.Ordinal, seed.Deadline),
+                    (replay.Operation, replay.Attempt, replay.Deadline!.Value));
+                Assert.Matches("^[0-9a-f]{64}$", observation.Dispatch.OccurrenceDigest);
+                var expectedDispatch = new DurableProtectedDispatch(grant.Store, grant.Boot, grant.Epoch,
+                    grant.Revision, grant.ControlRevision, replay.Id, replay.EvidenceCorrelation!.Value,
+                    replay.Operation, replay.Attempt, replay.Deadline, observation.Dispatch.OccurrenceDigest);
+                Assert.Equal(new DurableProtectedObservation(expectedDispatch, "engine", 1,
+                    env.PlanBinding.ContractDigest!, "Completed", null, null, null), observation);
+            }
+            Assert.Equal(JsonSerializer.Serialize(quarantined with { ProtectedEffects = effects }), JsonSerializer.Serialize(detached));
             var history = await events.LoadTailAsync(new(owner), StreamVersion.Empty, ct);
             Assert.NotEqual("Quarantined", quarantineEntry.PriorPhase);
             var transitionEvents = history.Skip(checked((int)quarantineEntry.PriorW)).Take(quarantineEntry.EventIds.Length).ToArray();

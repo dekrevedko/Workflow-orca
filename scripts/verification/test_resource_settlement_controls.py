@@ -14,6 +14,7 @@ def replace_once(source, old, new):
 
 EXECUTOR = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs'
 ADMISSION = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Admission.cs'
+EVIDENCE = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Evidence.cs'
 HELPERS = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs'
 PIPELINE = 'src/OrcaCore.Engine.Durable/Execution/DurableCommitPipeline.cs'
 UTILITIES = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Utilities.cs'
@@ -39,8 +40,10 @@ def mutate(name, source):
         return replace_once(source, 'if (stepCancellation is null) return LocalAdmissionBusy();',
             'if (stepCancellation is null) throw new InvalidOperationException("Runtime scope already occupied.");')
     if name == 'FailedOwnerNotQuarantined':
-        return replace_once(source, 'row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld)).ToArray())',
-            'row.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld) && terminalFiberIds.Count == 0).ToArray())')
+        # The failed child is detached before cleanup. Drop its newly quarantined obligation.
+        return replace_once(source,
+            'nameof(DurableLeaseObligationPhase.CancelledBeforeGrant) or nameof(DurableLeaseObligationPhase.Quarantined) or',
+            'nameof(DurableLeaseObligationPhase.CancelledBeforeGrant) or')
     if name == 'PreparedEntrySkipsNativeValidation':
         # The exact lease check and the provider's physical dispatch fence both
         # reject a stale prepared invocation. Omit both for a leased entry.
@@ -65,13 +68,13 @@ def mutate(name, source):
         return replace_once(source, 'if (!insideLease || (!retryPending && Volatile.Read(ref entryConfirmed)))',
             'if (!insideLease || retryPending || Volatile.Read(ref entryConfirmed))')
     if name == 'TimeoutAmbiguityNotRetained':
-        return replace_once(source, 'string.Equals(failed.Error.Code, "WF-STEP-TIMEOUT", StringComparison.Ordinal) &&',
-            'string.Equals(failed.Error.Code, "WF-STEP-TIMEOUT", StringComparison.Ordinal) && failed.Error.Code.Length == 0 &&')
+        return replace_once(source, 'LeasePhase = uncertain ? "AmbiguousHeld" : lease.LeasePhase',
+            'LeasePhase = uncertain && !timedOut ? "AmbiguousHeld" : lease.LeasePhase')
     if name == 'RecoveredHeldDispatchSkipsAmbiguity':
-        source = replace_once(source, 'if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing &&\n                            dispatchLease!.LeasePhase is "Held" or "ReviewMarked")',
-            'if (observedAdmission == DurableAdmissionWitnesses.Observation.Missing && (dispatchLease!.LeasePhase is "Held" or "ReviewMarked") && context.Processor.Admissions.Count < 0)')
-        return replace_once(source, 'dispatchLease!.LeasePhase == "AmbiguousHeld", out dispatchClaim);',
-            '(dispatchLease!.LeasePhase == "AmbiguousHeld" || context.Processor.Admissions.Count == 0), out dispatchClaim);')
+        source = replace_once(source, 'if (dispatchLease?.LeasePhase is "Held" or "ReviewMarked" && !excludesEntry &&',
+            'if (dispatchLease?.LeasePhase is "Held" or "ReviewMarked" && !excludesEntry && context.Processor.Admissions.Count < 0 &&')
+        return replace_once(source, 'dispatchLease!.LeasePhase == "AmbiguousHeld" || excludesEntry, out dispatchClaim);',
+            'dispatchLease!.LeasePhase == "AmbiguousHeld" || excludesEntry || context.Processor.Admissions.Count == 0, out dispatchClaim);')
     if name == 'RecoveredOriginalDeadlineRenewed':
         # Renew only the recovered attempt at its ambiguity checkpoint. Altering
         # the seed dispatch conflicts with the provider's admitted deadline.
@@ -99,7 +102,7 @@ CASES = [
     ('QuarantinePreservesEveryHolder', LIFECYCLE, protocol('MixedFailedOwnerTerminalCleanup', 'FailedBranchAsync', 'R05.QuarantineDoesNotPreserveUnrelatedHolder:')),
     ('LexicalAuthoredPathIgnored', LEASES, protocol('LexicalScopeImpostor', 'LexicalAsync', 'R05.LexicalOwnerDenied:')),
     ('LeasedPhysicalReturnNotJoined', HELPERS, protocol('LeasedRetryWaitsForPhysicalReturn', 'RetryAsync', ['R05.NoPhysicalOverlap:', 'R05.ReturnBeforeRetryProposal:'])),
-    ('TimeoutAmbiguityNotRetained', EXECUTOR, protocol('LeasedRetryWaitsForPhysicalReturn', 'RetryAsync', 'R05.TimeoutAmbiguitySurvivesRetry:')),
+    ('TimeoutAmbiguityNotRetained', EVIDENCE, protocol('LeasedRetryWaitsForPhysicalReturn', 'RetryAsync', 'R05.TimeoutAmbiguitySurvivesRetry:')),
     ('RecoveredHeldDispatchSkipsAmbiguity', EXECUTOR, ('FullyQualifiedName~PostgreSqlResourceSettlementProcessTests&DisplayName~False',
         'OrcaCore.Providers.PostgreSql.Tests.PostgreSqlResourceSettlementProcessTests.ResourceSettlement_ProcessDeath(expired: False)', 'ControllerAsync',
         'R05.RecoveredEntryAmbiguous:', 'tests/OrcaCore.Providers.PostgreSql.Tests')),
@@ -148,7 +151,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R05-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == '0f60f1cc4cae71f954b6b85246977e94db18ea3b6e4b9740ed3399f99b8ef5d2'
+    assert sha(registry.read_bytes()) == '98c610681da96d3d700a5a9dfc8962bdd49a276449d1b8ecfc872857404d5bd6'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}

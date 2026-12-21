@@ -46,6 +46,8 @@ static async Task RunAsync(ReportCase scenario, CancellationToken token)
         .End(state => state.Value.Terminal ?? throw new InvalidOperationException("Terminal payload required."))
         .Build();
     services.AddSingleton(jobs);
+    services.AddSingleton<IProtectedEffectReader>(jobs);
+    services.AddSingleton(new ProtectedEffectPolicy(typeof(SubmitJobStep), jobs.Issuer, typeof(ValidateTerminalJobStep)));
     services.AddSingleton(rejected);
     services.AddTransient<SubmitJobStep>();
     services.AddTransient<ValidateTerminalJobStep>();
@@ -107,20 +109,23 @@ static async Task RunAsync(ReportCase scenario, CancellationToken token)
         else
         {
             await rejected.Task.WaitAsync(token);
+            Require(jobs.StopChecked == (scenario == ReportCase.MatchingButStillRunning),
+                "Only a matching terminal report should reach the independent stop check.");
             await ObserveAsync("the rejected report to leave the callback wait", async () =>
             {
                 var snapshot = await first.GetSnapshotAsync(token);
                 return snapshot.Status == WorkflowInstanceStatus.Waiting && CheckActiveWaits(snapshot).Count == 0 ? snapshot : null;
             }, token);
-            Require(await leases.GetAsync(leaseToken, token) is { Status: DurableResourceLeaseObligationStatus.Held } held &&
-                held.Tickets.Single() == original, "An unproven report changed the original held ticket.");
+            // The validator returned without terminal evidence. The same ticket stays reserved.
+            Require(await leases.GetAsync(leaseToken, token) is { Status: DurableResourceLeaseObligationStatus.AmbiguousHeld } held &&
+                held.Tickets.Single() == original, "An unproven report must leave the original ticket ambiguously held.");
             await RequireWaitingAsync(pools, jobs, pool, nextRequest.Name, token);
             var secondReport = WorkflowInboundEvent<JobTerminal>.Create(EventContracts.JobTerminal,
                 EventId.Create("terminal-again"), request.Correlation, null, DateTimeOffset.UtcNow,
                 new WorkflowEventRoute.Direct(first.InstanceId), report);
             Require(await provider.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(secondReport, token)
                 is WorkflowEventAcceptanceResult.Accepted, "The second report was not independently accepted.");
-            Require(await leases.GetAsync(leaseToken, token) is { Status: DurableResourceLeaseObligationStatus.Held } afterSecond &&
+            Require(await leases.GetAsync(leaseToken, token) is { Status: DurableResourceLeaseObligationStatus.AmbiguousHeld } afterSecond &&
                 afterSecond.Tickets.Single() == original, "A second unproven report changed the original ticket.");
             await RequireWaitingAsync(pools, jobs, pool, nextRequest.Name, token);
             Require(await first.GetOutputAsync(token) is WorkflowOutputResult<JobTerminal>.Pending,
@@ -201,7 +206,7 @@ static void Require(bool assertion, string message)
     if (!assertion) throw new InvalidOperationException(message);
 }
 
-internal enum ReportCase { Valid, StaleUid, Nonterminal }
+internal enum ReportCase { Valid, StaleUid, Nonterminal, MatchingButStillRunning }
 internal sealed record JobRequest(string Name, CorrelationId Correlation);
 internal sealed record JobSubmission(string Uid, string OperationId, string ProtectionToken);
 internal sealed record JobTerminal(string JobUid, string OperationId, string ProtectionToken, bool IsTerminal);
@@ -214,10 +219,41 @@ internal static class EventContracts
 }
 
 // A test-local Job API. Production adapters must obtain stop proof from their external system.
-internal sealed class SimulatedJobs
+internal sealed class SimulatedJobs : IProtectedEffectReader
 {
     private sealed record Job(JobSubmission Identity, bool Stopped);
     private readonly ConcurrentDictionary<string, Job> submitted = new(StringComparer.Ordinal);
+
+    private readonly ConcurrentDictionary<Guid, JobSubmission> submissions = new();
+    private readonly ConcurrentDictionary<Guid, JobSubmission> validations = new();
+    public ProtectedEffectIssuer Issuer { get; } = new("packed-companion", 1, "job-status-v1");
+
+    public ValueTask<ProtectedEffectEvidence?> ReadAsync(ProtectedEffectQuery query, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!query.Failed && query.Submission is null && submissions.TryGetValue(query.Correlation, out var job))
+            return new(new ProtectedEffectEvidence(Issuer, query.Correlation, query.OccurrenceDigest,
+                ProtectedEffectVerdict.Accepted, $"submit-{query.Correlation:N}", $"jobs/{job.Uid}/accepted", job.Uid));
+
+        if (!query.Failed && query.Submission is { } prior && prior.Issuer == Issuer &&
+            submissions.TryGetValue(prior.Correlation, out job) && prior.ExternalIncarnation == job.Uid &&
+            validations.TryGetValue(query.Correlation, out var stopped) && stopped == job)
+            return new(new ProtectedEffectEvidence(Issuer, query.Correlation, query.OccurrenceDigest,
+                ProtectedEffectVerdict.Terminal, $"stop-{query.Correlation:N}", $"jobs/{job.Uid}/stopped",
+                job.Uid, prior.Correlation));
+
+        return new((ProtectedEffectEvidence?)null);
+    }
+
+    public bool StopChecked { get; private set; }
+
+    public bool ValidateStop(string name, JobSubmission job)
+    {
+        StopChecked = true;
+        if (!ObservedStopped(name, job)) return false;
+        validations[ProtectedEffectQuery.CurrentCorrelation] = job;
+        return true;
+    }
 
     public JobSubmission CreateOrObserve(string name, string operationId, string protectionToken)
     {
@@ -225,6 +261,7 @@ internal sealed class SimulatedJobs
         var job = submitted.GetOrAdd(name, new Job(candidate, Stopped: false));
         if (job.Identity.OperationId != operationId || job.Identity.ProtectionToken != protectionToken)
             throw new InvalidOperationException("The name belongs to a different submission.");
+        submissions[ProtectedEffectQuery.CurrentCorrelation] = job.Identity;
         return job.Identity;
     }
 
@@ -254,7 +291,7 @@ internal sealed class SubmitJobStep(SimulatedJobs jobs) : IStep<JobState>
     }
 }
 
-internal sealed class ValidateTerminalJobStep(TaskCompletionSource rejected) : IStep<JobState>
+internal sealed class ValidateTerminalJobStep(SimulatedJobs jobs, TaskCompletionSource rejected) : IStep<JobState>
 {
     public ValueTask<StepResult> ExecuteAsync(StepContext<JobState> context, CancellationToken token)
     {
@@ -263,7 +300,7 @@ internal sealed class ValidateTerminalJobStep(TaskCompletionSource rejected) : I
         var lease = context.ResourceLease ?? throw new InvalidOperationException("Lease required.");
         var submitted = context.State.Submitted ?? throw new InvalidOperationException("Job submission required.");
         if (!payload.IsTerminal || payload.JobUid != submitted.Uid || payload.OperationId != submitted.OperationId ||
-            payload.ProtectionToken != lease.ProtectionToken.Value)
+            payload.ProtectionToken != lease.ProtectionToken.Value || !jobs.ValidateStop(context.State.Request.Name, submitted))
         {
             context.ReplaceState(context.State with { Rejected = true });
             rejected.TrySetResult();

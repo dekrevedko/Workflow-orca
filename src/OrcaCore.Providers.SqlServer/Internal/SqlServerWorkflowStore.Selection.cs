@@ -14,7 +14,7 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
         command.Transaction = transaction;
         command.CommandTimeout = 5;
         command.CommandText = $"select incarnation from {SqlServerSchema.QuoteSchema(documents.Schema)}.[orcacore_execution_store] " +
-            "where protocol=1";
+            "where protocol=2";
         var actual = await command.ExecuteScalarAsync(token).ConfigureAwait(false);
         capabilities.EnsureIncarnation(actual is Guid incarnation ? incarnation : Guid.Empty);
     }
@@ -69,6 +69,12 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
             where s.store_id = @store and s.instance_id = a.instance_id
               and a.recover_at <= @now and a.instance_id > @after and {SamePartition} and (
                 s.activation is null or s.[control] <> 0 or s.cleanup_pending = 1
+                or exists (select 1 from openjson(a.payload, '$.PendingConfirmations'))
+                or (exists (select 1 from openjson(@settlements) e
+                            where e.value collate Latin1_General_100_BIN2 = s.execution_key
+                            and datalength(e.value) = datalength(s.execution_key))
+                    and exists (select 1 from openjson(a.payload, '$.Settlements') duty
+                                where convert(datetimeoffset, json_value(duty.value, '$.Due')) <= @now))
                 or exists (select 1 from openjson(s.activity) activity
                            where json_value(activity.value, '$.Residual') = 'false'
                            and json_value(activity.value, '$.Returned') is null)
@@ -82,6 +88,7 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
         command.Parameters.Add(new SqlParameter("@after", after ?? Guid.Empty));
         command.Parameters.Add(new SqlParameter("@limit", limit));
         AddParameters(command, capabilities);
+        command.Parameters.Add(Keys("@settlements", capabilities.SettlementOnlyExecutions));
         var result = new List<Guid>();
         var missing = new List<Guid>();
         await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
@@ -202,12 +209,13 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
             { Value = (object?)capabilities.Partition ?? DBNull.Value });
         command.Parameters.Add(Keys("@executions", capabilities.Executions));
         command.Parameters.Add(Keys("@readers", capabilities.Readers));
+    }
 
-        static SqlParameter Keys(string name, IReadOnlySet<string> keys)
-        {
-            var array = new JsonArray();
+    private static SqlParameter Keys(string name, IReadOnlySet<string>? keys)
+    {
+        var array = new JsonArray();
+        if (keys is not null)
             foreach (var key in keys) array.Add(key);
-            return new SqlParameter(name, SqlDbType.NVarChar, -1) { Value = array.ToJsonString() };
-        }
+        return new SqlParameter(name, SqlDbType.NVarChar, -1) { Value = array.ToJsonString() };
     }
 }

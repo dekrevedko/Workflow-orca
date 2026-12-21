@@ -1,3 +1,4 @@
+using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 
@@ -29,7 +30,23 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     }
 
     internal bool Retry { get; set; }
+    private ProtectedPosition? inheritedPosition;
+    private bool inspectingEvidence;
+    private bool positionVerified;
+    internal bool HasPendingConfirmations { get; private init; }
     internal DispatchDecision? Decision { get; private set; }
+    internal string? ProtectedAdmission { get; private set; }
+
+    internal IDisposable AdmittingProtected(string operation)
+    {
+        ProtectedAdmission = operation;
+        return new AdmissionScope(this);
+    }
+
+    private sealed class AdmissionScope(DurableInstanceOwner owner) : IDisposable
+    {
+        public void Dispose() => owner.ProtectedAdmission = null;
+    }
 
     internal IDisposable? Deciding(PhysicalDispatch? dispatch, bool timeout)
     {
@@ -43,6 +60,9 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         public void Dispose() => owner.Decision = null;
     }
     internal ExecutionGrant Grant => grant;
+    // Receipts authorize consumption only during this fenced activation. A new
+    // owner must re-read the original governance proof before publishing.
+    internal Dictionary<Guid, long> VerifiedSettlements { get; } = [];
     internal bool Retired => Volatile.Read(ref retired) != 0;
     internal static DurableInstanceOwner? For(InstanceId instance) =>
         Slot.Value is { } owner && owner.instance.Equals(instance) ? owner : null;
@@ -51,6 +71,9 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         InstanceId instance, InstanceControl control, CancellationToken token, bool driving = false,
         bool inboxHandoff = false)
     {
+        ProtectedPosition? position = null;
+        var inspecting = false;
+        var pendingConfirmations = false;
         var taken = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
             // Definition-less callbacks can adopt an existing partition only for the
             // matched inbox command. They cannot create a binding or run a definition.
@@ -60,20 +83,63 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
                 // provider lock without taking a grant or advancing the retry clock.
                 if (inboxHandoff && runtime.Partition is { } local && row.Partition is { } bound && local != bound)
                     return null;
+                pendingConfirmations = row.PendingConfirmations.Count != 0 && !row.PendingFailure &&
+                    row.ElectedStop is null && row.EvidenceCheckAt is null;
+                position = row.ProtectedHead;
+                inspecting = row.EvidenceCheckAt is not null;
                 return (runtime.Partition ?? row.Partition) is { } partition
                     ? row.Take(runtime.Boot, partition, now, control, driving) : null;
             }, token).ConfigureAwait(false);
-        return taken is null ? null : new DurableInstanceOwner(runtime, instance, taken);
+        return taken is null ? null : new DurableInstanceOwner(runtime, instance, taken)
+            { HasPendingConfirmations = pendingConfirmations, inheritedPosition = position, inspectingEvidence = inspecting };
+    }
+
+    // Read the independently stored checkpoint binding under the takeover lock.
+    // Subsequent appends within this activation are fenced by that same grant.
+    internal async ValueTask<bool> VerifyInheritedPositionAsync(CheckpointWrite? checkpoint, CancellationToken token)
+    {
+        if (positionVerified) return true;
+        if (inheritedPosition is null && !inspectingEvidence &&
+            (checkpoint is not { ContentType: DurableExecutionEnvelopeV2.ContentType } saved ||
+             (DurableCommitMaterializer.ReadPosition(instance, saved) is { } envelope &&
+              !DurableCommitMaterializer.RequiresProtectedPosition(envelope))))
+        {
+            positionVerified = true;
+            return true;
+        }
+        var valid = checkpoint is not null && inheritedPosition?.Matches(checkpoint) == true;
+        if (!valid || inspectingEvidence)
+        {
+            var current = await runtime.Authority!.UpdateAuthorityAsync(instance.Value, (row, now) =>
+            {
+                if (!row.Owns(grant, now) || row.ProtectedHead != inheritedPosition) return false;
+                if (valid != (row.EvidenceCheckAt is null))
+                    row.SettlementHistory.Add(new(Guid.Empty, grant.Boot, row.Floor, grant.Epoch, grant.Epoch,
+                        "checkpoint-evidence", valid ? "restored" : "blocked"));
+                row.EvidenceCheckAt = valid ? null : row.Floor.AddSeconds(30);
+                return valid;
+            }, token).ConfigureAwait(false);
+            if (!current) return false;
+        }
+        positionVerified = true;
+        return true;
     }
 
     internal static async Task<T> WithinAsync<T>(DurableInstanceOwner? owner, Func<Task<T>> operation)
     {
         var previous = Slot.Value;
         var previousGrant = GovernanceFence.Owner.Value;
+        var previousRevision = GovernanceFence.CurrentRevision.Value;
+        GovernanceFence.CurrentRevision.Value = owner is null ? null : () => owner.Grant;
         GovernanceFence.Owner.Value = owner?.Grant;
         Slot.Value = owner;
         try { return await operation().ConfigureAwait(false); }
-        finally { Slot.Value = previous; GovernanceFence.Owner.Value = previousGrant; }
+        finally
+        {
+            Slot.Value = previous;
+            GovernanceFence.Owner.Value = previousGrant;
+            GovernanceFence.CurrentRevision.Value = previousRevision;
+        }
     }
 
     private async Task RenewAsync(CancellationToken token)
@@ -101,11 +167,27 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         bool leased, DateTimeOffset? deadline, CancellationToken token)
     {
         if (Retired) return null;
-        var entry = new PhysicalDispatch(Guid.CreateVersion7(), grant, generation, operation, attempt, leased, deadline);
+        var entry = new PhysicalDispatch(Guid.CreateVersion7(), grant, generation, operation, attempt, leased, deadline)
+        {
+            EvidenceCorrelation = leased ? Guid.CreateVersion7() : null
+        };
         var allowed = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
             (row, now) => row.Admit(entry, now), token).ConfigureAwait(false);
         return allowed ? entry : null;
     }
+
+    internal ValueTask<bool> ExcludesEntryAsync(long generation, string operation, int ordinal,
+        DateTimeOffset? deadline, CancellationToken token) =>
+        runtime.Authority!.UpdateAuthorityAsync(instance.Value, (row, now) =>
+            row.Owns(grant, now) && row.Attempts?.GetValueOrDefault(operation) is { DispatchAdmitted: false } checkpoint &&
+            checkpoint.Generation == generation && checkpoint.Ordinal == ordinal && checkpoint.Deadline == deadline &&
+            !row.Activity.Values.Any(a => a.Dispatch.Operation == operation && a.Dispatch.Attempt == ordinal &&
+                a.Dispatch.Generation == generation), token);
+
+    internal ValueTask<bool> CanAdmitRetryAsync(long generation, string operation, int ordinal,
+        CancellationToken token) =>
+        runtime.Authority!.UpdateAuthorityAsync(instance.Value, (row, now) =>
+            row.Owns(grant, now) && row.CanAdmitProtectedAttempt(operation, generation, ordinal), token);
 
     internal async Task WatchAsync(PhysicalDispatch entry, DurableCommandRuntime.StepCancellationScope step,
         CancellationToken token)

@@ -270,7 +270,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                         fingerprint));
             }
 
-            var candidate = WorkflowContractCandidate.Create(definitionId.Value, definitionVersion.Value,
+            var candidate = Candidate(definitionId.Value, definitionVersion.Value,
                 fingerprint.Value, runtimeDefinition);
             if (!(runtime.Contracts?.Set ?? localContracts).Contains(candidate) &&
                 BindContracts([candidate]) is { } conflict)

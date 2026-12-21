@@ -34,7 +34,7 @@ def mutate(name,s):
         old='            if (recorded is not null)\n            {'
         return replace_once(s,old,old+'\n                await TryAppendAsync(version, "mutated-resize-replay", state, cancellationToken);')
     if name=='StaleShrinkCommit':
-        old='            if (persisted.Count != expectedVersion)\n            {\n                return ValueTask.FromResult<ResourceGovernanceAppendResult>(\n                    new ResourceGovernanceAppendResult.Conflict(persisted.Count));\n            }'
+        old='            if (persisted.Count != expectedVersion)\n            {\n                return new ResourceGovernanceAppendResult.Conflict(persisted.Count);\n            }'
         new='            if (persisted.Count != expectedVersion)\n            {\n                for (var index = 0; index < copy.Length; index++)\n                    copy[index] = ResourceGovernanceRecord.FromPersisted(persisted.Count + index + 1L,\n                        copy[index].FormatId, copy[index].Payload, copy[index].Checksum);\n            }'
         return replace_once(s,old,new)
     raise ValueError(name)

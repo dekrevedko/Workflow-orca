@@ -132,7 +132,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IDeadLetterBackend
         var ledger = new RecoveryLedger { PartialSelection = true };
         Guid store;
         await using (var scope = new NpgsqlCommand(
-            "select incarnation from orcacore_execution_store where protocol = 1 for share", connection, transaction))
+            "select incarnation from orcacore_execution_store where protocol = 2 for share", connection, transaction))
             store = (Guid)(await scope.ExecuteScalarAsync(token).ConfigureAwait(false)
                 ?? throw new InvalidDataException("Missing workflow store incarnation."));
         var authorized = request.Authorized && request.Scope == store;

@@ -147,7 +147,7 @@ public abstract class ResourceGovernanceStoreCertificationTests
         command.CommandText = $"""
             select a.instance_id, a.payload, a.recover_at, s.incarnation
             from {schemaPrefix}orcacore_instance_authority a cross join {schemaPrefix}orcacore_execution_store s
-            where s.protocol=1 and a.instance_id in (@head, @checkpoint)
+            where s.protocol=2 and a.instance_id in (@head, @checkpoint)
             """;
         foreach (var (name, id) in new[] { ("head", head), ("checkpoint", checkpoint) })
         {

@@ -6,19 +6,35 @@ using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Providers.SqlServer.Internal;
 
-internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentStore documents)
+internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentStore documents,
+    WorkflowCatalogIncarnation? shared = null)
     : ICheckpointGuardedResourceGovernanceStore
 {
+    private readonly WorkflowCatalogIncarnation incarnation = shared ?? new();
     // Every partition shares one locked document. Queue this host's writers before
     // opening SQL transactions so they don't spend their lock budget behind each other.
     // Cross-host serialization and ownership checks still happen in the transaction.
     private readonly SemaphoreSlim appendGate = new(1, 1);
+    private int initialized;
+
+    private async ValueTask PinReadAsync(CancellationToken token)
+    {
+        if (Volatile.Read(ref initialized) != 0) return;
+        await documents.InitializeAsync(token).ConfigureAwait(false);
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(documents.ConnectionString);
+        await connection.OpenAsync(token).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"select incarnation from {SqlServerSchema.QuoteSchema(documents.Schema)}.orcacore_execution_store where protocol = 2";
+        incarnation.Verify(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
+        Volatile.Write(ref initialized, 1);
+    }
 
     public async ValueTask<ResourceGovernanceHead> LoadLatestAsync(
         ResourceGovernancePartitionId partitionId,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(partitionId);
+        await PinReadAsync(cancellationToken).ConfigureAwait(false);
         var payload = await documents.ReadPayloadAsync(SqlServerStateDocumentStore.ResourceGovernanceStateKey, cancellationToken)
             .ConfigureAwait(false);
         if (payload is null) return ResourceGovernanceHead.Create(partitionId, 0, null);
@@ -49,11 +65,14 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
 
     public async ValueTask<ResourceGovernanceStream> LoadAsync(
         ResourceGovernancePartitionId partitionId,
-        CancellationToken cancellationToken = default) =>
-        await documents.ReadAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await PinReadAsync(cancellationToken).ConfigureAwait(false);
+        return await documents.ReadAsync(
             SqlServerStateDocumentStore.ResourceGovernanceStateKey, Restore,
             engine => engine.LoadAsync(partitionId, cancellationToken).AsTask(),
             cancellationToken).ConfigureAwait(false);
+    }
 
     public async ValueTask<ResourceGovernanceAppendResult> AppendAsync(
         ResourceGovernancePartitionId partitionId,
@@ -90,7 +109,7 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
     {
         var current = isCurrent is null;
         var authority = new RelationalInstanceAuthority(_ => throw new NotSupportedException(),
-            SqlServerSchema.QuoteSchema(documents.Schema) + ".", false, new());
+            SqlServerSchema.QuoteSchema(documents.Schema) + ".", false, new(), incarnation);
         var fence = new GovernanceFence(partitionId.Value, candidates, confirmation);
         await appendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -104,17 +123,24 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
                 validate: async (connection, transaction) =>
                 {
                     if (current)
-                        current = await fence.ValidateAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false);
+                        current = await fence.ValidateAsync(authority, connection, transaction, cancellationToken, deferSignals: true).ConfigureAwait(false);
                 },
                 beforeLock: async (connection, transaction) =>
                 {
+                    await authority.VerifyStoreAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
                     await fence.LockAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false);
                     if (isCurrent is null) return;
                     var payload = await documents.LoadPayloadAsync(connection, transaction,
                         SqlServerStateDocumentStore.WorkflowStateKey, cancellationToken).ConfigureAwait(false);
                     if (payload is null) return;
-                    current = isCurrent(SqlServerWorkflowStore.ReadSnapshot(payload));
+                    var snapshot = SqlServerWorkflowStore.ReadSnapshot(payload);
+                    current = isCurrent(snapshot) && (fence.ExpectedHead is not { } head ||
+                        snapshot.Streams.Any(stream => stream.InstanceId.Equals(head.Instance) &&
+                            stream.Events.Count == head.Version));
                 },
+                beforeCommit: (connection, transaction, result) => result is ResourceGovernanceAppendResult.Committed
+                    ? fence.SignalCommittedAsync(authority, connection, transaction, cancellationToken)
+                    : Task.CompletedTask,
                 // A lost compare-and-swap must commit any observed authority changes,
                 // but rewriting the entire unchanged history delays all other writers.
                 shouldSave: static result => result is ResourceGovernanceAppendResult.Committed).ConfigureAwait(false);

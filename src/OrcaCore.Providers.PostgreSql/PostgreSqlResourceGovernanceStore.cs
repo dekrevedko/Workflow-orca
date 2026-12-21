@@ -12,9 +12,11 @@ namespace OrcaCore.Providers.PostgreSql;
 /// <summary>
 /// Persists one serialized resource-governance aggregate stream per partition.
 /// </summary>
-internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSource)
+internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSource,
+    WorkflowCatalogIncarnation? shared = null)
     : ICheckpointGuardedResourceGovernanceStore
 {
+    private readonly WorkflowCatalogIncarnation incarnation = shared ?? new();
     private readonly SemaphoreSlim initializeGate = new(1, 1);
     private int initialized;
 
@@ -222,8 +224,9 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             await bounds.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
 
         var authority = new RelationalInstanceAuthority(
-            async token => await dataSource.OpenConnectionAsync(token).ConfigureAwait(false), "", true, new());
+            async token => await dataSource.OpenConnectionAsync(token).ConfigureAwait(false), "", true, new(), incarnation);
         var fence = new GovernanceFence(partitionId.Value, checkpoints?.Keys ?? [], workflowHead?.Instance);
+        await authority.VerifyStoreAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         await fence.LockAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false);
         var workflowCurrent = true;
         if (checkpoints is not null)
@@ -238,7 +241,7 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             }
         }
 
-        if (workflowHead is { } head)
+        if ((workflowHead ?? fence.ExpectedHead) is { } head)
         {
             // Workflow appends update this row in the same transaction as their journal facts.
             await using var check = new NpgsqlCommand(
@@ -390,8 +393,14 @@ internal sealed class PostgreSqlResourceGovernanceStore(NpgsqlDataSource dataSou
             await using var connection = await dataSource
                 .OpenConnectionAsync(cancellationToken)
                 .ConfigureAwait(false);
+            await Internal.RelationalMigrationRunner.ApplyAsync(connection,
+                PostgreSqlWorkflowStoreMigrations.Journal, PostgreSqlWorkflowStoreMigrations.All,
+                cancellationToken).ConfigureAwait(false);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             await Internal.RelationalMigrationRunner.LockSchemaAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            await using (var identity = new NpgsqlCommand(
+                "select incarnation from orcacore_execution_store where protocol = 2 for share", connection, transaction))
+                incarnation.Verify(await identity.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false));
             await using var command = new NpgsqlCommand(
                 """
                 create table if not exists orcacore_resource_governance_streams (

@@ -249,18 +249,26 @@ public static partial class LeaseExitScenarioHost
         var before = await EnvelopeAsync(fixture.Store, fixture.InstanceId);
         var obligation = before.OwnedObligations.Single(candidate =>
             candidate.ProtectionToken == fixture.Token.Value);
-        // Simulate the owner's committed provider release, then lose the owner
-        // before its workflow receipt. A holder key alone cannot release a lease.
-        var providerRelease = await global::OrcaCore.ProviderCertification.InstanceOwnerTests.UnderGrantAsync(
-            fixture.Store.NativeEvents, fixture.InstanceId,
-            () => fixture.Pools.ReleaseAsync(
-                new ResourcePoolReleaseRequest(fixture.InstanceId, obligation.HolderKey!,
-                    context.Services.TimeProvider.GetUtcNow()), CancellationToken.None),
-            CancellationToken.None);
-        if (providerRelease.ReleasedTickets.Count != 1)
+        // Both synthetic bodies have stopped. Lose the owner after governance accepts the
+        // confirmation and releases the exact ticket, before the workflow records the receipt.
+        var confirmation = StopConfirmationId.Create("causal-release-gap");
+        var request = new ResourcePoolStopConfirmationRequest(
+            fixture.InstanceId, obligation.HolderKey!, fixture.Token, confirmation,
+            context.Services.TimeProvider.GetUtcNow());
+        var providerRelease = await fixture.Pools.ConfirmAndReleaseAsync(request, CancellationToken.None);
+        var receipt = (await fixture.Pools.GetReleaseEvidenceAsync(fixture.Token, CancellationToken.None)).Value;
+        var ticket = obligation.LeaseTickets.Single();
+        var released = receipt.ReleasedTickets.Single();
+        var pending = (await EnvelopeAsync(fixture.Store, fixture.InstanceId)).OwnedObligations
+            .Single(candidate => candidate.ProtectionToken == fixture.Token.Value);
+        if (providerRelease != ResourcePoolStopConfirmationStatus.Released ||
+            !confirmation.Equals(receipt.ConfirmationId) ||
+            released.TicketId != Guid.Parse(ticket.TicketId) ||
+            released.ProviderGeneration != ticket.ProviderGeneration ||
+            pending.LeasePhase != "Quarantined" || pending.AcceptedConfirmationId is not null)
         {
             throw new InvalidOperationException(
-                "The causal-gap setup did not durably release one exact provider ticket.");
+                "The causal-gap setup did not durably release one exact provider ticket before the workflow receipt.");
         }
 
         using var replacement = CreateRuntime(
@@ -285,17 +293,15 @@ public static partial class LeaseExitScenarioHost
             snapshot =>
                 snapshot is not null &&
                 snapshot.Status == DurableResourceLeaseObligationStatus.Released &&
-                snapshot.AcceptedConfirmationId is null,
+                confirmation.Equals(snapshot.AcceptedConfirmationId),
             "Replacement-host reconciliation did not close the causal provider-release gap.");
 
-        var replay = await fixture.Pools.ReleaseAsync(
-            new ResourcePoolReleaseRequest(
-                fixture.InstanceId,
-                obligation.HolderKey!,
-                context.Services.TimeProvider.GetUtcNow()),
-            CancellationToken.None);
+        var replay = await fixture.Pools.ConfirmAndReleaseAsync(request, CancellationToken.None);
+        var retained = (await fixture.Pools.GetReleaseEvidenceAsync(fixture.Token, CancellationToken.None)).Value;
         var pool = (await fixture.Pools.GetPoolAsync("database", CancellationToken.None)).Value;
-        if (replay.ReleasedTickets.Count != 0 ||
+        if (replay != ResourcePoolStopConfirmationStatus.AlreadyConfirmed ||
+            retained.ReleasedAt != receipt.ReleasedAt || !confirmation.Equals(retained.ConfirmationId) ||
+            !retained.ReleasedTickets.SequenceEqual(receipt.ReleasedTickets) ||
             pool.AvailableCapacity != 1 ||
             pool.HeldTickets.Count != 0)
         {

@@ -265,6 +265,16 @@ internal sealed class DurableResourceLeaseRecovery(
                     cancellationToken, evidence.Value.ReleasedTickets).ConfigureAwait(false);
                 if (outcome == DurableCommandOutcome.Conflict)
                 {
+                    // A deadline can become due while we read a receipt. The
+                    // caller must still reach its stop election, including on
+                    // StartOrGet before it takes the next execution grant.
+                    if (processor.Runtime.Authority is { } authority &&
+                        await authority.UpdateAuthorityAsync(instanceId.Value, (row, now) =>
+                            row.EvidenceCheckAt is not null || !row.Terminal &&
+                            (row.PendingFailure || row.ElectedStop is not null ||
+                             row.Control != InstanceControl.None || row.WorkflowDeadline <= row.Observe(now)),
+                            cancellationToken).ConfigureAwait(false))
+                        return reconciled;
                     conflict = true;
                     break;
                 }
@@ -289,7 +299,7 @@ internal sealed class DurableResourceLeaseRecovery(
         InstanceId instanceId, DurableOwnedObligationState obligation,
         IReadOnlyList<ResourcePoolTicket> workflowTickets, ResourcePoolReleaseEvidence receipt)
         => obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Quarantined) &&
-           MatchesRelease(instanceId, obligation, workflowTickets, receipt);
+           receipt.ConfirmationId is not null && MatchesRelease(instanceId, obligation, workflowTickets, receipt);
 
     internal static bool MatchesRelease(
         InstanceId instanceId, DurableOwnedObligationState obligation,

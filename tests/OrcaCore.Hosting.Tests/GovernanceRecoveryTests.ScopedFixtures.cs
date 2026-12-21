@@ -13,7 +13,8 @@ namespace OrcaCore.Hosting.Tests;
 public sealed partial class GovernanceRecoveryTests
 {
     private async Task<ResourcePoolAcquireRequest> PendingScopedRequestAsync(ServiceProvider backing,
-        DurableResourcePoolOptions options, ResourcePoolRequirement[] requirements, DateTimeOffset requestedAt, string label)
+        DurableResourcePoolOptions options, ResourcePoolRequirement[] requirements, DateTimeOffset requestedAt, string label,
+        Func<ResourcePoolAcquireRequest, Task>? reserveThenDetach = null)
     {
         var events = backing.GetRequiredService<IWorkflowEventStore>();
         var governance = backing.GetRequiredService<IDurableResourceGovernanceStore>();
@@ -27,6 +28,8 @@ public sealed partial class GovernanceRecoveryTests
                 if (batch.Checkpoint is not { ContentType: DurableExecutionEnvelopeV2.ContentType } checkpoint) return;
                 var pending = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).OwnedObligations
                     .SingleOrDefault(row => row.Kind == DurableOwnedObligationKind.Resource);
+                if (reserveThenDetach is not null && pending?.LeasePhase == "Held")
+                    throw new ScopedPendingCommittedException();
                 if (pending?.LeasePhase != "Queued") return;
                 Assert.Empty(pending.LeaseTickets); instance = checkpoint.InstanceId;
                 throw new ScopedPendingCommittedException();
@@ -60,11 +63,26 @@ public sealed partial class GovernanceRecoveryTests
         Assert.Equal(requirements.OrderBy(row => row.PoolName), lease.LeaseRequirements.OrderBy(row => row.PoolName));
         TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
             { phase = "R07-inherited-fixture-actual-W-pending", label, stored.InstanceId, stored.StreamVersion, lease, step.Calls }));
-        return new(instance, lease.HolderKey!, lease.LeaseRequirements.ToArray(), requestedAt, null)
+        var request = new ResourcePoolAcquireRequest(instance, lease.HolderKey!, lease.LeaseRequirements.ToArray(), requestedAt, null)
         {
             ProtectionToken = LeaseProtectionToken.Parse(lease.ProtectionToken!), FiberId = new FiberId(lease.FiberId),
             ScopeId = lease.ScopeId is null ? null : new ScopeId(lease.ScopeId)
         };
+        if (reserveThenDetach is not null)
+        {
+            // A reservation and a review mark cannot authorize a stop confirmation.
+            // Activate the exact group, then terminate before the first body call.
+            await reserveThenDetach(request);
+            await ProviderCertification.ResourceSettlementCertification.DetachBeforeEntryAsync<ScopedPendingCommittedException>(
+                host, instance, token);
+            var detached = (await events.LoadCheckpointAsync(instance, token)).Value;
+            var stopped = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(detached.Payload).OwnedObligations,
+                row => row.Kind == DurableOwnedObligationKind.Resource);
+            Assert.Equal("Quarantined", stopped.LeasePhase);
+            Assert.Equal(lease.ProtectionToken, stopped.ProtectionToken);
+            Assert.Equal(0, step.Calls);
+        }
+        return request;
     }
 
     private async Task<string> CaptureScopedCheckpointsAsync(IWorkflowEventStore events, params ResourcePoolAcquireRequest[] requests)

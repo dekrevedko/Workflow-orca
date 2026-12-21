@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 735,
-    "physicalDeclarations": 2515,
-    "activeFiles": 579,
-    "activeDeclarations": 1827,
+    "physicalFiles": 744,
+    "physicalDeclarations": 2545,
+    "activeFiles": 588,
+    "activeDeclarations": 1857,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -1470,6 +1470,12 @@
       "declarations": 3
     },
     {
+      "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/ProtectedSettlementAuthorityTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
+      "status": "active",
+      "declarations": 7
+    },
+    {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/StepContextDurabilityTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
@@ -2667,7 +2673,7 @@
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/LeaseFailureBoundaryTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/NestedFieldContractTests.cs",
@@ -2686,6 +2692,24 @@
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
       "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/ProtectedCompositionRecoveryTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/ProtectedCompositionTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 6
+    },
+    {
+      "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/ProtectedPredicateTests.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 1
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/PumpFaultIsolationTests.cs",
@@ -2820,6 +2844,12 @@
       "declarations": 13
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/ProtectedEvidenceStore.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/RealWorld/ClearingCrashTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
@@ -2910,10 +2940,16 @@
       "declarations": 14
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.Evidence.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 2
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 12
+      "declarations": 13
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/RealWorld/RecoveryWorkers.cs",
@@ -3423,7 +3459,7 @@
       "source": "tests/OrcaCore.ProviderCertification/InMemoryResourceSettlementTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/InMemoryResourceWakeTests.cs",
@@ -3517,6 +3553,18 @@
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/PromotionRecoveryCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/ProtectedEffectEvidenceTests.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 5
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/ProtectedEffectProbe.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 0
@@ -3643,6 +3691,12 @@
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ConfirmationFlanks.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Disposition.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 0
@@ -4071,7 +4125,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceSettlementTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceWakeTests.cs",
@@ -4341,7 +4395,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceSettlementTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceWakeTests.cs",

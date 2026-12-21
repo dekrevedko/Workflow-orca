@@ -147,10 +147,15 @@ def validate_invocation(directory, builds, role, *, expected_input=None, expecte
         assert expected['instanceId'] == proof['InstanceId'] == expected_native['Owner'], '[R07.ProbeNativeOwner]'
         target = [p for p in expected['ownedObligations'] if p.get('protectionToken') == expected_native['token']]
         assert len(target) == 1 and target[0]['leasePhase'] == 'Quarantined' and target[0]['leaseQuarantinedAt'] == expected_native['entryAt'], '[R07.ProbeNativeLease]'
-        # The pinned historical writer also predates plan and wait binding.
+        # The pinned writer predates plan, wait and protected execution binding.
         # This fixture contains just one quarantined lease, never a wait.
         lease, = expected['ownedObligations']
         assert re.fullmatch('[0-9a-f]{64}', expected['planBinding'].pop('contractDigest'))
+        assert re.fullmatch('[0-9a-f]{64}', expected['planBinding'].pop('protectedPolicyDigest'))
+        assert lease.pop('dependentFiberId') == lease['fiberId'] and lease.pop('dependentScopeId') == lease['scopeId']
+        effects = lease.pop('protectedEffects')
+        observation, = effects['observations']
+        assert observation['verdict'] == 'Uncertain' and effects['pendingExternalWork'] == []
         assert lease.pop('payloadSchemaDigest') is None and lease.pop('waitProofDigest') is None
         assert lease.pop('leaseQuarantinedAt') == expected_native['entryAt']
         assert json.loads(Path(launch['output']).read_bytes()) == expected, '[R07.ExactHistoricalLease]'

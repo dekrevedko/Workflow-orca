@@ -106,12 +106,22 @@ internal static class OpenSpec24History
         ReadAmendments("strict-canonical.json",
             "c1b238886f7d6c055b9f4421f3b026fdf9a61010b4abc451fefdf90fb9c3e991"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> ProtectedLifecycle = new(() =>
+        ReadAmendments("protected-lifecycle-canonical.json",
+            "e60b8ac20c095e0a0ce31bec93768c4455cb7c9bea271d0558f1b09c629e3636"));
+
     private static Dictionary<string, Amendment> ReadAmendments(string file, string hash)
     {
         var name = $"tests/OrcaCore.DeveloperSurface.Guards/Fixtures/{file}";
         var text = ReadLive(Path.Combine(Root, name));
         Verify(name, text, hash);
         return JsonSerializer.Deserialize<Dictionary<string, Amendment>>(text)!;
+    }
+
+    internal static void VerifyProtectedLifecycleAmendments()
+    {
+        foreach (var path in ProtectedLifecycle.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
     internal static void VerifyTypedEventAmendments()
@@ -123,7 +133,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(StrictScenarios.Value, path, live);
+        var reviewed = Revert(ProtectedLifecycle.Value, path, live);
+        reviewed = Revert(StrictScenarios.Value, path, reviewed);
         reviewed = Revert(SubscriptionTimeout.Value, path, reviewed);
         reviewed = Revert(DeadLetters.Value, path, reviewed);
         return Revert(TypedEvents.Value, path, reviewed);
@@ -133,7 +144,8 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
-        StrictScenarios.Value.ContainsKey(path) || SubscriptionTimeout.Value.ContainsKey(path) ||
+        ProtectedLifecycle.Value.ContainsKey(path) || StrictScenarios.Value.ContainsKey(path) ||
+        SubscriptionTimeout.Value.ContainsKey(path) ||
         DeadLetters.Value.ContainsKey(path) ||
         TypedEvents.Value.ContainsKey(path) || Amendments.Value.ContainsKey(path);
 

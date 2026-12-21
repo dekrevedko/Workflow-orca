@@ -154,6 +154,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     : Conflict(failedMerge));
         }
 
+        // Move the dependency, never the original ticket coordinates. Only the
+        // parent consumes this set. A later sibling admitted in the same scope
+        // must still be able to run before this join.
+        foreach (var lease in ownedObligations.Where(o => o.LeasePhase == "Quarantined" &&
+                     (o.DependentFiberId is null ? o.ScopeId : o.DependentScopeId) == joinable.Id.Value).ToArray())
+            ownedObligations[ownedObligations.IndexOf(lease)] = lease with
+            {
+                DependentFiberId = joinable.ParentFiberId.Value,
+                DependentScopeId = execution.Fibers[joinable.ParentFiberId].OwningScopeId?.Value
+            };
+
         var merge = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(
                 CommandId.New(),

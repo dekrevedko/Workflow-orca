@@ -134,6 +134,8 @@ public sealed class StateAndCodecGreenGuards
             ["OrcaCore.Engine.Durable/Dag/DurableDagWire.cs"] = 6,
             ["OrcaCore.Engine.Durable/Outbox/DurableWorkflowOutboundEventCodec.cs"] = 2,
             ["OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs"] = 2,
+            // ReceiptIdentity hashes only the internal release evidence, including the original ticket group.
+            ["OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Disposition.cs"] = 1,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlResourcePoolStore.cs"] = 4,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs"] = 2,
             ["OrcaCore.Providers.SqlServer/Internal/SqlServerResourceGovernanceStore.cs"] = 2,

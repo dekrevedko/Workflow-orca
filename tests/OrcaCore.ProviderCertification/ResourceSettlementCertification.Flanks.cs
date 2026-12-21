@@ -65,9 +65,9 @@ public static partial class ResourceSettlementCertification
         Assert.Equal(1, f.OwnerCalls); Assert.NotNull(f.FirstAuthorTask); Assert.False(f.FirstAuthorTask.IsCompleted);
         f.FirstReturn.TrySetResult(); await running; await AssertCleanReleaseAsync(f, first);
     }
-    private static async Task PrepareRequiredAdmissionAsync(Fixture f, Actor actor)
+    private static async Task PrepareRequiredAdmissionAsync(Fixture f, Actor actor, string suffix = "-A")
     {
-        var start = await actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-A", f.OwnerDefinition.DefinitionId, f.OwnerDefinition.DefinitionVersion, "owner", f.Ct);
+        var start = await actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + suffix, f.OwnerDefinition.DefinitionId, f.OwnerDefinition.DefinitionVersion, "owner", f.Ct);
         f.Owner = start.InstanceId;
         for (var turn = 0; turn < 20; turn++)
         {

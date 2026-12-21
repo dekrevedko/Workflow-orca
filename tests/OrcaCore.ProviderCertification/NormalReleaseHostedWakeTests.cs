@@ -38,7 +38,7 @@ public sealed class NormalReleaseHostedWakeTests
         var registrations = new ServiceCollection();
         registrations.AddSingleton<TimeProvider>(clock);
         registrations.AddSingleton(observed);
-        registrations.AddSingleton<FakeJob>();
+        RegisterJob(registrations, new FakeJob());
         registrations.AddTransient<Submit>();
         registrations.AddTransient<Validate>();
         registrations.AddOrcaCoreInMemoryDurableProvider();

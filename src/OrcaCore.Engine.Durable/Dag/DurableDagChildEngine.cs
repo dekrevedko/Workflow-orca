@@ -46,6 +46,7 @@ internal sealed class DurableDagChildEngine(IWorkflowEventStore store, DurableDe
             InputContentType = input.CodecFormat, InputPayload = input.Bytes,
             InputSchemaDigest = WorkflowWireSchema.Digest(installed.InputType),
             ContractDigest = installed.ContractDigest,
+            ProtectedPolicyDigest = installed.ProtectedPolicyDigest,
             ParentInstanceId = anchor, RootInstanceId = anchor
             // No caller start key: the deterministic workflow stream itself owns the identity.
         }, token).ConfigureAwait(false);
@@ -225,6 +226,7 @@ internal sealed class DurableDagChildEngine(IWorkflowEventStore store, DurableDe
                 binding.DefinitionId.Value, binding.DefinitionVersion.Value, plan, digest) != true)
             return (null, facts);
         if (installed is not null && (installed.Fingerprint != plan || installed.ContractDigest != digest ||
+            installed.ProtectedPolicyDigest != started.ProtectedPolicyDigest ||
             WorkflowWireSchema.Digest(installed.InputType) != started.InputSchemaDigest ||
             (installed.OutputType is null) != (run.Graph.Nodes[ordinal].OutputContractKey is null)))
             throw new InvalidDataException("DAG child start does not match its installed contract.");

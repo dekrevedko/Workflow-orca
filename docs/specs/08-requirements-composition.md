@@ -303,3 +303,15 @@ item slot. Only the owner selects runnable siblings and commits merges. DAG FIFO
 lease turns remain independent of workflow grants. A child has its own instance owner.
 Release a run turn before awaiting a child. Parent progression requires the exact child
 disposition and notice. No cross-stream transaction is implied.
+
+## Durable protected composition
+
+### CP-034 Scope settlement and dependent admission
+
+Extend CP-002–004, CP-012–015, CP-025 and CP-028 without changing Ephemeral semantics. Reconcile pending dispositions required by the specific consumer on both the original worker and takeover. A pending protected exit SHALL keep its private outcome unavailable, retain any item admission slot and relinquish its runnable path token. Branches have no item slots. Bound each governance attempt. Yield the instance turn on deferral so eligible siblings can progress even at a one-path ceiling. Never hold a DAG turn over child work or settlement. Preserve existing item limits and ordered admission. No sibling is cancelled merely because an item or branch failed.
+
+After exact release or committed detachment under MG-083, a branch or item may return once and an item surrenders its own slot. An unrelated blocked item SHALL NOT prevent that return or admission through the freed slot. Both public joins await all terminal outcomes. WhenAll skips the success merge on failure. Propagate one failure directly. Use SFE-JOIN-FAILED only for multiple failures, with causes in branch ordinal or item index order. WhenAllOutcomes supplies ordered successes and failures to its merge. Ancestor stop suppresses both merges. Preserve independent sibling rights. A new sibling admitted through a free item slot does not inherit a previous sibling's acquisition dependency.
+
+Carry unreleased predecessor references across ordinary continuation, repeated loop visits and joins. Pass the parent's set to each new path in the same generation and union the returned sets at join. Never propagate additions laterally between siblings or across distinct DAG instances. A sequential or post-join acquisition on a dependent path SHALL await exact release even when it asks for different pools. Persist the dependency and a wake without new demand, recheck at registration, after recovery and on confirmation, and preserve independent recovery scanning. A confirmed release before registration must also unblock the path. An ancestor stop cancels the waiting admission without discarding the predecessor. Apply MG-063 to the entire generation before rollover.
+
+A DAG child SHALL settle or detach every required obligation before terminal visibility. Keep the node charged against the run's MaxConcurrentNodes until its terminal join. Write the final workflow fact, projection and required child notice in one commit. The separate DAG turn consumes that authoritative fact once under its own replay and cancellation rules. Child completion confers no right to reuse quarantined tickets.

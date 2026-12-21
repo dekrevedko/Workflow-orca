@@ -32,6 +32,7 @@ internal sealed class DurableWorkflowAggregate
         StartInputContentType = state.StartInputContentType;
         StartInputSchemaDigest = state.StartInputSchemaDigest;
         StartContractDigest = state.StartContractDigest;
+        StartProtectedPolicyDigest = state.StartProtectedPolicyDigest;
         StartWorkflowDeadline = state.StartWorkflowDeadline;
         StartPlanFingerprint = state.StartPlanFingerprint;
         StartInputPayload = state.StartInputPayload;
@@ -77,6 +78,7 @@ internal sealed class DurableWorkflowAggregate
 
     internal string? StartInputSchemaDigest { get; set; }
     internal string? StartContractDigest { get; set; }
+    internal string? StartProtectedPolicyDigest { get; set; }
     internal DateTimeOffset? StartWorkflowDeadline { get; set; }
     internal string? StartPlanFingerprint { get; set; }
 
@@ -123,6 +125,7 @@ internal sealed class DurableWorkflowAggregate
         StartInputContentType = StartInputContentType,
         StartInputSchemaDigest = StartInputSchemaDigest,
         StartContractDigest = StartContractDigest,
+        StartProtectedPolicyDigest = StartProtectedPolicyDigest,
         StartWorkflowDeadline = StartWorkflowDeadline,
         StartPlanFingerprint = StartPlanFingerprint,
         StartInputPayload = StartInputPayload,
@@ -232,6 +235,7 @@ internal sealed class DurableWorkflowAggregate
             StartInputContentType = StartInputContentType,
             StartInputSchemaDigest = StartInputSchemaDigest,
             StartContractDigest = StartContractDigest,
+            StartProtectedPolicyDigest = StartProtectedPolicyDigest,
         StartWorkflowDeadline = StartWorkflowDeadline,
             StartPlanFingerprint = StartPlanFingerprint,
             StartInputPayload = StartInputPayload,

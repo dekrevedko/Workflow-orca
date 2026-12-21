@@ -280,6 +280,65 @@ def verify_ready(cut,ready):
     shared.rows_equal(ready,expected,'P07.WorkersBeforeIngressExactFrame')
 
 
+def b_authority(frame, instance, checkpoint_row):
+    failure = 'P07.HandoverExactEntryAuthority'
+    store = only(frame['orcacore_execution_store'], failure)
+    authority = json.loads(only([r for r in frame['orcacore_instance_authority']
+                                 if r['instance_id'] == instance], failure)['payload'])
+    require(store['singleton'] is True and store['protocol'] == 2 and store['incarnation'] == authority['Store']
+            and authority['Instance'] == instance and authority['ProtectedHead'] == dict(
+                Version=checkpoint_row['stream_version'], Digest=sha(binary(checkpoint_row['payload']))), failure)
+    return authority
+
+
+def expected_b_completion(authority, waiting, instance, envelope, lease):
+    """Reconstruct the sole allowed change to B's held lease from the physical entry."""
+    failure = 'P07.HandoverExactEntryAuthority'
+
+    fiber = only([f for f in envelope['fibers'] if f['attemptInFlight']], failure)
+    operation = fiber['logicalOperationKey']
+    attempt = authority['Attempts'][operation]
+    dispatch = attempt['LastProtectedDispatch']
+    grant = dispatch['Grant']
+    active = authority['Activity'].get(dispatch['Id'])
+    returned = waiting['Activity'].get(dispatch['Id'])
+    require(waiting['Store'] == authority['Store'] and active and returned and
+            active['Dispatch'] == returned['Dispatch'] == dispatch and
+            active['Returned'] is None and returned['Returned'] is not None, failure)
+    path = 'root/1/lease/0'
+    require('protectedEffects' not in lease and fiber['fiberId'] == lease['fiberId'] and
+            fiber['instructionId'] == f'instruction:{path}:Step' and authority['Partition'] == 'p07-recovery' and
+            grant['Instance'] == instance and grant['Store'] == authority['Store'] and
+            attempt['DispatchAdmitted'] and dispatch['Protected'] and dispatch['Operation'] == operation and
+            dispatch['Attempt'] == fiber['retryAttempt'] == 1 and dispatch['EvidenceCorrelation'] and
+            dispatch['Deadline'] is None and fiber['timeoutDeadline'] is None, failure)
+    # P07 has one pool and one ticket. The admission coordinate uses .NET round-trip UTC time.
+    pool = only(lease['leaseRequirements'], failure)
+    ticket = only(lease['leaseTickets'], failure)
+    review = ticket['reviewDeadline']
+    if review is not None:
+        stamp, offset = review.split('+')
+        require(offset == '00:00', failure)
+        whole, _, fraction = stamp.partition('.')
+        review = whole + '.' + fraction.ljust(7, '0') + 'Z'
+    parts = [envelope['continueAsNewGeneration'], fiber['fiberId'], fiber['owningScopeId'],
+             fiber['instructionId'], path, fiber['loopIteration'], operation, fiber['retryAttempt'],
+             fiber['attemptInFlight'], fiber['timeoutDeadline'], lease['obligationId'], lease['fiberId'],
+             lease['scopeId'], lease['instructionId'], lease['authoredPath'], lease['holderKey'],
+             lease['protectionToken'], lease['registrationSequence'], lease['acceptedConfirmationId'],
+             1, pool['poolName'], pool['count'], 1, ticket['ticketId'], ticket['poolName'],
+             ticket['units'], ticket['providerGeneration'], review]
+    identity = ''.join('0:' if field is None else f'{len(str(field))}:{field}' for field in parts)
+    digest = sha(f'{uuid.UUID(instance).hex}/p07-recovery/{identity}'.encode())
+    observed = dict(store=grant['Store'], boot=grant['Boot'], epoch=grant['Epoch'], revision=grant['Revision'],
+                    controlRevision=grant['ControlRevision'], dispatchId=dispatch['Id'],
+                    correlation=dispatch['EvidenceCorrelation'], operation=operation, ordinal=dispatch['Attempt'],
+                    deadline=dispatch['Deadline'], occurrenceDigest=digest)
+    return dict(pendingExternalWork=[], observations=[dict(dispatch=observed, issuer='engine', version=1,
+                policyDigest=envelope['planBinding']['contractDigest'], verdict='Completed', evidenceId=None,
+                reference=None, externalIncarnation=None, submissionCorrelation=None, validationPath=None)])
+
+
 def b_quiescent(frame,ids,entry_frame):
     a,b,c=[ids[k] for k in ['A','B','C']]
     projections={r['instance_id']:r for r in frame['orcacore_instance_projections']}
@@ -299,7 +358,9 @@ def b_quiescent(frame,ids,entry_frame):
             len(g['ReleaseEvidence'])==1 and g['ReleaseEvidence'][0]['InstanceId']==a,'P07.HandoverCapacityAuthority')
     entry_row,entry_envelope=checkpoint(entry_frame,b);entry_g=governance(entry_frame)
     entry_lease=only([v for v in entry_envelope['ownedObligations'] if v['kind']==3],'B physical-entry resource lease')
-    require(lease==entry_lease and row['runtime_state']['activeResourceTickets']==entry_row['runtime_state']['activeResourceTickets'] and
+    completed = expected_b_completion(b_authority(entry_frame, b, entry_row), b_authority(frame, b, row),
+                                      b, entry_envelope, entry_lease)
+    require(lease==dict(entry_lease, protectedEffects=completed) and row['runtime_state']['activeResourceTickets']==entry_row['runtime_state']['activeResourceTickets'] and
             g['Tickets']==entry_g['Tickets'] and g['OwnershipConfirmations']==entry_g['OwnershipConfirmations'] and
             g['ReleaseEvidence']==entry_g['ReleaseEvidence'],'P07.HandoverExactEntryAuthority')
     return all(r['state']=='Dispatched' and r['claimed_until'] is None for r in frame['orcacore_outbox'])
@@ -476,6 +537,28 @@ def evidence_controls(proof):
     rejected('lost-original-history',lambda p:p['final'].update(orcacore_events=[r for r in p['final']['orcacore_events'] if not (r['stream_id']==p['identities']['C'] and r['event_type']=='WorkflowStartedEvent')]),'P07.ImmutableOriginalHistory')
     rejected('handover-wrong-actor',lambda p:p['handover']['worker2'].update(pid=p['handover']['worker1']['pid']),'P07.HandoverActors')
     rejected('handover-missing-fence',lambda p:p['handover']['fence'].update(canLogin=True),'P07.HandoverNativeFence')
+    def substitute_dispatch(candidate):
+        b = candidate['identities']['B']
+        frame = candidate['handover']['beforeStop']
+        row, envelope = checkpoint(frame, b)
+        lease = only([v for v in envelope['ownedObligations'] if v['kind'] == 3], 'B held lease')
+        lease['protectedEffects']['observations'][0]['dispatch']['dispatchId'] = str(uuid.UUID(int=0))
+        row['payload'] = '\\x' + json.dumps(envelope).encode().hex()
+        # Rebind the head too, so the check must detect the substituted dispatch itself.
+        owner = only([r for r in frame['orcacore_instance_authority'] if r['instance_id'] == b], 'B owner')
+        payload = json.loads(owner['payload'])
+        payload['ProtectedHead']['Digest'] = sha(binary(row['payload']))
+        owner['payload'] = json.dumps(payload)
+    def substitute_both(candidate):
+        substitute_dispatch(candidate)
+        frame = candidate['physical'][2]['frame']
+        b = candidate['identities']['B']
+        owner = only([r for r in frame['orcacore_instance_authority'] if r['instance_id'] == b], 'B entry owner')
+        payload = json.loads(owner['payload'])
+        only(list(payload['Attempts'].values()), 'B entry attempt')['LastProtectedDispatch']['Id'] = str(uuid.UUID(int=0))
+        owner['payload'] = json.dumps(payload)
+    rejected('handover-substituted-dispatch', substitute_dispatch, 'P07.HandoverExactEntryAuthority')
+    rejected('handover-substituted-pair', substitute_both, 'P07.HandoverExactEntryAuthority')
     rejected('handover-pending-work',lambda p:p['handover']['beforeStop']['orcacore_outbox'][0].update(state='Pending'),'P07.HandoverQuiescent')
     rejected('handover-changed-fenced-frame',lambda p:p['handover']['afterFence']['orcacore_checkpoints'][0].update(stream_version=-1),'P07.HandoverFrameEquality afterFence')
     return controls

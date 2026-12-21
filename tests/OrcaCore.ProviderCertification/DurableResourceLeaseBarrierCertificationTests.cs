@@ -62,7 +62,13 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         };
         DurableWorkflowRuntime Runtime(IWorkflowEventStore events, IResourcePoolStore governance)
         {
-            var processor = new DurableCommandProcessor(events, governance) { LeaseCertificationGate = gate };
+            // The reopening facade uses the provider directly. Its predecessor
+            // must retain that authority even when a probe decorates the append.
+            var commandRuntime = new DurableCommandRuntime(events, governance)
+            {
+                AuthorityPort = reopen ? (IInstanceAuthorityStore)workflows : null
+            };
+            var processor = new DurableCommandProcessor(commandRuntime) { LeaseCertificationGate = gate };
             var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(steps), TimeProvider.System,
                 projectionStore: provider.ProjectionStore);
             runtime.RegisterDefinition(definition);
@@ -254,24 +260,29 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         var instanceId = admission.InstanceId;
         var stream = new WorkflowStreamId(instanceId);
         var occurrence = Assert.IsType<LeaseProtectionToken>(Assert.Single(steps.Invocations));
-        var original = Assert.Single((await governance.GetPoolAsync(pool.Value, token)).Value.HeldTickets);
+        // The workflow release event is now downstream of the exact governance
+        // receipt. Losing its reply must not consume the successor's ticket.
+        var committed = (await governance.GetReleaseEvidenceAsync(occurrence, token)).Value;
+        var original = Assert.Single(committed.ReleasedTickets);
+        Assert.Null(committed.ConfirmationId);
+        Assert.Empty((await governance.GetPoolAsync(pool.Value, token)).Value.HeldTickets);
         var exit = (await workflows.LoadCheckpointAsync(instanceId, token)).Value;
         var obligation = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(exit.Payload).OwnedObligations);
         Assert.Equal("Released", obligation.LeasePhase);
         AssertHeld(admission, obligation, original);
         var release = Assert.Single((await workflows.LoadTailAsync(stream, StreamVersion.Empty, token)).OfType<WorkflowResourcePoolReleasedEvent>());
         Assert.Equal(original, Assert.Single(release.Tickets));
-        Assert.False((await governance.GetReleaseEvidenceAsync(occurrence, token)).HasValue);
 
         var successor = InstanceId.Parse(Guid.CreateVersion7().ToString());
-        var queued = await governance.AcquireAsync(new(successor, "successor", [new(pool.Value, 1)], original.AcquiredAt, null), token);
-        Assert.Equal(ResourcePoolAcquireStatus.Queued, queued.Status);
+        var acquired = await governance.AcquireAsync(new(successor, "successor", [new(pool.Value, 1)], original.AcquiredAt, null), token);
+        Assert.Equal(ResourcePoolAcquireStatus.Granted, acquired.Status);
         Assert.Equal(DurableSegmentOutcome.Terminal, (await Runtime(false).DriveAsync(instanceId, token)).Outcome);
         Assert.Equal(WorkflowInstanceStatus.Completed, (await workflows.LoadCheckpointAsync(instanceId, token)).Value.Status);
         var receipt = (await governance.GetReleaseEvidenceAsync(occurrence, token)).Value;
         Assert.Equal(original, Assert.Single(receipt.ReleasedTickets));
         Assert.Null(receipt.ConfirmationId);
         var next = Assert.Single((await governance.GetPoolAsync(pool.Value, token)).Value.HeldTickets);
+        Assert.Equal(Assert.Single(acquired.Tickets), next);
         Assert.Equal(successor, next.HolderInstanceId);
         Assert.NotEqual(original.TicketId, next.TicketId);
         Assert.Equal(original.ProviderGeneration + 1, next.ProviderGeneration);

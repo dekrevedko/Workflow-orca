@@ -95,6 +95,8 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
             if (row?.LeasePhase != "Quarantined") return;
             if (quarantineBatch is null)
             {
+                Assert.Equal(lease.FiberId, row.DependentFiberId);
+                Assert.Equal(lease.ScopeId, row.DependentScopeId);
                 quarantineBatch = batch;
                 quarantineAt = Assert.Single(batch.Events.Select(value => value.OccurredAt).Distinct());
             }
@@ -133,7 +135,14 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         Assert.NotNull(quarantineBatch); Assert.NotNull(quarantineAt);
         var committedEntry = tail.Skip(checked((int)(quarantineBatch.ExpectedVersion.Value - checkpoint.StreamVersion.Value))).Take(quarantineBatch.Events.Count).ToArray();
         Assert.Equal(quarantineBatch.Events.Select(row => row.EventId), committedEntry.Select(row => row.EventId));
-        Assert.Equal(JsonSerializer.Serialize(lease with { LeasePhase = "Quarantined", LeaseQuarantinedAt = quarantineAt }), JsonSerializer.Serialize(child));
+        Assert.Equal(JsonSerializer.Serialize(lease with
+        {
+            LeasePhase = "Quarantined", LeaseQuarantinedAt = quarantineAt,
+            // The join transfers the admission constraint to the root while
+            // the original item still owns the exact quarantined tickets.
+            DependentFiberId = envelope.RootFiberId, DependentScopeId = null,
+            ProtectedEffects = new([], [])
+        }), JsonSerializer.Serialize(child));
         Assert.Equal(JsonSerializer.Serialize(previous), JsonSerializer.Serialize(Assert.Single(retained.OwnedObligations,
             row => row.ProtectionToken == previous.ProtectionToken)));
         Assert.Equal(original, Assert.Single((await pools.GetPoolAsync(pool.Value, token)).Value.HeldTickets));
@@ -143,7 +152,12 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         // The original body never entered, and this fixture's only replacement
         // ValueTask and the complete drive have joined. It owns no external actor.
         var confirmation = StopConfirmationId.Create("r05-child-joined-" + instance.Value);
-        var recovery = new DurableResourceLeaseRecovery(new DurableCommandProcessor(events, pools), provider.ProjectionStore);
+        // Both drives used standalone ports with no execution authority. Keep
+        // that mode for confirmation too. Introducing authority here would
+        // require a protected checkpoint binding neither drive could install.
+        var confirmationPort = new DagEventStoreProbe { Inner = events };
+        var recovery = new DurableResourceLeaseRecovery(
+            new DurableCommandProcessor(confirmationPort, pools), provider.ProjectionStore);
         Assert.Equal(ProtectedWorkStopConfirmationStatus.Released,
             await recovery.ConfirmProtectedWorkStoppedAsync(occurrence, confirmation, token));
         var receipt = (await pools.GetReleaseEvidenceAsync(occurrence, token)).Value;

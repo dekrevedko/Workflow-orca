@@ -17,11 +17,12 @@ public static class ResourceConfirmationLiveCertification
 
 public static partial class ResourceSettlementCertification
 {
-    internal static async Task RunLiveConfirmationAsync(Func<IServiceCollection> services, Type? providerType)
+    internal static async Task RunLiveConfirmationAsync(Func<IServiceCollection> services, Type? providerType,
+        bool withDeadline = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
-        await using var f = new Fixture(services, deadline.Token, Case.FailedOutcomeQuarantinesBeforeMerge, TimeSpan.FromHours(2));
+        await using var f = new Fixture(services, deadline.Token, Case.FailedOutcomeQuarantinesBeforeMerge, TimeSpan.FromHours(2), withDeadline: withDeadline);
         await f.InitializeAsync(providerType);
         var actor = f.Actor(); var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); f.Finally.Add(() => resume.TrySetResult());
@@ -52,6 +53,32 @@ public static partial class ResourceSettlementCertification
             Assert.Equal(ResourcePoolStopConfirmationStatus.Released, await f.Pools.ConfirmAndReleaseAsync(new(f.Owner,
                 f.Lease.HolderKey!, token, confirmation, f.Clock.Now), f.Ct));
             var g = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
+            if (withDeadline)
+            {
+                // The original owner is still paused. The independent release
+                // wake must not obstruct a workflow deadline on the next turn.
+                var replacement = f.Actor();
+                f.Clock.Advance(TimeSpan.FromMinutes(3));
+                var clock = Assert.IsAssignableFrom<IFencedTimerScheduler>(replacement.CommandRuntime.Authority)
+                    .InstanceAuthorityClock;
+                var saved = clock.TestUtcNow;
+                try
+                {
+                    clock.TestUtcNow = () => f.Clock.Now;
+                    await replacement.Runtime.DriveAsync(f.Owner, f.Ct);
+                    Assert.Equal(WorkflowInstanceStatus.TimedOut, (await f.CheckpointAsync()).Status);
+                    await replacement.Runtime.DriveAsync(f.Owner, f.Ct);
+                    Assert.Equal("Released", ConfirmationLease(await f.CheckpointAsync(), token).LeasePhase);
+                    Assert.Equal(confirmation.Value, ConfirmationLease(await f.CheckpointAsync(), token).AcceptedConfirmationId);
+                    Assert.Equal(0, f.MergeCalls);
+                    Assert.Equal(0, f.AfterMergeCalls);
+                    Assert.Equal(g, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
+                }
+                finally { clock.TestUtcNow = saved; }
+                resume.TrySetResult();
+                await running.WaitAsync(f.Ct);
+                return;
+            }
             var pools = new ConfirmationPoolView(f.Pools, f, true);
             // This root owns only the parent continuation; the failed child's physical Task is joined.
             await using var root = ConfirmationRoot(f, () => services().AddTransient(_ => new Body(f)).AddTransient(_ => new AfterMerge(f)),

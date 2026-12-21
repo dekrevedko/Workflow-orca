@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
@@ -63,7 +64,7 @@ public static partial class PromotionRecoveryCertification
         var resumeB = Signal();
         var captured = 0;
         setup.Log.ReleasePostCommit = () => resumeB.TrySetResult();
-        setup.Log.AfterPostCommit = async (fact, cancellation) =>
+        setup.Log.AfterPostCommit = async (fact, _) =>
         {
             if (fact.Barrier != DurableResourceLeaseCommitBarrier.GovernanceReservationCommitted ||
                 !fact.InstanceId.Equals(c) || fact.Generation != pendingC.Owner.Generation ||
@@ -71,7 +72,8 @@ public static partial class PromotionRecoveryCertification
                 fact.ScopeOccurrence != pendingC.Owner.ScopeOccurrence || fact.LeaseProtectionToken.Value != pendingC.Owner.ProtectionToken ||
                 Interlocked.CompareExchange(ref captured, 1, 0) != 0) return;
             cReserved.TrySetResult(fact);
-            await resumeB.Task.WaitAsync(cancellation);
+            // The commit is complete. Only the controller or fixture deadline may open this gate.
+            await resumeB.Task.WaitAsync(f.Token);
         };
         async Task FinishBAsync()
         {
@@ -94,7 +96,20 @@ public static partial class PromotionRecoveryCertification
             Assert.Equal(queuedC.W.Value, fact.WorkflowVersion);
             Assert.Equal(promotedC.G, fact.GovernanceVersion);
             var releasedB = await f.ReadAsync(setup, b);
-            Assert.Equal(firstTicket, Assert.Single(Assert.Single(releasedB.History.OfType<WorkflowResourcePoolReleasedEvent>()).Tickets));
+            // The governance commit has transferred the slot to C. B cannot publish its
+            // workflow release until the barrier returns and it consumes that exact receipt.
+            Assert.Empty(releasedB.History.OfType<WorkflowResourcePoolReleasedEvent>());
+            var closing = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(releasedB.Checkpoint.Payload)
+                .OwnedObligations, row => row.ProtectionToken == first.Owner.ProtectionToken);
+            var intent = Assert.IsType<DurableLeaseSettlement>(closing.Settlement);
+            using var governance = JsonDocument.Parse(releasedB.Governance);
+            var receipt = Assert.Single(governance.RootElement.GetProperty("State").GetProperty("ReleaseEvidence")
+                .EnumerateArray(), row => row.GetProperty("ProtectionToken").GetString() == first.Owner.ProtectionToken);
+            AssertOwner(receipt.GetProperty("OriginalGrant"), first.Owner);
+            AssertStoredTicket(Assert.Single(receipt.GetProperty("ReleasedTickets").EnumerateArray()), firstTicket);
+            var disposition = receipt.GetProperty("Disposition");
+            Assert.Equal("Close", disposition.GetProperty("Purpose").GetString());
+            Assert.Equal(intent.IntentId, disposition.GetProperty("Intent").GetProperty("IntentId").GetGuid());
             Assert.Empty(releasedB.Checkpoint.RuntimeState.ActiveWaits);
             Assert.DoesNotContain(releasedB.Pool.QueuedWaiters, row => row.HolderInstanceId.Equals(b));
             Assert.Equal(new[] { aTicket.TicketId, cTicket.TicketId }.Order(), releasedB.Pool.HeldTickets.Select(row => row.TicketId).Order());

@@ -151,7 +151,7 @@ public static partial class ResourceSettlementCertification
         DurableExecutionEnvelopeV2 envelope)
     {
         var current = (await f.EventStore.LoadCheckpointAsync(instance, f.Ct)).Value;
-        Assert.True((await InstanceOwnerTests.AppendFixtureAsync(f.EventStore, new ProviderCommitBatch
+        Assert.True((await InstanceOwnerTests.AppendProtectedFixtureAsync(f.EventStore, new ProviderCommitBatch
         {
             StreamId = new(instance), ExpectedVersion = current.StreamVersion,
             Events = [new WorkflowExecutionPositionChangedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()),

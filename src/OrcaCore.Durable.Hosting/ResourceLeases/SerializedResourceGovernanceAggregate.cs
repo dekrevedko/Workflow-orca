@@ -25,7 +25,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
     IDurableResourceLeaseCertificationGate? promotionGate = null,
     ScopedReservationPromotionQueue? promotionQueue = null,
     IInstanceAuthorityStore? authorityPort = null) :
-    IResourcePoolStore, IScopedReservationCloser, IDurableResourceLeaseOwnershipStore
+    IResourcePoolStore, IScopedReservationCloser, IDurableResourceLeaseOwnershipStore, IProtectedLeaseCloser
 {
     string IDurableResourceLeaseOwnershipStore.Partition => options.PartitionId.Value;
     IInstanceAuthorityStore? IDurableResourceLeaseOwnershipStore.Authority => authorityPort ?? workflows as IInstanceAuthorityStore;
@@ -366,7 +366,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             {
                 if (prior.InstanceId != instance.ToString() || prior.HolderKey != holder)
                     throw new InvalidOperationException("Queue cancellation receipt identifies another occurrence.");
-                return prior.ReleasedTickets.Length == 0;
+                return prior.ConfirmationId is null && prior.Disposition is null && prior.ReleasedTickets.Length == 0;
             }
 
             var waiter = FindWaiter(state, instance, holder);
@@ -425,6 +425,13 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                     throw new InvalidOperationException("Lease closure conflicts with current reservation identity.");
             }
 
+            // An executing workflow can settle only its committed intent. The
+            // lower-level provider grant alone cannot authorize publication.
+            if (closingToken is null && GovernanceFence.CurrentRevision.Value is not null &&
+                TicketsFor(state, request.HolderInstanceId, request.HolderKey)
+                    .Any(t => t.ProtectionToken is not null))
+                throw new InvalidOperationException("Protected release requires a committed settlement intent.");
+
             // A holder key is observable in pool diagnostics. It is not an
             // execution grant. The append fence validates the captured grant
             // again under the provider lock, including after a takeover.
@@ -475,7 +482,8 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         var (_, state) = await LoadStateAsync(cancellationToken).ConfigureAwait(false);
         var evidence = state.ReleaseEvidence.LastOrDefault(candidate =>
             string.Equals(candidate.ProtectionToken, protectionToken.Value, StringComparison.Ordinal));
-        return evidence is null
+        return evidence is null || evidence.ConfirmationId is not null &&
+            !await IsRecordedConfirmationAsync(state, evidence, cancellationToken).ConfigureAwait(false)
             ? Option<ResourcePoolReleaseEvidence>.None
             : Option<ResourcePoolReleaseEvidence>.Some(MaterializeEvidence(evidence));
     }
@@ -517,31 +525,26 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                     candidate.ConfirmationId,
                     request.ConfirmationId.Value,
                     StringComparison.Ordinal));
-            if (boundById is not null)
-            {
-                return string.Equals(
-                    boundById.ProtectionToken,
-                    request.ProtectionToken.Value,
-                    StringComparison.Ordinal)
-                    ? ResourcePoolStopConfirmationStatus.AlreadyConfirmed
-                    : ResourcePoolStopConfirmationStatus.ConfirmationConflict;
-            }
+            if (boundById is not null && boundById.ProtectionToken != request.ProtectionToken.Value)
+                return ResourcePoolStopConfirmationStatus.ConfirmationConflict;
 
             var prior = state.ReleaseEvidence.LastOrDefault(candidate =>
                 string.Equals(
                     candidate.ProtectionToken,
                     request.ProtectionToken.Value,
                     StringComparison.Ordinal));
-            if (prior?.ConfirmationId is not null)
-            {
+            if (prior?.ConfirmationId is not null && prior.HolderKey == request.HolderKey &&
+                prior.InstanceId == request.HolderInstanceId.ToString() &&
+                await IsRecordedConfirmationAsync(state, prior, cancellationToken).ConfigureAwait(false))
                 return ResourcePoolStopConfirmationStatus.AlreadyConfirmed;
-            }
 
-            if (prior is not null)
+            if (boundById is not null || prior is not null)
             {
                 return ResourcePoolStopConfirmationStatus.TokenNotFound;
             }
 
+            var detached = await ReadDetachedAsync(state, request, cancellationToken).ConfigureAwait(false);
+            if (detached is null) return ResourcePoolStopConfirmationStatus.TokenNotFound;
             var held = TicketsFor(state, request.HolderInstanceId, request.HolderKey);
             if (held.Length == 0 ||
                 held.Any(ticket => !string.Equals(
@@ -552,13 +555,13 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 return ResourcePoolStopConfirmationStatus.TokenNotFound;
             }
 
-            var admissions = await ReadWaiterAdmissionsAsync(state, cancellationToken).ConfigureAwait(false);
+            var admissions = await ReadCloseAdmissionsAsync(state, held, cancellationToken).ConfigureAwait(false);
             var (releasedState, released, granted) = ReleaseHolder(
                 state,
                 request.HolderInstanceId,
                 request.HolderKey,
                 request.ConfirmedAt,
-                request.ConfirmationId.Value, admissions, version + 1);
+                request.ConfirmationId.Value, admissions, version + 1, disposition: detached.Value.Receipt);
             releasedState = releasedState with
             {
                 ConfirmationBindings =
@@ -570,11 +573,8 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 ]
             };
             if (released.Length != 0 &&
-                await TryAppendAsync(
-                        version,
-                        "confirmed-holder-released",
-                        releasedState,
-                        cancellationToken, admissions.ForPromotions(granted))
+                await AppendDispositionAsync(version, "confirmed-holder-released", releasedState,
+                    admissions.ForPromotions(granted), detached.Value.Receipt, detached.Value.Position, null, cancellationToken)
                     .ConfigureAwait(false))
             {
                 QueuePromotions(admissions, granted);
@@ -773,10 +773,15 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         if (workflows is null) return result;
         foreach (var group in candidates.Where(c => c.Token is not null).GroupBy(c => c.Instance))
         {
-            if (!group.Key.Equals(withdrawal) && (authorityPort ?? workflows as IInstanceAuthorityStore) is { } authority &&
-                !await authority.UpdateAuthorityAsync(group.Key.Value,
-                    (row, now) => row.CanReserve(options.PartitionId.Value, now), cancellationToken).ConfigureAwait(false))
-                continue;
+            var origin = Guid.Empty;
+            if ((authorityPort ?? workflows as IInstanceAuthorityStore) is { } authority)
+            {
+                var admission = await authority.UpdateAuthorityAsync(group.Key.Value,
+                    (row, now) => (row.Store, Allowed: group.Key.Equals(withdrawal) ||
+                        row.CanReserve(options.PartitionId.Value, now)), cancellationToken).ConfigureAwait(false);
+                if (!admission.Allowed) continue;
+                origin = admission.Store;
+            }
             var current = await workflows.LoadCheckpointAsync(group.Key, cancellationToken).ConfigureAwait(false);
             if (!current.HasValue || current.Value.ContentType != DurableExecutionEnvelopeV2.ContentType ||
                 (DurableScopedReservationRecovery.IsTerminal(current.Value) || current.Value.Status == WorkflowInstanceStatus.CancellationRequested)) continue;
@@ -792,7 +797,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 result.Tokens.Add(candidate.Token!);
                 result.Versions[group.Key] = current.Value.StreamVersion.Value;
                 result.Owners.Add(candidate.Token!, NewProof(Owner(envelope, obligation), current.Value.StreamVersion.Value,
-                    0, obligation.LeaseRequirements, []));
+                    0, obligation.LeaseRequirements, []) with { Store = origin });
             }
         }
         return result;
@@ -1402,7 +1407,8 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         InstanceId holderInstanceId,
         string holderKey,
         DateTimeOffset releasedAt,
-        string? confirmationId, AdmissionRead admissions, long governanceVersion, string? closingToken = null)
+        string? confirmationId, AdmissionRead admissions, long governanceVersion, string? closingToken = null,
+        DispositionReceipt? disposition = null)
     {
         var released = TicketsFor(state, holderInstanceId, holderKey);
         // Waiters enter the array under the partition's append fence, in committed request order.
@@ -1439,7 +1445,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                         token,
                         releasedAt,
                         confirmationId,
-                        released)
+                        released,
+                        disposition,
+                        disposition is null ? null : OriginalGrant(state, token))
                 ]
             };
         }
@@ -1564,7 +1572,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
         string? ProtectionToken,
         DateTimeOffset ReleasedAt,
         string? ConfirmationId,
-        TicketDocument[] ReleasedTickets);
+        TicketDocument[] ReleasedTickets,
+        DispositionReceipt? Disposition = null,
+        LeaseProofDocument? OriginalGrant = null);
 
     private sealed record ConfirmationBindingDocument(
         string ConfirmationId,

@@ -8,15 +8,42 @@ namespace OrcaCore.Abstractions.Providers;
 internal enum InstanceControl { None, Cancellation, Termination, Deadline }
 
 internal sealed record ExecutionGrant(Guid Store, Guid Instance, Guid Boot, long Epoch, long Revision,
-    long ControlRevision, InstanceControl Control);
+    long ControlRevision, InstanceControl Control)
+{
+    internal bool StopElected { get; init; }
+}
 
 internal sealed record PhysicalDispatch(Guid Id, ExecutionGrant Grant, long Generation, string Operation,
-    int Attempt, bool Protected, DateTimeOffset? Deadline = null);
-internal sealed record AttemptPosition(long Generation, int Ordinal, DateTimeOffset? Deadline);
+    int Attempt, bool Protected, DateTimeOffset? Deadline = null)
+{
+    public Guid? EvidenceCorrelation { get; init; }
+}
+
+internal sealed record AttemptPosition(long Generation, int Ordinal, DateTimeOffset? Deadline)
+{
+    // Null has no positive proof. Only the admission checkpoint installs false.
+    public bool? DispatchAdmitted { get; init; }
+    public PhysicalDispatch? LastProtectedDispatch { get; init; }
+    public bool AwaitingRetry { get; init; }
+}
+internal sealed record SettlementCheck(DateTimeOffset Due, long Revision, string? Reason, Guid Store = default);
+// Persist the checkpoint binding independently of the workflow payload. A partial
+// restore cannot turn deleted evidence or altered pending work into a clean exit.
+internal sealed record ProtectedPosition(long Version, string Digest)
+{
+    internal static ProtectedPosition From(CheckpointWrite checkpoint) => new(checkpoint.StreamVersion.Value,
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(checkpoint.Payload)));
+
+    internal bool Matches(CheckpointWrite candidate) =>
+        candidate.StreamVersion.Value == Version && From(candidate) == this;
+}
+internal sealed record SettlementAudit(Guid Intent, Guid Actor, DateTimeOffset At, long From, long To,
+    string Reason, string Outcome);
+
 internal sealed record DispatchDecision(PhysicalDispatch Dispatch, bool Timeout);
 
 internal sealed record ActivityEvidence(PhysicalDispatch Dispatch, DateTimeOffset Until,
-    DateTimeOffset? Returned = null, bool Residual = false);
+    DateTimeOffset? Returned = null, bool Residual = false, DateTimeOffset? AdmittedAt = null);
 
 internal interface IInstanceAuthorityStore
 {
@@ -47,20 +74,55 @@ internal sealed partial class InstanceAuthority
 
     // Deadline escalation can preempt an unexpired owner. Keep a separate wake even
     // after a clean release, without mistaking a future deadline for a pending drive.
-    internal DateTimeOffset? NextRecoveryAt =>
-        !Terminal && !Purged && !PendingFailure && Control != InstanceControl.Deadline &&
-        WorkflowDeadline is { } due && (RecoverAt is null || due < RecoverAt) ? due : RecoverAt;
+    internal DateTimeOffset? NextRecoveryAt
+    {
+        get
+        {
+            if (Purged) return null;
+            if (Current is null && EvidenceCheckAt is not null) return EvidenceCheckAt;
+            // No final publication is possible until every duty is ready.
+            // One blocked writer must not leave a second, already-verified
+            // sibling permanently due in the recovery index.
+            if (Current is null && (ElectedStop is not null || PendingFailure) && Settlements.Count > 0)
+                return Settlements.Values.Max(check => check.Due);
+            var wake = RecoverAt;
+            void Include(DateTimeOffset? next)
+            {
+                if (next is not null && (wake is null || next < wake)) wake = next;
+            }
+            if (!Terminal && !PendingFailure && ElectedStop is null && Control != InstanceControl.Deadline) Include(WorkflowDeadline);
+            // The active turn owns the next read until its admission expires.
+            if (Current is null)
+            {
+                if (PendingConfirmations.Count != 0) Include(Floor.AddSeconds(1));
+                Include(AwaitingReleaseAt);
+                foreach (var check in Settlements.Values) Include(check.Due);
+            }
+            return wake;
+        }
+    }
 
     public InstanceControl Control { get; set; }
     public Dictionary<string, AttemptPosition>? Attempts { get; set; }
     public Dictionary<Guid, ActivityEvidence> Activity { get; set; } = [];
     public bool Terminal { get; set; }
     public bool PendingFailure { get; set; }
+    public InstanceControl? ElectedStop { get; set; }
     public bool CleanupPending { get; set; }
+    public ProtectedPosition? ProtectedHead { get; set; }
+    public DateTimeOffset? EvidenceCheckAt { get; set; }
+    // Written in the accepting governance transaction, independently of the
+    // governance snapshot. Retained across tombstone repair and store rotation.
+    public Dictionary<string, string> DispositionReceipts { get; set; } = [];
+    public HashSet<string> PendingConfirmations { get; set; } = [];
+    public Dictionary<Guid, SettlementCheck> Settlements { get; set; } = [];
+    public List<SettlementAudit> SettlementHistory { get; set; } = [];
+    public DateTimeOffset? AwaitingReleaseAt { get; set; }
     public bool Purged { get; set; }
     public bool Reserved { get; set; }
 
     internal bool CanMaintain(DateTimeOffset now) => !Purged && !CleanupPending && !Reserved &&
+        PendingConfirmations.Count == 0 && Settlements.Count == 0 && AwaitingReleaseAt is null &&
         (Current is null || Until <= Observe(now)) && Control == InstanceControl.None &&
         (Epoch == 0 || Terminal) && !IsActive(now);
 
@@ -81,7 +143,7 @@ internal sealed partial class InstanceAuthority
         if (Purged) return null;
         now = Observe(now);
         if (WorkflowDeadline <= now) request = InstanceControl.Deadline;
-        var escalate = !Terminal && !PendingFailure && request > Control;
+        var escalate = !Terminal && !PendingFailure && ElectedStop is null && request > Control;
         if (Current is not null && now < Until && !escalate && !(AcknowledgeBy <= now)) return null;
         if (escalate)
         {
@@ -97,7 +159,8 @@ internal sealed partial class InstanceAuthority
         Until = now + Window;
         if (escalate || AcknowledgeBy is not null) AcknowledgeBy = now.AddSeconds(5);
         RecoverAt = AcknowledgeBy ?? Until;
-        return Current = new(Store, Instance, boot, Epoch, 1, ControlRevision, Control);
+        return Current = new(Store, Instance, boot, Epoch, 1, ControlRevision, Control)
+            { StopElected = ElectedStop is not null };
     }
 
     internal bool Owns(ExecutionGrant grant, DateTimeOffset now) =>
@@ -118,28 +181,95 @@ internal sealed partial class InstanceAuthority
     {
         if (!Owns(grant, now) || Current != grant) return false;
         Current = null;
-        RecoverAt = DrivePending && !Terminal ? Floor :
+        if (AwaitingReleaseAt <= Floor) AwaitingReleaseAt = Floor.AddSeconds(5);
+        // An elected final result owns only its scheduled repair wakes. A stale
+        // delivery or periodic cancellation pass must not reset their backoff.
+        RecoverAt = Settlements.Count != 0 && (PendingFailure || ElectedStop is not null) ? null :
+            DrivePending && !Terminal ? Floor :
             CleanupPending || !Terminal && (retry || Control != InstanceControl.None) ? Floor.AddSeconds(1) : null;
         return true;
     }
 
+    // Expiry and resource fencing cannot exclude a body on a muted worker. A
+    // missing activity row cannot turn an admitted dispatch back into non-entry.
+    private bool ExcludesProtectedBody(string operation, AttemptPosition position)
+    {
+        if (Activity.Values.Any(row => row.Dispatch.Operation == operation && row.Returned is null))
+            return false;
+        if (position.DispatchAdmitted == false)
+            return position.LastProtectedDispatch is null &&
+                !Activity.Values.Any(row => row.Dispatch.Operation == operation &&
+                    row.Dispatch.Generation == position.Generation && row.Dispatch.Attempt == position.Ordinal);
+        // The provider has validated the current store incarnation of this authority.
+        // A reconciled restore retains BOTH historical coordinates under the original
+        // store. RecordReturn still admits only mutations from this incarnation.
+        return position.DispatchAdmitted == true && position.LastProtectedDispatch is { } prior &&
+            prior.Grant.Store != Guid.Empty && prior.Grant.Instance == Instance &&
+            (prior.Grant.Store == Store || prior.Grant.Epoch < Epoch) &&
+            prior.Protected && prior.Operation == operation && prior.Generation == position.Generation &&
+            prior.Attempt == position.Ordinal && prior.Deadline == position.Deadline &&
+            Activity.TryGetValue(prior.Id, out var activity) && activity.Dispatch == prior && activity.Returned <= Floor;
+    }
+
+    internal bool CanAdmitProtectedAttempt(string operation, long generation, int ordinal)
+    {
+        if (ordinal == 1)
+            return Attempts?.ContainsKey(operation) != true &&
+                !Activity.Values.Any(row => row.Dispatch.Operation == operation);
+        return Attempts?.GetValueOrDefault(operation) is { } prior && prior.Generation == generation &&
+            prior.Ordinal == ordinal - 1 && ExcludesProtectedBody(operation, prior);
+    }
+
     internal bool Admit(PhysicalDispatch dispatch, DateTimeOffset now)
     {
-        if (!Owns(dispatch.Grant, now) || Terminal || Control != InstanceControl.None ||
+        if (!Owns(dispatch.Grant, now) || Terminal || PendingFailure || EvidenceCheckAt is not null || Control != InstanceControl.None ||
             WorkflowDeadline <= Floor || dispatch.Deadline <= Floor) return false;
         if (Attempts is not null && (!Attempts.TryGetValue(dispatch.Operation, out var coordinate) ||
-            coordinate.Generation != dispatch.Generation || coordinate.Ordinal != dispatch.Attempt ||
+            coordinate.AwaitingRetry || coordinate.Generation != dispatch.Generation || coordinate.Ordinal != dispatch.Attempt ||
             coordinate.Deadline != dispatch.Deadline)) return false;
+        if (dispatch.Protected && (Attempts is null ? dispatch.EvidenceCorrelation is not null :
+            !ExcludesProtectedBody(dispatch.Operation, Attempts[dispatch.Operation]))) return false;
         // Protected replay needs an exact prior return. Expired heartbeats prove no such thing.
         if (dispatch.Protected && Activity.Values.Any(row => row.Returned is null &&
             row.Dispatch.Protected && row.Dispatch.Operation == dispatch.Operation)) return false;
-        if (!Activity.TryAdd(dispatch.Id, new(dispatch, Floor + Window))) return false;
+        if (!Activity.TryAdd(dispatch.Id, new(dispatch, Floor + Window, AdmittedAt: Floor))) return false;
+        if (dispatch.Protected && Attempts is not null)
+            Attempts[dispatch.Operation] = Attempts[dispatch.Operation] with
+                { DispatchAdmitted = true, LastProtectedDispatch = dispatch };
         // A redispatch is a new physical identity, even at the same logical ordinal.
         foreach (var (id, previous) in Activity)
             if (id != dispatch.Id && !previous.Residual && previous.Dispatch.Operation == dispatch.Operation)
                 Activity[id] = previous with { Residual = true };
         return true;
     }
+
+    // Reserve the final control decision before the first irreversible close.
+    // A local item outcome may be suppressed but its ticket duty survives.
+    internal bool ElectStop(ExecutionGrant grant, InstanceControl winner, Guid[] intents, DateTimeOffset now)
+    {
+        if (!Owns(grant, now) || Current != grant || Terminal || PendingFailure || intents.Length == 0 ||
+            !Settlements.Keys.ToHashSet().SetEquals(intents)) return false;
+        if (ElectedStop is { } prior) return winner == prior;
+        var permitted = WorkflowDeadline <= Floor ? InstanceControl.Deadline : Control;
+        if (winner != permitted) return false;
+        ElectedStop = Control = winner;
+        return true;
+    }
+
+    internal bool DeferSettlement(ExecutionGrant owner, Guid id, SettlementCheck expected,
+        DateTimeOffset now, string reason)
+    {
+        if (!Owns(owner, now) || Current != owner || Settlements.GetValueOrDefault(id) != expected ||
+            expected.Due > Floor) return false;
+        var revision = checked(expected.Revision + 1);
+        var seconds = expected.Revision >= 4 ? 30 : 1 << (int)expected.Revision;
+        Settlements[id] = expected with { Due = Floor.AddSeconds(seconds), Revision = revision, Reason = reason };
+        AuditSettlement(id, expected.Revision, revision, reason, revision > 4 ? "probe" : "deferred");
+        return true;
+    }
+
+    private void AuditSettlement(Guid id, long from, long to, string reason, string outcome) =>
+        SettlementHistory.Add(new(id, Current?.Boot ?? Guid.Empty, Floor, from, to, reason, outcome));
 
     internal bool IsCurrent(PhysicalDispatch dispatch) =>
         Activity.TryGetValue(dispatch.Id, out var row) && row.Dispatch == dispatch &&
@@ -194,6 +324,12 @@ internal sealed partial class InstanceAuthority
         if (Purged) return false;
         if (batch.Owner is not { } grant) return Epoch == 0;
         if (!Owns(grant, now) || batch.StreamId.InstanceId.Value != Instance) return false;
+        // Repeat the physical exclusion check at the append lock before starting
+        // a new protected attempt's budget. Ordinary sibling writes carry no marker.
+        if (batch.OwnerCurrentAttempts is { } positions)
+            foreach (var (operation, position) in positions)
+                if (position.DispatchAdmitted == false &&
+                    !CanAdmitProtectedAttempt(operation, position.Generation, position.Ordinal)) return false;
         if (batch.OwnerDecision is { } decision)
         {
             var issued = decision.Dispatch;
@@ -205,7 +341,27 @@ internal sealed partial class InstanceAuthority
         }
         if (batch.Events.Count == 0 && batch.Checkpoint is null) return true;
         var stop = batch.Events.OfType<WorkflowTerminalEvent>().LastOrDefault()?.Status;
+        if (Settlements.Count != 0)
+        {
+            // A sibling may publish independently. Every removed duty (and
+            // every duty at a terminal append) needs its own current receipt.
+            var terminal = stop is not null || batch.Events.Any(e => e is WorkflowCompletedEvent);
+            foreach (var (intent, check) in Settlements)
+            {
+                if (!terminal && (batch.Checkpoint is null ||
+                    batch.OwnerSettlementIntents?.Contains(intent) == true)) continue;
+                if (batch.OwnerVerifiedSettlements?.TryGetValue(intent, out var revision) != true ||
+                    revision != check.Revision) return false;
+            }
+        }
         if (PendingFailure) return stop == WorkflowInstanceStatus.Failed;
+        if (ElectedStop is { } winner)
+            return stop == (winner switch
+            {
+                InstanceControl.Deadline => WorkflowInstanceStatus.TimedOut,
+                InstanceControl.Termination => WorkflowInstanceStatus.Terminated,
+                _ => WorkflowInstanceStatus.Cancelled
+            });
         if (stop == WorkflowInstanceStatus.TimedOut) return true;
         if (WorkflowDeadline <= Floor && !Terminal) return false;
         if (stop == WorkflowInstanceStatus.Terminated) return true;
@@ -225,20 +381,51 @@ internal sealed partial class InstanceAuthority
             DrivePending = true;
         if (batch.OwnerCurrentAttempts is { } current)
         {
+            var previousAttempts = Attempts;
             Attempts = new(current, StringComparer.Ordinal);
+            // An unrelated checkpoint (for example a sibling return) cannot undo a physical admission.
+            foreach (var (operation, next) in current)
+                if (previousAttempts?.GetValueOrDefault(operation) is { } previous &&
+                    previous.Generation == next.Generation && previous.Ordinal == next.Ordinal)
+                    Attempts[operation] = next.AwaitingRetry
+                        ? previous with { AwaitingRetry = true }
+                        : next with
+                        {
+                            DispatchAdmitted = previous.DispatchAdmitted,
+                            LastProtectedDispatch = previous.LastProtectedDispatch
+                        };
             foreach (var (id, row) in Activity)
             {
                 if (row.Residual) continue;
-                if (!current.TryGetValue(row.Dispatch.Operation, out var coordinate) ||
+                if (!current.TryGetValue(row.Dispatch.Operation, out var coordinate) || coordinate.AwaitingRetry ||
                     coordinate.Ordinal != row.Dispatch.Attempt || coordinate.Generation != row.Dispatch.Generation ||
                     batch.OwnerDecision?.Dispatch.Id == id)
                     Activity[id] = row with { Residual = true };
             }
         }
-        if (batch.Checkpoint is { } checkpoint) Reserved = checkpoint.RuntimeState.ActiveResourceTickets.Count != 0;
+        if (batch.Checkpoint is { } checkpoint)
+        {
+            Reserved = checkpoint.RuntimeState.ActiveResourceTickets.Count != 0;
+            ProtectedHead = batch.OwnerProtectedHead;
+            EvidenceCheckAt = null;
+        }
         if (batch.OwnerCleanupPending is { } pending) CleanupPending = pending;
         WorkflowDeadline ??= batch.OwnerDeadline;
-        PendingFailure = batch.OwnerFailureElected;
+        if (batch.OwnerConfirmedTokens is { } tokens) PendingConfirmations.ExceptWith(tokens);
+        if (batch.OwnerSettlementIntents is { } intents)
+        {
+            foreach (var id in Settlements.Keys.Where(key => !intents.Contains(key)).ToArray())
+            {
+                var check = Settlements[id];
+                AuditSettlement(id, check.Revision, checked(check.Revision + 1), "released", "published");
+                Settlements.Remove(id);
+            }
+            foreach (var id in intents)
+                if (Settlements.TryAdd(id, new SettlementCheck(Floor, 0, null, Store)))
+                    AuditSettlement(id, -1, 0, "pending", "elected");
+            AwaitingReleaseAt = batch.OwnerAwaitingRelease ? AwaitingReleaseAt ?? Floor.AddSeconds(2) : null;
+        }
+        if (batch.Checkpoint is not null) PendingFailure = batch.OwnerFailureElected;
         if (batch.Events.Any(e => e is WorkflowCancellationRequestedEvent))
         {
             AcknowledgeBy = null;
@@ -248,6 +435,10 @@ internal sealed partial class InstanceAuthority
         {
             AcknowledgeBy = null;
             Terminal = true;
+            Settlements.Clear();
+            AwaitingReleaseAt = null;
+            PendingFailure = false;
+            ElectedStop = null;
             DrivePending = false;
             Control = InstanceControl.None;
             RecoverAt = CleanupPending ? Floor : null;

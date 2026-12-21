@@ -170,6 +170,17 @@ public static partial class ResourceSettlementProcessCertification
             var result = await events.AppendAsync(batch, ct);
             if (result.IsSuccess && batch.Checkpoint is { } checkpoint)
             {
+                // Check the persisted deadline before a second provider fence can reject
+                // a renewed attempt and prevent the controller from seeing its boundary.
+                if (role == "recover" && checkpoint.LastStepPath?.EndsWith(":recovered-attempt", StringComparison.Ordinal) == true)
+                {
+                    var current = (await events.LoadCheckpointAsync(checkpoint.InstanceId, ct)).Value;
+                    Assert.Equal(result.Value.NewVersion, current.StreamVersion);
+                    var attempt = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(current.Payload).Fibers,
+                        fiber => fiber.AttemptInFlight);
+                    Assert.True(attempt.TimeoutDeadline == Start + Timeout,
+                        "R05.RecoveredOriginalDeadlineWins: the ambiguity checkpoint must retain the admitted deadline");
+                }
                 var entries = new List<QuarantineEntry>();
                 foreach (var quarantine in quarantines)
                 {

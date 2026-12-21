@@ -46,9 +46,13 @@ public static partial class DurableResourceGrantRaceCertification
         CheckpointWrite? failedChild = null;
         var drain = scenario == LiveCase.DrainLedger77;
         var waiting = scenario is LiveCase.CancelWait105And127 or LiveCase.MatchPayment129;
-        ServiceProvider Host(IServiceCollection registrations) => BuildHost(registrations.AddSingleton(step), partition,
-            DurableResourcePoolDefinition.Create(x, 1, TimeSpan.FromHours(1)),
-            DurableResourcePoolDefinition.Create(y, 1, TimeSpan.FromHours(2)));
+        ServiceProvider Host(IServiceCollection registrations)
+        {
+            if (rejected) ProtectedEffectProbe.Register(registrations, typeof(LiveLedger), step.LookupAsync);
+            return BuildHost(registrations.AddSingleton(step), partition,
+                DurableResourcePoolDefinition.Create(x, 1, TimeSpan.FromHours(1)),
+                DurableResourcePoolDefinition.Create(y, 1, TimeSpan.FromHours(2)));
+        }
         await using var backing = Host(services());
         if (providerType is not null)
             await backing.GetServices<IHostedService>().Single(s => s.GetType().Assembly == providerType.Assembly).StartAsync(ct);
@@ -106,7 +110,8 @@ public static partial class DurableResourceGrantRaceCertification
                 : (queued ? root.CompleteWithin(TimeSpan.FromMinutes(2)) : root)
                     .AcquireResources(request, body => body.Then<LiveLedger>()).End().Build();
         var captured = new LiveAppend(queued, ct) { Inner = submitter.GetRequiredService<IWorkflowEventStore>() };
-        var definitions = new DurableDefinitionRegistry(submitter);
+        var definitions = child ? new DurableDefinitionRegistry(submitter)
+            : submitter.GetRequiredService<DurableDefinitionRegistry>();
         var starter = new DurableWorkflowRuntime(new DurableCommandProcessor(
             waiting || queued ? captured : captured.Inner, submitter.GetRequiredService<IResourcePoolStore>())
             { Definitions = definitions, DeadlineClock = TimeProvider.System }, definitions, TimeProvider.System);
@@ -197,7 +202,8 @@ public static partial class DurableResourceGrantRaceCertification
                     released.TrySetResult();
                     await resume.Task.WaitAsync(ct);
                 };
-                step.Return.TrySetResult(rejected ? new StepResult.Failed(new InvalidInvoice()) : new StepResult.Completed());
+                if (rejected) step.RejectBeforePosting();
+                else step.Return.TrySetResult(new StepResult.Completed());
                 if (await Task.WhenAny(released.Task, running).WaitAsync(ct) == running) await running;
                 Assert.True(released.Task.IsCompletedSuccessfully);
                 probe.BeforeAttempt = null;
@@ -408,6 +414,25 @@ public static partial class DurableResourceGrantRaceCertification
 
     private sealed class LiveLedger(CancellationToken ct) : IStep<int>
     {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Guid> refusals = new();
+        private Guid correlation;
+
+        // This simulated ledger decides refusal and durably exposes the decision
+        // to both test hosts before returning the otherwise ordinary typed error.
+        internal void RejectBeforePosting()
+        {
+            Assert.NotEqual(Guid.Empty, correlation);
+            Assert.True(refusals.TryAdd(correlation, Guid.NewGuid()));
+            Return.SetResult(new StepResult.Failed(new InvalidInvoice()));
+        }
+
+        internal ValueTask<(string Verdict, Guid Receipt)?> LookupAsync(Guid dispatch, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            return ValueTask.FromResult<(string, Guid)?>(refusals.TryGetValue(dispatch, out var id)
+                ? ("Rejected", id) : null);
+        }
+
         internal int Calls;
         internal TaskCompletionSource<InstanceId> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Signalled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -417,6 +442,7 @@ public static partial class DurableResourceGrantRaceCertification
         {
             Interlocked.Increment(ref Calls);
             using var watching = token.Register(() => Signalled.TrySetResult());
+            correlation = ProtectedEffectProbe.Correlation;
             Entered.TrySetResult(context.Execution.WorkflowInstanceId);
             try { return await Return.Task.WaitAsync(ct); }
             finally { Returned.TrySetResult(); }

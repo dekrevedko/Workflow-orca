@@ -14,8 +14,15 @@ internal sealed record WorkflowContractCandidate(
         new(id, version, fingerprint, ((WorkflowDefinitionRuntimeMetadata)definition).Contracts);
 
     internal string Key => WorkflowContractSet.DefinitionKey(Id, Version);
+    // The hosting policy is validated and stored atomically with the compiled definition.
+    // It is separate from the portable wire contract used by callback-only readers.
+    internal string? ProtectedExecution { get; init; }
+    internal string? ProtectedPolicyDigest => ProtectedExecution is null ? null :
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ProtectedExecution)));
+    internal bool CanExecuteLocally { get; init; } = true;
     internal string Binding => "{\"plan\":\"" + Fingerprint + "\",\"digest\":\"" + Manifest.Digest +
-        "\",\"manifest\":" + Manifest.Canonical + "}";
+        "\",\"manifest\":" + Manifest.Canonical +
+        (ProtectedExecution is null ? "" : ",\"protectedExecution\":" + ProtectedExecution) + "}";
 }
 
 internal sealed record ContractMapping(string Name, int Version, Type? PayloadType, bool Writer)
@@ -78,7 +85,8 @@ internal sealed class WorkflowContractSet
     {
         lock (gate)
             return definitions.TryGetValue(candidate.Key, out var old) &&
-                old.Fingerprint == candidate.Fingerprint && Same(old.Manifest, candidate.Manifest);
+                old.Fingerprint == candidate.Fingerprint && old.ProtectedExecution == candidate.ProtectedExecution &&
+                Same(old.Manifest, candidate.Manifest);
     }
 
     internal ContractMismatch? Bind(IReadOnlyList<WorkflowContractCandidate> batch,
@@ -126,7 +134,8 @@ internal sealed class WorkflowContractSet
             {
                 var candidate = batch[i];
                 if ((definitions.TryGetValue(candidate.Key, out var old) || staged.TryGetValue(candidate.Key, out old))
-                    && (candidate.Fingerprint != old.Fingerprint || !Same(candidate.Manifest, old.Manifest)))
+                    && (candidate.Fingerprint != old.Fingerprint || candidate.ProtectedExecution != old.ProtectedExecution ||
+                        !Same(candidate.Manifest, old.Manifest)))
                     return new(i, old.Fingerprint, candidate.Manifest.FirstDifference(old.Manifest) ?? "plan",
                         old.Manifest.Digest, candidate.Manifest.Digest);
                 staged[candidate.Key] = candidate;

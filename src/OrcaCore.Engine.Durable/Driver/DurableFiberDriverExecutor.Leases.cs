@@ -140,6 +140,22 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return WaitId.Parse(new Guid(bytes.AsSpan(0, 16)).ToString());
     }
 
+    // Detached obligations are retained after child scopes disappear. Until
+    // join, only their own path and its descendants inherit the dependency.
+    private static DurableOwnedObligationState? FindUnreleasedPredecessor(
+        StructuredExecutionState execution, FiberRecord fiber, List<DurableOwnedObligationState> obligations)
+    {
+        while (true)
+        {
+            var pending = obligations.FirstOrDefault(o => o.Kind == DurableOwnedObligationKind.Resource &&
+                o.LeasePhase == nameof(DurableLeaseObligationPhase.Quarantined) &&
+                (o.DependentFiberId ?? o.FiberId) == fiber.Id.Value);
+            if (pending is not null) return pending;
+            if (fiber.OwningScopeId is not { } scope) return null;
+            fiber = execution.Fibers[execution.Scopes[scope].ParentFiberId];
+        }
+    }
+
     private static bool HasCapacityReservingLeaseAncestor(
         StructuredExecutionState execution,
         FiberRecord fiber,

@@ -6,7 +6,7 @@ from pathlib import Path
 import argparse, json, subprocess
 from test_resource_settlement_controls import ROOT, sha, replace_once, run
 
-RUNTIME_SHA = '2ef29f72fc6fe9ab168b902f099a86a3b1b30eb961d8b667212fd5c1c970ad22'
+RUNTIME_SHA = '93d7bb7b6e8139ae2934020b74fa78d5622c9d329ce1169ba6f15a2ac756da16'
 RECOVERY = 'src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs'
 AUTHORITY = 'src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs'
 LIVE = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs'
@@ -64,12 +64,9 @@ def mutate(name, source):
         'generation == envelope.ContinueAsNewGeneration && acquired.HolderKey == lease.HolderKey', 'acquired.HolderKey == lease.HolderKey')
     if name == 'IgnoreAcquisitionAmbiguity': return replace_once(source, 'if (original is not null) return [];',
         'if (original is not null && original.EventId.Equals(acquired.EventId)) return [];')
-    if name == 'LiveMismatchBecomesLoss': return replace_once(source, '''                    if (released.HasValue)
-                    {
-                        // A detached owner's rejected receipt is not evidence of a new
-                        // live-owner loss. Retain Q while unrelated parent work proceeds.
-                        continue;
-                    }
+    if name == 'LiveMismatchBecomesLoss': return replace_once(source, '''                    // A missing or rejected confirmation cannot turn a detached
+                    // obligation into a new active-owner loss.
+                    continue;
 ''', '')
     raise AssertionError(name)
 

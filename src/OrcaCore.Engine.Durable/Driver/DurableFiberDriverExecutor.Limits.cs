@@ -20,14 +20,21 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StreamVersion currentVersion,
         CancellationToken cancellationToken)
     {
-        if (FindScopedLease(fiber, ownedObligations) is
-            {
-                LeasePhase: nameof(DurableLeaseObligationPhase.Held)
-            } &&
+        if (FindActiveScopedLease(fiber, ownedObligations) is not null &&
             instruction.NextInstructionId is { } releaseId)
         {
-            var resultPayload = await SelectAsync(context, execution,
-                () => ProjectBranchResultPayload(execution, fiber), cancellationToken).ConfigureAwait(false);
+            byte[] resultPayload;
+            try
+            {
+                resultPayload = await SelectAsync(context, execution,
+                    () => ProjectBranchResultPayload(execution, fiber), cancellationToken).ConfigureAwait(false);
+            }
+            catch (StructuredExecutionLimitException exception)
+            {
+                var failure = await FailBranchReturnLimitAsync(context, execution, state, fiber, instruction,
+                    ownedObligations, consumedWaitId, currentVersion, exception, cancellationToken).ConfigureAwait(false);
+                return new BranchReturnCommit(execution, currentVersion, failure);
+            }
             var stagedReturn = ClearResume(fiber) with
             {
                 InstructionId = releaseId,
@@ -123,6 +130,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         StructuredExecutionLimitException exception,
         CancellationToken cancellationToken)
     {
+        if (FindActiveScopedLease(fiber, ownedObligations) is not null)
+            return await CommitInstructionFailureAsync(context, execution, fiber, instruction, state,
+                ownedObligations, currentVersion, consumedWaitId, exception.Code, exception.Message,
+                cancellationToken).ConfigureAwait(false);
         var failure = FailureProvenance.Create(
             plan,
             execution,

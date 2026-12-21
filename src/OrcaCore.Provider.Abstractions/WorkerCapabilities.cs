@@ -11,19 +11,25 @@ internal sealed record WorkerCapabilities(
 {
     internal string? Partition { get; init; }
     internal string? Destination { get; init; }
+    // The exact plan is registered, but a missing protected integration precludes business claims.
+    internal IReadOnlySet<string>? SettlementOnlyExecutions { get; init; }
+
+    internal bool CanSettle(WorkerActivation activation) =>
+        SettlementOnlyExecutions?.Contains(activation.Execution) == true;
 
     internal bool CanExecute(WorkerActivation activation) =>
         Executions.Contains(activation.Execution) && activation.Readers.All(Readers.Contains);
 
     internal bool CanRecover(InstanceAuthority row, WorkerActivation? activation, DateTimeOffset now) =>
         (Partition is null || row.Partition is null || row.Partition == Partition) &&
-        (activation is null || row.Control != InstanceControl.None || row.CleanupPending ||
+        (activation is null || row.Control != InstanceControl.None || row.CleanupPending || row.PendingConfirmations.Count != 0 ||
+         CanSettle(activation) && row.Settlements.Values.Any(duty => duty.Due <= now) ||
          row.Activity.Values.Any(a => !a.Residual && a.Returned is null) || row.WorkflowDeadline <= now || CanExecute(activation));
 
     internal static string DefinitionKey(Guid id, int version) => FormattableString.Invariant($"{id:N}/{version}");
 
-    internal static string ExecutionKey(Guid id, int version, string plan, string digest) =>
-        DefinitionKey(id, version) + "/" + plan + "/" + digest;
+    internal static string ExecutionKey(Guid id, int version, string plan, string digest, string? policy = null) =>
+        DefinitionKey(id, version) + "/" + plan + "/" + digest + (policy is null ? "" : "/" + policy);
 
     internal static string ReaderKey(string name, int version, string digest, string nominal) =>
         WriterKey(name, version, digest) + "/" + nominal;
@@ -65,13 +71,13 @@ internal sealed record WorkerActivation(string Definition, string Execution, str
                 : throw new InvalidDataException("Missing dynamic reader identity."))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         return new(WorkerCapabilities.DefinitionKey(id, version),
-            WorkerCapabilities.ExecutionKey(id, version, binding.PlanFingerprint, digest), readers);
+            WorkerCapabilities.ExecutionKey(id, version, binding.PlanFingerprint, digest, binding.ProtectedPolicyDigest), readers);
     }
 
     internal static WorkerActivation? From(WorkflowStartedEvent start) =>
         start.ContractDigest is { } digest && start.DefinitionFingerprint is { } fingerprint
             ? new(WorkerCapabilities.DefinitionKey(start.DefinitionId.Value, start.DefinitionVersion.Value),
-                WorkerCapabilities.ExecutionKey(start.DefinitionId.Value, start.DefinitionVersion.Value, fingerprint, digest), [])
+                WorkerCapabilities.ExecutionKey(start.DefinitionId.Value, start.DefinitionVersion.Value, fingerprint, digest, start.ProtectedPolicyDigest), [])
             : null;
 }
 

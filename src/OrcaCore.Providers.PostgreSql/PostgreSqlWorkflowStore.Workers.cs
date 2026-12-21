@@ -32,7 +32,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         WorkerCapabilities capabilities, CancellationToken token)
     {
         await using var command = new NpgsqlCommand(
-            "select incarnation from orcacore_execution_store where protocol=1 for share", connection, transaction);
+            "select incarnation from orcacore_execution_store where protocol=2 for share", connection, transaction);
         var current = await command.ExecuteScalarAsync(token).ConfigureAwait(false);
         capabilities.EnsureIncarnation(current is Guid id ? id : Guid.Empty);
     }
@@ -127,6 +127,10 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
               and (a.worker_execution is null
                 or a.payload::jsonb ->> 'Control' <> '0'
                 or (a.payload::jsonb ->> 'CleanupPending')::boolean
+                or jsonb_array_length(a.payload::jsonb -> 'PendingConfirmations') > 0
+                or (a.worker_execution = any(@settlements) and exists (
+                    select 1 from jsonb_each(a.payload::jsonb -> 'Settlements') duty
+                    where (duty.value ->> 'Due')::timestamptz <= @now))
                 or exists (select 1 from jsonb_each(a.payload::jsonb -> 'Activity') e
                     where not coalesce((e.value ->> 'Residual')::boolean, false)
                       and e.value ->> 'Returned' is null)
@@ -135,6 +139,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
             order by a.instance_id limit @limit for update of a skip locked
             """, connection, transaction);
         AddExecutorParameters(command, capabilities);
+        command.Parameters.AddWithValue("settlements", capabilities.SettlementOnlyExecutions?.ToArray() ?? []);
         command.Parameters.AddWithValue("now", now);
         command.Parameters.AddWithValue("after", after ?? Guid.Empty);
         command.Parameters.AddWithValue("limit", limit);

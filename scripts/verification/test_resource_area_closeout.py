@@ -72,9 +72,10 @@ def strict_inventory(repo, log):
         'change/select-compatible-workflow-workers',
         'change/support-typed-event-subscriptions',
         'change/manage-workflow-dead-letters',
+        'change/define-protected-execution-lifecycle',
     }
     expected = retained | additions
-    require(len(retained) == 49 and len(expected) == 54, 'exact OpenSpec inventory')
+    require(len(retained) == 49 and len(expected) == 55, 'exact OpenSpec inventory')
     rows = re.findall(r'^([\u2713\u2717]) ((?:change|spec)/\S+)$', log, re.MULTILINE)
     passed = {name for status, name in rows if status == '\u2713'}
     require(len(rows) == len(expected) and passed == expected, 'exact strict OpenSpec identities')
@@ -125,9 +126,13 @@ def ordinary(repo, out):
           for same_target in (False, True)),
         'OrcaCore.ProviderCertification.InMemoryTimerSchedulerCertificationTests.'
         'NewOwnerRescheduleRetiresLiveClaimAndRejectsOldOwnerAtSameVersion',
+        *('OrcaCore.ProviderCertification.InMemoryResourceSettlementTests.'
+          f'ProtectedDisposition_RequiresExactAuthorityAndRecovery(schedule: {schedule})'
+          for schedule in ('DeadlineBeforeTombstone', 'FirstWins', 'RejectLive', 'RejectOldGrant',
+                           'SecondWins', 'SubstitutedCheckpoint', 'SubstitutedClose', 'WorkerCapability')),
     ]
     names.extend(current_additions)
-    require(len(names) == len(set(names)) == 290, 'exact current ordinary identities')
+    require(len(names) == len(set(names)) == 298, 'exact current ordinary identities')
     classes = sorted({n.split('(')[0].rsplit('.', 1)[0] for n in names})
     selector = '|'.join('FullyQualifiedName~'+n+'.' for n in classes)
     write(out/'ordinary-expectation.json', dict(sourceArchiveSha256=sha(packet.read_bytes()),
@@ -139,7 +144,7 @@ def ordinary(repo, out):
     native(['dotnet', 'test', 'tests/OrcaCore.Providers.PostgreSql.Tests', '-c', 'Release', '--no-build', '--no-restore', '--filter', 'FullyQualifiedName='+name,
         '--logger', 'trx;LogFileName=master-postgresql.trx', '--results-directory', str(out)], out/'master-postgresql.log', repo)
     results.append(dict(id='master-postgresql', **assert_trx(out/'master-postgresql.trx', [name])))
-    require(sum(r['passed'] for r in results) == 324, 'complete independent ordinary selections')
+    require(sum(r['passed'] for r in results) == 332, 'complete independent ordinary selections')
     write(out/'qualification.json', dict(status='passed', case='R08-ordinary', results=results))
     return results
 
@@ -257,7 +262,7 @@ def main():
         git('rev-parse', 'HEAD^{tree}').decode().strip() == tree, 'exact-head clean closeout')
     for row in rows: require(sha((repo/row['path']).read_bytes()) == row['workingSha256'], 'final input byte identity '+row['path'])
     write(out/'qualification.json', dict(schemaVersion=1, status='passed', case='R08-head-readiness', sourceRevision=source,
-        sourceTree=tree, sourceClean=True, scope='Build/feed/installed/Infrastructure/strict/324 ordinary/input-gate qualification only; 23 area lanes and inherited/final hosted checks are separately mandatory',
+        sourceTree=tree, sourceClean=True, scope='Build/feed/installed/Infrastructure/strict/332 ordinary/input-gate qualification only; 23 area lanes and inherited/final hosted checks are separately mandatory',
         infrastructure=infrastructure, strictItems=strict_items, ordinary=regressions, candidateNegatives=negatives, entrypointChecks=entries,
         sourcePaths=len(rows), distinctGitBlobs=len({r['gitOid'] for r in rows})))
     print('R08 exact-head readiness passed; separate resource/inherited/final-HEAD hosted gates remain.', flush=True)
