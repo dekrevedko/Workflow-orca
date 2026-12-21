@@ -19,5 +19,7 @@ Adoption record and review scope are in the [synchronization inventory](../unify
 
 ## 4. Evidence and operations
 
-- [ ] 4.1 Measure read, fold, memory and lock costs for small, wide and long histories. Document refusal thresholds and normal-path regression results.
-- [ ] 4.2 Publish the operator procedure with dry-run, explicit apply, refusal handling and restoration drills. Review the implementation and evidence before integration.
+See the [operator guide](../../../docs/developers/dag-repair.md), [measurements](artifacts/measurements.md) and [SQL drills](artifacts/sql-drills.md).
+
+- [x] 4.1 Measure read, fold, memory and lock costs for small, wide and long histories. Document refusal thresholds and normal-path regression results.
+- [x] 4.2 Publish the operator procedure with dry-run, explicit apply, refusal handling and restoration drills. Review the implementation and evidence before integration.
