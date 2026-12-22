@@ -2,8 +2,8 @@
 
 - [x] 1.1 Reconcile the current provider and SQLite plans with the proposed contract map. Independently review the exact design, deltas, migration boundaries and proposed dependencies before adopting requirements. Record the pending inventory, successor and immutable historical provenance.
 - [x] 1.2 Synchronize `durable-persistence-and-outbox` (4) and `quality-and-verification` (1) with approved numbered requirements, capability deltas, traceability map, support disclosures, synchronized provenance and acceptance guards. Validate, review and checkpoint before product work.
-- [ ] 1.3 Freeze a reproducer, trial order, environment, plan capture and pass criteria. Reproduce admission and same-key races on the predecessor. Record disjoint and conflicting schedules separately.
-- [ ] 1.4 Add failing behavior checks for SQL Server pool observations and isolated starts, plus PostgreSQL interleaved snapshot and InMemory waiter detachment failures and a cross-store outcome comparison. Keep resource-table contention reporting separate.
+- [x] 1.3 Freeze a reproducer, trial order, environment, plan capture and pass criteria. Reproduce admission and same-key races on the predecessor. Record disjoint and conflicting schedules separately.
+- [x] 1.4 Add failing behavior checks for SQL Server pool observations and isolated starts, plus PostgreSQL interleaved snapshot and InMemory waiter detachment failures and a cross-store outcome comparison. Keep resource-table contention reporting separate.
 
 ## 2. Make pool inspections side-effect free
 

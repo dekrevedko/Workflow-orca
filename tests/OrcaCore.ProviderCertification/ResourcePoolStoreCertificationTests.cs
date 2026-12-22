@@ -48,6 +48,79 @@ public abstract class ResourcePoolStoreCertificationTests
             .Which.HolderInstanceId.Should().Be(InstanceIdValue(2));
     }
 
+    [Theory]
+    [Trait("AC", "AC-693")]
+    [InlineData("request")]
+    [InlineData("acquire")]
+    [InlineData("retry")]
+    [InlineData("get")]
+    [InlineData("list")]
+    [InlineData("release")]
+    public async Task WaiterRequirements_ChangingCallerValuesPreservesSnapshotsAndPromotion(string source)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = CreateStore();
+        await store.UpsertPoolAsync(Pool("db", 1), ct);
+        await store.UpsertPoolAsync(Pool("disk", 2), ct);
+        var owner = await store.AcquireAsync(Request(1, Requirement("db")), ct);
+        ResourcePoolRequirement[] expected = [Requirement("db"), new("disk", 2)];
+        var request = Request(2, expected.ToArray());
+        var queued = await store.AcquireAsync(request, ct);
+        queued.Status.Should().Be(ResourcePoolAcquireStatus.Queued);
+        var waiter = queued.QueuedWaiter!;
+        var retained = (await store.GetPoolAsync("disk", ct)).Value.QueuedWaiters.Single();
+
+        if (source != "release")
+        {
+            var requirements = source switch
+            {
+                "request" => request.Requirements,
+                "acquire" => waiter.Requirements,
+                "retry" => (await store.AcquireAsync(request, ct)).QueuedWaiter!.Requirements,
+                "get" => (await store.GetPoolAsync("db", ct)).Value.QueuedWaiters.Single().Requirements,
+                "list" => (await store.ListPoolsAsync(ct)).Single(pool => pool.Name == "db")
+                    .QueuedWaiters.Single().Requirements,
+                _ => throw new ArgumentOutOfRangeException(nameof(source))
+            };
+            ReduceDiskRequestIfWritable(requirements);
+        }
+
+        var pending = (await store.GetPoolAsync("disk", ct)).Value;
+        pending.AvailableCapacity.Should().Be(2);
+        pending.QueuedWaiters.Should().ContainSingle().Which.Requirements.Should().Equal(expected);
+        var release = await store.ReleaseAsync(new ResourcePoolReleaseRequest(InstanceIdValue(1), "node-1", Date(3)), ct);
+        release.ReleasedTickets.Should().BeEquivalentTo(owner.Tickets);
+        var promoted = release.GrantedWaiters.Should().ContainSingle().Which;
+        promoted.WaiterId.Should().Be(waiter.WaiterId);
+        promoted.Requirements.Should().Equal(expected);
+        if (source == "release")
+        {
+            ReduceDiskRequestIfWritable(promoted.Requirements);
+        }
+
+        retained.Requirements.Should().Equal(expected);
+        var final = await store.ListPoolsAsync(ct);
+        final.Select(pool => pool.Name).Should().Equal("db", "disk");
+        foreach (var pool in final)
+        {
+            pool.QueuedWaiters.Should().BeEmpty();
+            pool.AvailableCapacity.Should().Be(0);
+            var ticket = pool.HeldTickets.Should().ContainSingle().Which;
+            ticket.HolderInstanceId.Should().Be(request.HolderInstanceId);
+            ticket.Count.Should().Be(expected.Single(item => item.PoolName == pool.Name).Count);
+        }
+
+        static void ReduceDiskRequestIfWritable(IReadOnlyList<ResourcePoolRequirement> requirements)
+        {
+            // Arrays allow element replacement even though ICollection<T>.IsReadOnly is true.
+            if (requirements is IList<ResourcePoolRequirement> items &&
+                (items is ResourcePoolRequirement[] || !items.IsReadOnly))
+            {
+                items[1] = Requirement("disk");
+            }
+        }
+    }
+
     [Fact]
     public async Task Ownership_RoundTripsAcrossGrantQueueAndReleaseGrant()
     {
