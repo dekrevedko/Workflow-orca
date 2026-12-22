@@ -22,6 +22,40 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
         .AddOrcaCoreSqlServerDurableProvider(new(database.ConnectionString, schema)).BuildServiceProvider();
 
     [Fact]
+    public async Task ConcurrentBatchesKeepEachIssuedTurnAndPreserveSiblingOrder()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var documents = await database.CreateDocumentsAsync(schema);
+        await using var host = Build();
+        var store = host.GetRequiredService<IWorkflowEventStore>();
+        var batches = Enumerable.Range(0, 24).Select(index =>
+        {
+            var id = InstanceId.Parse(Guid.CreateVersion7().ToString());
+            var writes = Enumerable.Range(0, 1 + index % 8)
+                .Select(_ => new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1])).ToArray();
+            return GroupedContinuationProbe.Batch(id, "plan", writes);
+        }).ToArray();
+        await Task.WhenAll(batches.Select(async batch => Assert.True((await store.AppendAsync(batch, token)).IsSuccess)));
+        foreach (var size in new[] { 256, 257 })
+        {
+            var batch = GroupedContinuationProbe.Batch(InstanceId.Parse(Guid.CreateVersion7().ToString()), "plan",
+                Enumerable.Range(0, size).Select(_ => new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1])).ToArray());
+            Assert.True((await store.AppendAsync(batch, token)).IsSuccess);
+            batches = [.. batches, batch];
+        }
+        var snapshot = await SqlServerTestRecords.ReadAsync(documents, token);
+        var turns = snapshot.Outbox.ToDictionary(row => row.Write.OutboxRecordId, row => row.WorkerTurn);
+        Assert.Equal(batches.Sum(b => b.OutboxRecords.Count), turns.Count);
+        Assert.Equal(turns.Count, turns.Values.Distinct().Count());
+        foreach (var batch in batches)
+        {
+            var issued = batch.OutboxRecords.Select(write => turns[write.OutboxRecordId]).ToArray();
+            Assert.True(issued[0] > 0);
+            Assert.Equal(issued.Order(), issued);
+        }
+    }
+
+    [Fact]
     [Trait("AC", "AC-684")]
     public async Task IndependentWorkersClaimBoundedContinuationGroups()
     {

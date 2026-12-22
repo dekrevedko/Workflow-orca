@@ -1,0 +1,302 @@
+[
+  {
+    "round": 0,
+    "mode": "range_direct",
+    "clients": 96,
+    "completed": 0,
+    "failures": {
+      "-2": 96
+    },
+    "next": 50,
+    "total": 5057.5373,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "waits": {
+      "LATCH_EX": 15097,
+      "LATCH_SH": 5708,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 217,
+      "SEQUENCE_GENERATION": 1,
+      "WRITELOG": 1
+    }
+  },
+  {
+    "round": 0,
+    "mode": "next_direct",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 250.3637,
+    "p50": 241.465,
+    "p95": 246.6261,
+    "p99": 247.4974,
+    "waits": {
+      "LATCH_SH": 346,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 16,
+      "LATCH_EX": 1128
+    }
+  },
+  {
+    "round": 0,
+    "mode": "range_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 186.1904,
+    "p50": 182.6077,
+    "p95": 183.7238,
+    "p99": 183.795,
+    "waits": {
+      "LATCH_EX": 1098,
+      "MEMORY_ALLOCATION_EXT": 3,
+      "WRITELOG": 1,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 10,
+      "LATCH_SH": 4
+    }
+  },
+  {
+    "round": 0,
+    "mode": "next_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 382.6219,
+    "p50": 140.2482,
+    "p95": 144.1431,
+    "p99": 380.2157,
+    "waits": {
+      "LATCH_SH": 823,
+      "MEMORY_ALLOCATION_EXT": 2,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 9,
+      "LCK_M_S": 14
+    }
+  },
+  {
+    "round": 1,
+    "mode": "next_direct",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 266.1575,
+    "p50": 161.7833,
+    "p95": 166.205,
+    "p99": 264.3969,
+    "waits": {
+      "LATCH_SH": 371,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 16,
+      "LATCH_EX": 647
+    }
+  },
+  {
+    "round": 1,
+    "mode": "range_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 93.2585,
+    "p50": 86.4987,
+    "p95": 87.3014,
+    "p99": 87.3711,
+    "waits": {
+      "LATCH_EX": 471,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 5,
+      "LATCH_SH": 50
+    }
+  },
+  {
+    "round": 1,
+    "mode": "next_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 87.152,
+    "p50": 71.1131,
+    "p95": 77.2964,
+    "p99": 77.5945,
+    "waits": {
+      "LATCH_SH": 337,
+      "LCK_M_S": 4,
+      "LCK_M_X": 34,
+      "MEMORY_ALLOCATION_EXT": 2,
+      "WRITELOG": 1,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 3
+    }
+  },
+  {
+    "round": 1,
+    "mode": "range_direct",
+    "clients": 96,
+    "completed": 0,
+    "failures": {
+      "-2": 96
+    },
+    "next": 51,
+    "total": 5062.2381,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "waits": {
+      "LATCH_EX": 22330,
+      "MEMORY_ALLOCATION_EXT": 3,
+      "WRITELOG": 2,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 318,
+      "LATCH_SH": 7870,
+      "SEQUENCE_GENERATION": 1
+    }
+  },
+  {
+    "round": 2,
+    "mode": "range_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 83.0095,
+    "p50": 68.5758,
+    "p95": 69.4636,
+    "p99": 69.8025,
+    "waits": {
+      "LATCH_EX": 359,
+      "MEMORY_ALLOCATION_EXT": 3,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 4
+    }
+  },
+  {
+    "round": 2,
+    "mode": "next_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 267.1151,
+    "p50": 100.617,
+    "p95": 103.0056,
+    "p99": 263.796,
+    "waits": {
+      "LATCH_SH": 537,
+      "WRITELOG": 1,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 5,
+      "LCK_M_S": 2,
+      "LCK_M_X": 52
+    }
+  },
+  {
+    "round": 2,
+    "mode": "range_direct",
+    "clients": 96,
+    "completed": 0,
+    "failures": {
+      "-2": 96
+    },
+    "next": 81,
+    "total": 5035.6731,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "waits": {
+      "LATCH_EX": 19169,
+      "MEMORY_ALLOCATION_EXT": 2,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 317,
+      "LATCH_SH": 11452,
+      "WRITELOG": 5
+    }
+  },
+  {
+    "round": 2,
+    "mode": "next_direct",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 172.5519,
+    "p50": 156.6538,
+    "p95": 161.2389,
+    "p99": 162.1673,
+    "waits": {
+      "LATCH_SH": 536,
+      "LCK_M_S": 2,
+      "LCK_M_X": 3,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 10,
+      "LATCH_EX": 402
+    }
+  },
+  {
+    "round": 3,
+    "mode": "next_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 72.5574,
+    "p50": 69.677,
+    "p95": 71.2539,
+    "p99": 71.9928,
+    "waits": {
+      "LATCH_EX": 4,
+      "LATCH_SH": 374,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 4
+    }
+  },
+  {
+    "round": 3,
+    "mode": "range_direct",
+    "clients": 96,
+    "completed": 0,
+    "failures": {
+      "-2": 96
+    },
+    "next": 49,
+    "total": 5086.3249,
+    "p50": null,
+    "p95": null,
+    "p99": null,
+    "waits": {
+      "LATCH_EX": 24773,
+      "SEQUENCE_GENERATION": 1,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 325,
+      "LATCH_SH": 5862
+    }
+  },
+  {
+    "round": 3,
+    "mode": "next_direct",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 177.7916,
+    "p50": 155.1595,
+    "p95": 160.9675,
+    "p99": 161.6154,
+    "waits": {
+      "LATCH_SH": 340,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 9,
+      "LATCH_EX": 564,
+      "SEQUENCE_GENERATION": 1
+    }
+  },
+  {
+    "round": 3,
+    "mode": "range_cache",
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 118.0337,
+    "p50": 112.2424,
+    "p95": 113.062,
+    "p99": 113.1739,
+    "waits": {
+      "LATCH_EX": 584,
+      "MEMORY_ALLOCATION_EXT": 9,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 6,
+      "LATCH_SH": 44
+    }
+  }
+]

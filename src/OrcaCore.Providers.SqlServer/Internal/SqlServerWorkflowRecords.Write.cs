@@ -84,27 +84,59 @@ internal sealed partial class SqlServerWorkflowRecords
         foreach (var (key, previous) in original)
             if (!seen.Contains(key)) changes.Add(new(previous.Record, previous.Revision, true));
         if (changes.Count == 0) return;
-        if (rotation.Count != 0)
+        const int rowsPerStatement = 256;
+        if (rotation.Count > rowsPerStatement)
         {
-            // Assign global turns in selection order, even when this transaction saw only one stream.
+            // One contiguous reservation for a multi-page import-sized write.
+            // Thousands of uncached NEXT VALUE calls can exceed the command budget.
             await using var sequence = Command("""
-                declare @first sql_variant;
-                exec sys.sp_sequence_get_range @sequence_name=@name, @range_size=@size, @range_first_value=@first output;
-                select convert(bigint,@first);
+                declare @first sql_variant, @last sql_variant;
+                exec sys.sp_sequence_get_range @sequence_name=@name, @range_size=@size,
+                    @range_first_value=@first output, @range_last_value=@last output;
+                select convert(bigint,@first), convert(bigint,@last);
                 """);
             sequence.Parameters.AddWithValue("@name", prefix + "orcacore_worker_turn");
             sequence.Parameters.AddWithValue("@size", (long)rotation.Count);
-            var turn = (long)(await sequence.ExecuteScalarAsync(token).ConfigureAwait(false))!;
+            await using var reader = await sequence.ExecuteReaderAsync(token).ConfigureAwait(false);
+            if (!await reader.ReadAsync(token).ConfigureAwait(false) || reader.GetInt64(0) <= 0 ||
+                reader.GetInt64(1) != checked(reader.GetInt64(0) + (rotation.Count - 1L)))
+                throw new InvalidDataException("Unexpected SQL Server worker turn range.");
+            var first = reader.GetInt64(0);
+            var offset = 0;
+            foreach (var i in rotation.OrderBy(i => changes[i].Item.Turn))
+                SetTurn(i, checked(first + offset++));
+        }
+        else if (rotation.Count > 0)
+        {
+            // Global positions may interleave across independent writers. Read every
+            // issued value, never infer a contiguous range from the first one.
+            await using var sequence = Command($"""
+                select next value for {prefix}orcacore_worker_turn over (order by convert(int, [key]))
+                from openjson(@slots)
+                order by convert(int, [key]);
+                """);
+            sequence.Parameters.Add(TextParameter("@slots", Json(rotation)));
+            await using var reader = await sequence.ExecuteReaderAsync(token).ConfigureAwait(false);
+            long priorTurn = 0;
             foreach (var i in rotation.OrderBy(i => changes[i].Item.Turn))
             {
-                var item = changes[i].Item;
-                var row = Parse<StoredOutboxRecord>(item.Payload) with { WorkerTurn = turn++ };
-                changes[i] = changes[i] with { Item = Work(row) };
+                if (!await reader.ReadAsync(token).ConfigureAwait(false) || reader.GetInt64(0) <= priorTurn)
+                    throw new InvalidDataException("Missing or unordered SQL Server worker turn.");
+                priorTurn = reader.GetInt64(0);
+                SetTurn(i, priorTurn);
             }
+            if (await reader.ReadAsync(token).ConfigureAwait(false))
+                throw new InvalidDataException("Unexpected extra SQL Server worker turn.");
+        }
+
+        void SetTurn(int index, long turn)
+        {
+            var item = changes[index].Item;
+            var row = Parse<StoredOutboxRecord>(item.Payload) with { WorkerTurn = turn };
+            changes[index] = changes[index] with { Item = Work(row) };
         }
         // Cap the JSON shredding and index maintenance per statement. Every page runs
         // under the original exclusion, single transaction and shared time budget.
-        const int rowsPerStatement = 256;
         if (changes.Count <= rowsPerStatement) await WriteChangesAsync(changes, token).ConfigureAwait(false);
         else
             foreach (var page in changes.Chunk(rowsPerStatement))

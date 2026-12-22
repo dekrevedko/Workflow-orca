@@ -451,7 +451,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
         }
 
         expected["activeFiles"].Should().Be(630);
-        expected["activeDeclarations"].Should().Be(2012);
+        expected["activeDeclarations"].Should().Be(2013);
         expected["maintenanceOnlyFiles"].Should().Be(8);
         expected["maintenanceOnlyDeclarations"].Should().Be(41);
         expected["compileExcludedFiles"].Should().Be(131);
