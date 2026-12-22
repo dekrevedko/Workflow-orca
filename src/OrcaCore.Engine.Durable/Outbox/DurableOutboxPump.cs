@@ -15,7 +15,6 @@ internal sealed class DurableOutboxPump(
     TimeProvider? timeProvider = null,
     bool workflowEventLane = false)
 {
-    private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
     /// <summary>
@@ -24,7 +23,7 @@ internal sealed class DurableOutboxPump(
     public async Task<int> PumpOnceAsync(int maxCount, CancellationToken cancellationToken)
     {
         return await PumpOnceAsync(
-            new OutboxClaimRequest(maxCount, timeProvider.GetUtcNow(), DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, timeProvider.GetUtcNow(), OutboxClaimRequest.DirectLeaseDuration),
             cancellationToken)
             .ConfigureAwait(false);
     }

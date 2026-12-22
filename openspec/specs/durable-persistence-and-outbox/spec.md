@@ -586,3 +586,142 @@ The fenced retry or exit decision SHALL preserve evidence distinguishing eligibi
 - **AND** a release present in the reconciled restored history SHALL discharge its original duty once under current authority using the original coordinates
 - **AND** an earlier backup without that release SHALL retain the original duty and reject late receipts from the old store even for the same intent. Any new action requires fresh authority and full revalidation there
 - **AND** admission SHALL remain blocked until post-backup activity, effects and capacity are accounted for. No historical receipt SHALL be rewritten to impersonate new proof.
+
+### Requirement: Committed DAG records determine the run projection
+For a retained DAG run the provider SHALL be able to reconstruct execution state from the complete ordered typed run records through an independently retained, trusted head. It SHALL use the same versioned record validation and state reducer as append. Each append SHALL preserve the existing atomic checkpoint, index, operation receipt and outbox boundary. Ordinary progression SHALL retain the verified current checkpoint path.
+
+#### Scenario: Replay is side effect free
+
+- **WHEN** the provider replays a retained run
+- **THEN** Replay SHALL reject incomplete, inconsistent or unsupported evidence and SHALL NOT invoke application code or emit effects.
+
+#### Scenario: A retained run has a complete prefix through its head
+- **WHEN** the verifier folds from the creation record through the pinned committed version
+- **THEN** it SHALL reproduce the canonical snapshot bytes and all derived node fields including child identities, ordering, typed value presence and cancellation status
+- **AND** it SHALL compare the result against the trusted digest and immutable run identity independently of the projection under inspection
+
+#### Scenario: A projection is damaged or absent
+- **WHEN** the original head and history are intact but checkpoint bytes or derived node rows differ
+- **THEN** verification SHALL report a projection mismatch without changing live state
+- **AND** a valid snapshot alone SHALL NOT certify incomplete history as replayable
+
+#### Scenario: The history or head cannot be trusted
+- **WHEN** creation, an intermediate record, the final suffix, an operation binding or trusted head evidence is missing, inconsistent or unsupported
+- **THEN** the verifier SHALL report the run as unverifiable and SHALL refuse repair without shortening the stream, selecting a new head or inferring facts from node rows
+
+#### Scenario: A child outcome is already committed
+- **WHEN** replay encounters mapped inputs, committed child results, cancellation or a terminal record
+- **THEN** it SHALL apply recorded facts without evaluating a mapper, entering a step, restarting a child or issuing any notification or acknowledgement
+
+### Requirement: Offline DAG repair preserves execution authority and delivery obligations
+An explicitly invoked provider maintenance operation SHALL rebuild only a verified checkpoint payload and derived node projections (SQL node rows or the InMemory snapshot node collection) for an isolated run under exclusive writer exclusion. It SHALL atomically compare the pinned head, identity, evidence and repair preconditions again before replacement.
+
+#### Scenario: Repair preserves the original evidence
+
+- **WHEN** an operator attempts to repair a run
+- **THEN** The repair operation SHALL preserve the original digest, version, state, receipts, start bindings, leases, fences, queued turns, subscriptions, clocks, child streams, effect evidence and delivery records. Loss of required non-replayable evidence SHALL block repair.
+
+#### Scenario: Provider maintenance is explicit
+
+- **WHEN** an operator uses the maintenance interface
+- **THEN** Relational maintenance SHALL be available outside a test runner. InMemory repair SHALL operate inside the same isolated live store under its gate, require an independent immutable image captured before damage and replace the node collection and checkpoint together. The operation SHALL be idempotent and SHALL NOT grant execution authority or repair automatically on a normal read.
+
+#### Scenario: Repair is interrupted or repeated
+- **WHEN** a verified rebuild fails before committing or a caller retries after an unknown commit result
+- **THEN** observers SHALL see either the whole old projection or the whole verified replacement
+- **AND** a repeat against an already matching projection SHALL be a no-op without advancing the head or appending work
+
+#### Scenario: A writer or a competing identity invalidates the plan
+- **WHEN** exclusion cannot be established, a live turn exists, a required coordinate changes or a rebuilt child identity collides with another run
+- **THEN** the provider SHALL refuse the plan without partial updates and require a fresh verification before a later attempt
+
+#### Scenario: A repaired run has pending work
+- **WHEN** normal hosts restart after repair of a waiting, cancelling or already terminal run
+- **THEN** existing fenced execution and delivery paths alone SHALL resume applicable duties
+- **AND** a prior operation replay SHALL retain its exact receipt while a stale fence SHALL fail for a new append
+
+#### Scenario: Evidence outside the projection is lost
+- **WHEN** required ownership, receipt, child or pending-delivery evidence is missing or cannot be established
+- **THEN** projection repair SHALL refuse to manufacture it and SHALL leave recovery to the existing integrity or store restoration procedure
+
+### Requirement: Durable providers claim bounded groups of eligible continuations atomically
+PostgreSQL, SQL Server and InMemory SHALL support the same internal grouped selection on an explicitly capable store for worker-scoped, continue-only requests. Each provider SHALL check incarnation, capability, binding, destination, kind, state, due time, expiry and live instance exclusion before ordering and limiting.
+
+#### Scenario: Distinct streams receive priority
+
+- **WHEN** a provider selects records for a grouped continuation claim
+- **THEN** Under the same exclusion that publishes leases the provider SHALL allocate up to r distinct eligible keys first, then take extra records only for selected keys in successive fair rounds, never exceeding e extras, K records per key or the row limit.
+
+#### Scenario: Independent record leases survive grouping
+
+- **WHEN** the provider claims or settles grouped records
+- **THEN** A selected record SHALL retain its own identity, attempt, provider-time lease and conditional disposition. Partial settlement SHALL NOT make a still-leased key available to another continuation worker within the supported compatibility boundary. Grouping SHALL NOT delete, merge, rewrite or fabricate recovery signals or confer execution authority.
+
+#### Scenario: Eligible peers precede duplicates
+- **WHEN** A has five eligible records, B and C have one each, r is two, e is two, K is three, the read allows four and A and B are first in turn order
+- **THEN** the store SHALL give A and B one record each before adding two more for A
+- **AND** C SHALL retain its place relative to newly enqueued or retried records
+
+#### Scenario: An ineligible prefix cannot hide a peer
+- **WHEN** incompatible, live-leased, deferred, missing-binding or temporarily locked records precede continuously eligible work
+- **THEN** the provider SHALL preserve capability filtering, independent binding repair and eventual progress of the eligible peer under continued service
+- **AND** it SHALL NOT spend business retry budget on unsupported work or treat missing identity as a shared grouping key
+
+#### Scenario: Two callers and a partially settled lease
+- **WHEN** grouped and ordinary continuation workers race for one key, then one member is released while another lease remains live
+- **THEN** the competing worker SHALL NOT acquire that key until no such lease remains live
+- **AND** expiry SHALL allow conditional reclaim with a fresh attempt and stale marks, poison or releases SHALL have no effect on the newer claim
+
+### Requirement: Grouped continuation selection is explicitly negotiated and isolated
+Only the actual store receiving an explicitly bounded worker continuation request SHALL enable grouped selection. An unavailable capability SHALL use the existing ordinary claim path with no widened request, reserving one worker per possible row during preparation only. Before dispatch it SHALL conditionally release duplicate attempts for the same key, return unused worker permits and retain exactly one permit per admitted head.
+
+#### Scenario: Ordinary claims and failed grouped calls
+
+- **WHEN** the provider handles a continuation claim
+- **THEN** A failed or ambiguous grouped operation SHALL NOT be reissued as an ordinary claim in the same turn. Existing ordinary requests and selectors, outbox partitions, public provider methods, persisted identities, clocks and lease formats SHALL remain compatible.
+
+#### Scenario: Stream identity determines eligibility
+
+- **WHEN** a worker evaluates continuation candidates
+- **THEN** Use the persisted workflow stream instance as the exclusion key. Group only rows with matching non-null worker targets. Mismatched targets SHALL fail closed before ranking. Eligible untagged legacy rows SHALL receive fair singleton service with trusted stream validation and the same live-stream exclusion, never supplemental selection. Missing version proofs SHALL require repair or verified migration.
+
+#### Scenario: Reader and writer compatibility
+
+- **WHEN** workers of different revisions could access one store
+- **THEN** Mixed and rollback deployments SHALL satisfy PR-080 and prove compatible readers, writers and claim exclusion for all outstanding and newly written rows. Where a prior worker cannot exclude untagged same-stream claims, operators SHALL drain and fence it or verify a migration and compatible writes before overlap.
+
+#### Scenario: An older store or decorator handles a request
+- **WHEN** the installed store does not explicitly support the grouped bounds
+- **THEN** the pump SHALL request no more rows than it reserved workers and retain per-attempt settlement and bounded refill
+- **AND** the pump SHALL NOT bypass the store, widen the public request speculatively or disable periodic discovery
+
+#### Scenario: Two fallback records name the same blocked workflow
+- **WHEN** a decorator returns two records for A with two workers available and A blocks
+- **THEN** the pump SHALL retain only one attempt for A, return the other permit before dispatch and offer the free slot to B or due recovery while A remains blocked
+
+#### Scenario: Legacy and corrupt targets share a stream with current work
+- **WHEN** a tagged A, an untagged A and an A row targeting B compete in either claim order
+- **THEN** upgraded workers SHALL exclude A while any A lease remains live, reject the target mismatch without executing B and never group the untagged row
+- **AND** a rollout with an older worker unable to honor that exclusion SHALL fail compatibility qualification
+
+#### Scenario: Another outbox consumer is active
+- **WHEN** a workflow event, lifecycle, DAG or unscoped claim runs alongside a grouped worker
+- **THEN** its existing selector and delivery semantics SHALL remain unchanged and no non-continuation row SHALL enter the grouped path
+
+### Requirement: Hosted work claims carry lane-specific limits through every provider
+The Durable host SHALL pass the relevant batch ceiling and lease on each new claim. PostgreSQL, SQL Server and InMemory SHALL enforce these requests at their supported tiers, preserving provider time, eligibility, selection, independent attempts, fencing and conditional cleanup. A host policy change SHALL NOT rewrite a live claim, extend owner authority or alter a persisted deadline. Preserve direct-call defaults and explicit one-shot limits.
+
+#### Scenario: Continuation and auxiliary reads use different effective limits
+- **WHEN** a host sets `ContinuationPumpBatchSize` and `ContinuationClaimLeaseDuration`
+- **THEN** the batch SHALL bound each hosted ordinary caller allowance, expired-owner discovery, promotion and inbox sweep, with additional scheduling and worker limits where applicable
+- **AND** ordinary continuation reads alone SHALL also apply the grouping read cap and use the continuation lease, preserving stricter provider and fallback bounds
+
+#### Scenario: Outbox and timer claims differ
+- **WHEN** `OutboxPumpBatchSize` and `OutboxClaimLeaseDuration` differ from `TimerSweepBatchSize` and `TimerClaimLeaseDuration`
+- **THEN** lifecycle, workflow-event and hosted DAG child and ready claims SHALL receive the outbox pair and fenced timers SHALL receive the timer pair
+- **AND** preserve selectors, DAG run and observer rules, owner windows, step timeouts and resource review periods
+
+#### Scenario: A worker disappears with a live claim
+- **WHEN** a peer uses a shorter lease after restart
+- **THEN** existing live claims SHALL retain their recorded expiry, and expired eligible work SHALL be reclaimable under the new duration
+- **AND** stale completion or release SHALL NOT affect the replacement attempt

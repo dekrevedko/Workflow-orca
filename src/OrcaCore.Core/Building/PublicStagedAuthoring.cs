@@ -840,9 +840,6 @@ internal static class AuthoringContracts
                     : Failure(outcome.Failure));
     }
 
-    private static WorkflowFailure Failure(string message) =>
-        Failure("SFE-JOIN-FAILED", message);
-
     private static WorkflowFailure Failure(string code, string message) =>
         Failure(new global::OrcaCore.Core.Execution.FiberFailure(code, message));
 

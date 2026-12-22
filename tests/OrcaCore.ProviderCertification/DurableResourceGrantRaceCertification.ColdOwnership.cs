@@ -3,10 +3,12 @@ using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Engine.Durable.ResourceGovernance;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
+using OrcaCore.Hosting.Tests;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 using Xunit;
@@ -169,7 +171,9 @@ public static partial class DurableResourceGrantRaceCertification
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             pools.ReleaseAsync(new(first, firstLease.HolderKey!, clock.Now), ct));
         Assert.Equal(baseline + 1, (await governance.LoadLatestAsync(partition, ct)).Version);
-        var replacement = CreateRuntime(peer, NullDurableResourceLeaseCertificationGate.Instance);
+        ProviderCommitBatch? last = null;
+        var appendProbe = new DagEventStoreProbe { Inner = events, AfterAppend = batch => last = batch };
+        var replacement = CreateRuntime(peer, NullDurableResourceLeaseCertificationGate.Instance, events: appendProbe);
         replacement.RegisterDefinition(a);
         replacement.RegisterDefinition(b);
         await replacement.DriveAsync(first, ct);
@@ -192,7 +196,12 @@ public static partial class DurableResourceGrantRaceCertification
             if (reserveFirst) Assert.Contains(ticket, originals);
             successor.Add(ticket);
         }
-        await replacement.DriveAsync(second, ct);
+        // A protected body can finish before the visit that releases its tickets.
+        // Only continue from the follower's own committed wake after a yield.
+        last = null;
+        var finished = await ProtectedLeaseVisits.DriveAsync(replacement, second,
+            peer.GetRequiredService<IWorkflowOutboxStore>(), () => last, ct);
+        Assert.Equal(DurableSegmentOutcome.Terminal, finished.Outcome);
         Assert.Equal(WorkflowInstanceStatus.Completed, (await events.LoadCheckpointAsync(second, ct)).Value.Status);
         Assert.Equal(1, peer.GetRequiredService<CountedStep>().Calls);
         var history = await events.LoadTailAsync(new(second), StreamVersion.Empty, ct);

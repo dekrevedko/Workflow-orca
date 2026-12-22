@@ -237,6 +237,9 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
 
         if (status is not (WorkflowStatus.Running or WorkflowStatus.CancellationRequested)
             && !decision.Events.Any(IsUnblockingEvent)
+            // A scoped queue result still has one PendingCommit checkpoint to
+            // finalize. The subsequent Queued checkpoint emits no such wake.
+            && !(decision.HasScopedReservation && decision.Events.Any(e => e is WorkflowResourcePoolQueuedEvent))
             && !HasRunnableEnvelopeWork(decision.Checkpoint))
         {
             return [];
@@ -250,7 +253,10 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
             OccurredAt = lastEvent?.OccurredAt ?? aggregate.UpdatedAt ?? DateTimeOffset.UnixEpoch,
             NotBefore = failedAttempt?.NextEligibleAt
         };
-        return [new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, signal.Serialize())];
+        return [new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, signal.Serialize())
+        {
+            RetryNotBefore = signal.NotBefore
+        }];
     }
 
     private static bool IsUnblockingEvent(DurableWorkflowEvent workflowEvent)
@@ -274,6 +280,9 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
             if (checkpoint.ContentType == DurableExecutionEnvelopeV2.ContentType)
             {
                 var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
+                // BeginSettlement blocks the fiber. The next visit still has to
+                // reconcile the committed disposition before scheduling any fiber.
+                if (envelope.OwnedObligations.Any(lease => lease.Settlement is not null)) return true;
                 var runnable = envelope.Fibers
                     .Where(fiber => fiber.Phase == DurableFiberPhase.Runnable)
                     .Select(fiber => fiber.FiberId)

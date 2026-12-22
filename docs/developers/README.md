@@ -3,6 +3,8 @@
 Use the ephemeral engine for in-process workflows and the durable engine when
 work must survive worker replacement. Add DAG hosting to a durable host when a
 run consists of typed node workflows with explicit dependencies.
+For suspected checkpoint or node-index damage, see the
+[offline DAG verification and recovery guide](dag-repair.md).
 
 [Documentation site](https://dekrevedko.github.io/Workflow-orca/) · [RC1 evidence](../releases/1.0.0-rc.1/README.md) · [Support and versioning](../releases/1.0.0-rc.1/compatibility.md)
 
@@ -58,5 +60,7 @@ package and keep OrcaCore package versions aligned.
 For ephemeral host lifetime, shutdown, and retention, see the
 [ephemeral engine guide](../ephemeral-engine-developer-guide.md). For durable
 workers, callbacks, and broker delivery, see [durable workflows](durable.md).
+For continuation grouping, claim leases, retries and shutdown budgets, see
+[Configure a Durable worker](durable-worker.md).
 These guides describe the current checkout. The
 [normative source map](../normative-source-map.md) identifies the requirements.

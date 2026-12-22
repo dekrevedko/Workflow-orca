@@ -168,6 +168,32 @@ public abstract class ResourcePoolStoreCertificationTests
             .Which.HolderInstanceId.Should().Be(InstanceIdValue(2));
         snapshot.Value.QueuedWaiters.Should().ContainSingle()
             .Which.HolderInstanceId.Should().Be(InstanceIdValue(3));
+
+        // FIFO applies among eligible waiters. A blocked two-pool request must
+        // neither reserve a partial grant nor lose its place after a bypass.
+        var ct = TestContext.Current.CancellationToken;
+        await store.UpsertPoolAsync(Pool("disk", 1), ct);
+        (await store.AcquireAsync(Request(4, Requirement("disk")), ct)).Status.Should().Be(ResourcePoolAcquireStatus.Granted);
+        var blocked = await store.AcquireAsync(Request(5, Requirement("db"), Requirement("disk")), ct);
+        blocked.Status.Should().Be(ResourcePoolAcquireStatus.Queued);
+        (await store.AcquireAsync(Request(6, Requirement("db")), ct)).Status.Should().Be(ResourcePoolAcquireStatus.Queued);
+        var next = await store.ReleaseAsync(new ResourcePoolReleaseRequest(InstanceIdValue(2), "node-2", Date(11)), ct);
+        next.GrantedWaiters.Should().ContainSingle().Which.HolderInstanceId.Should().Be(InstanceIdValue(3));
+        var bypass = await store.ReleaseAsync(new ResourcePoolReleaseRequest(InstanceIdValue(3), "node-3", Date(12)), ct);
+        bypass.GrantedWaiters.Should().ContainSingle().Which.HolderInstanceId.Should().Be(InstanceIdValue(6));
+        (await store.GetPoolAsync("db", ct)).Value.HeldTickets.Should().ContainSingle()
+            .Which.HolderInstanceId.Should().Be(InstanceIdValue(6));
+        var disk = await store.ReleaseAsync(new ResourcePoolReleaseRequest(InstanceIdValue(4), "node-4", Date(13)), ct);
+        disk.GrantedWaiters.Should().BeEmpty();
+        (await store.GetPoolAsync("disk", ct)).Value.HeldTickets.Should().BeEmpty();
+        var both = await store.ReleaseAsync(new ResourcePoolReleaseRequest(InstanceIdValue(6), "node-6", Date(14)), ct);
+        both.GrantedWaiters.Should().ContainSingle().Which.WaiterId.Should().Be(blocked.QueuedWaiter!.WaiterId);
+        foreach (var pool in new[] { "db", "disk" })
+        {
+            var final = (await store.GetPoolAsync(pool, ct)).Value;
+            final.HeldTickets.Should().ContainSingle().Which.HolderInstanceId.Should().Be(InstanceIdValue(5));
+            final.QueuedWaiters.Should().BeEmpty();
+        }
     }
 
     [Fact]

@@ -1,0 +1,215 @@
+{
+  "docs/normative-source-map.md": {
+    "Current": "f777e7fe66418c5dc96063e07cf974ee2323f3d9fd6f3631dfc003e6014c8f76",
+    "Original": "3faa430a20716e0a8d907a48a2c8475085a4a18aac9b5d56c92827af34d098cd",
+    "Edits": [
+      {
+        "Start": 17268,
+        "Length": 2068,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "e2d2645b4b1e988fd65534060b33dce6cabd3a83abb209b5afe52d4a83f0d614",
+    "Original": "6d4f030597ba2f97a56566087a01b281f55b0a6ada1574337deab6f7a1135248",
+    "Edits": [
+      {
+        "Start": 31477,
+        "Length": 1261,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "8eb99a5cfb98c8d10b4f717ff523c81ed791beacd8111450436649a4a4cc2c2e",
+    "Original": "c30fc907c42e1bb20d988d465a437d8154c799ece7aebc20752287efb910afe8",
+    "Edits": [
+      {
+        "Start": 61741,
+        "Length": 458,
+        "Previous": ""
+      },
+      {
+        "Start": 12514,
+        "Length": 60,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "4c89404edc80e86ad36824b063c826408f553bd419358f766d4ab1f705a201c7",
+    "Original": "4581c2791a671b1221b97c4469a836953a6c2e2932d1867099427674b79dcd07",
+    "Edits": [
+      {
+        "Start": 44733,
+        "Length": 4517,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/11-non-functional-requirements.md": {
+    "Current": "7cd81ff34e8b15b4bf3fbd9e08b356babd941e1d955f449234fd2c8aa09b0e7b",
+    "Original": "f90e5752ad888843ba303ad01ae9521eb4e32c7b8df7e65f2ea271dab37b2aba",
+    "Edits": [
+      {
+        "Start": 16729,
+        "Length": 334,
+        "Previous": "transactions to 10 s, retrying transient conflicts outside the turn. Preserve existing\npublic options. These are proposed implementation budgets, subject to measured tuning\n"
+      },
+      {
+        "Start": 16358,
+        "Length": 284,
+        "Previous": "control-only takeover eligible after 5 s without acknowledgement and expiry discovery\nevery 5 s. A forced request may fence at the next serialized decision. Use at most 64\n"
+      },
+      {
+        "Start": 5459,
+        "Length": 334,
+        "Previous": "are the sanctioned load-shaping tools. A residency cap is not an independent host-wide\n"
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "4139c6c97e87ee0f44969a822d60b4853827c2a38c0a2aea40d015e782d5d1d3",
+    "Original": "3e537c6750bcaf33efa5cf24cf9b856fa4f06296088de7d91fddcecd5652fb03",
+    "Edits": [
+      {
+        "Start": 91434,
+        "Length": 2774,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/15-requirements-observability-otel.md": {
+    "Current": "377e78227a6c530cffcbe3ef1c656b2e8db758923da48c92e2d057361b8ca6d2",
+    "Original": "51f5c74ba79f437be004be5f6675ebe8ef2d1fbd515d11d5037a98d9cbe0385a",
+    "Edits": [
+      {
+        "Start": 9597,
+        "Length": 169,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/16-requirements-durable-driver.md": {
+    "Current": "5a21caf62369c4610ce78321d7012f5fef5e1b42d05535e691b4ffa2d173c53f",
+    "Original": "34e7ec2547b05b60be05c24d66dbb01c82f58711d33be26d6f56c0428abdb00e",
+    "Edits": [
+      {
+        "Start": 77453,
+        "Length": 5666,
+        "Previous": ""
+      },
+      {
+        "Start": 60305,
+        "Length": 316,
+        "Previous": "- **DR-OQ-3 (RESOLVED 2026-07-12)** Segment admission defaults are\n  `MaxCommandsPerSegment = 256` and `MaxSegmentDuration = 30s`, matching the reviewed driver\n  budget. Positive per-host overrides are allowed through the validated hosted-service\n  options surface. Warning thresholds are optional diagnostics and do not replace either\n  admission limit. Unbounded production segments remain unsupported.\n"
+      },
+      {
+        "Start": 52558,
+        "Length": 381,
+        "Previous": "  the required dimensions; internal and external backlog gauges differ correctly. Invalid\n  worker/pump/retry/budget options fail startup, while valid overrides reach the running host\n  (DR-033/050/051).\n"
+      },
+      {
+        "Start": 40597,
+        "Length": 573,
+        "Previous": ""
+      },
+      {
+        "Start": 40161,
+        "Length": 343,
+        "Previous": "Worker concurrency, continuation pump interval/batch/lease, poison retry policy, and segment\nadmission budgets SHALL be options on the existing hosted-service options surface, validated\non start. Required budgets:\n"
+      },
+      {
+        "Start": 26731,
+        "Length": 253,
+        "Previous": "DR-033–036, DR-051 and DR-060 retain existing public host options. Apply the internal bounds\nin document 11. Shutdown stops claiming, finishes safe commits, retains unresolved duties and\n"
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "e214b608d4034f6b04e9185bd1e613b293f0d68376df2c216ed8cb8d191967ae",
+    "Original": "f6a2281abfbf3be2f20b8eaac0e1d9ea4e6e49382c451dd6553c3d0f9cf3b863",
+    "Edits": [
+      {
+        "Start": 145335,
+        "Length": 219,
+        "Previous": "| `DurableEngineHostOptions`, `DurableResourcePoolOptions`, `DurableResourcePoolDefinition`, durable engine/ingress registration extension | `OrcaCore.Hosting` | `OrcaCore.Durable.Hosting` |\n"
+      },
+      {
+        "Start": 132181,
+        "Length": 187,
+        "Previous": "`StepExecutionThrottle`, `TransientPoolDefinition`, and every host ceiling require positive\n"
+      },
+      {
+        "Start": 120493,
+        "Length": 6804,
+        "Previous": ""
+      },
+      {
+        "Start": 119684,
+        "Length": 727,
+        "Previous": ""
+      },
+      {
+        "Start": 119395,
+        "Length": 189,
+        "Previous": "binder DTO/converter/section overload. Null/default collections, zero values, duplicate entries,\n"
+      },
+      {
+        "Start": 118659,
+        "Length": 170,
+        "Previous": ""
+      },
+      {
+        "Start": 108543,
+        "Length": 1887,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/developer-facing-surface/spec.md": {
+    "Current": "120cf7635e982031166452e6a872a7484a042862273f8dd4b7fc9dde46c1d3b8",
+    "Original": "adf6a12be0c9c8f537bc4929637ae0715267431b20555b30313f29acee7d2d05",
+    "Edits": [
+      {
+        "Start": 88089,
+        "Length": 4594,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "e1d89958a2e0f07a59fde97ca17e54634340dae4c7fe30ae9a860a9c5302531a",
+    "Original": "d96b7bef8c874f3a673b7f73884d3e404485b46955f8c285336538e6f2d26074",
+    "Edits": [
+      {
+        "Start": 57507,
+        "Length": 6995,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "eb2c12574dc255077332611c34ad066a16c04fd1ad5336fc39f71be6a228298b",
+    "Original": "67bd375f136327bf302927c4eeeffff6f24d3618d4041057d4fe084af80cf4e4",
+    "Edits": [
+      {
+        "Start": 107385,
+        "Length": 10657,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Current": "1b4f36bb41c6369f26fc734c65b225179ae9713891a43b1669bf5ca3829b3a8c",
+    "Original": "acbeda7b8b69ebed2e82757de58af0d77fbe3684f3dbfd0064e31fba1c3e3d57",
+    "Edits": [
+      {
+        "Start": 84696,
+        "Length": 1084,
+        "Previous": ""
+      }
+    ]
+  }
+}

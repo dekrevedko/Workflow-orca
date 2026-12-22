@@ -624,7 +624,8 @@ internal static class DurableLifecycleCommandHandler
         }
 
         var samePosition = aggregate.ContinuationFailurePositionStreamVersion == command.PositionStreamVersion;
-        var attemptCount = samePosition ? aggregate.ContinuationFailureCount + 1 : 1;
+        var previous = samePosition ? aggregate.ContinuationFailureCount : 0;
+        var attemptCount = previous == int.MaxValue ? int.MaxValue : previous + 1;
         return new DurableDecision([
             new WorkflowContinuationAttemptFailedEvent
             {

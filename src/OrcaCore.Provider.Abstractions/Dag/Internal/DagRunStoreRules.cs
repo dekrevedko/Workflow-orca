@@ -115,9 +115,7 @@ internal static class DagRunStoreRules
         if (batch.DagRun.OperationId == Guid.Empty || !LowerHash(batch.DagRun.OperationFingerprint) ||
             batch.DagRun.Records.Count == 0)
             throw Invalid("operation identity or empty append");
-        if (batch.DagRun.Records.Count > 2 || (batch.DagRun.Records.Count == 2 &&
-            (batch.DagRun.Records[0].Kind == DagRunRecordKindV1.Terminal || batch.DagRun.Records[1].Kind != DagRunRecordKindV1.Terminal)))
-            throw Invalid("one mutation fact plus optional terminal closure per turn");
+        ValidateGroup(batch.DagRun.Records);
         foreach (var record in batch.DagRun.Records)
         {
             if (record.RunId != batch.StreamId.DagRunId || record.OperationId != batch.DagRun.OperationId)
@@ -138,6 +136,29 @@ internal static class DagRunStoreRules
                 outbox.RecipientHostId == Guid.Empty || outbox.DagRunSubscriptionId == Guid.Empty)
                 throw Invalid("outbox ownership or kind");
         }
+    }
+
+    internal static void ValidateGroup(IReadOnlyList<DagRunRecordV1> records)
+    {
+        if (records.Count is < 1 or > 2 || (records.Count == 2 &&
+            (records[0].Kind == DagRunRecordKindV1.Terminal || records[1].Kind != DagRunRecordKindV1.Terminal)))
+            throw Invalid("one mutation fact plus optional terminal closure per turn");
+    }
+
+    internal static void RequireClosure(DagRunSnapshotV1 snapshot)
+    {
+        if (snapshot.Nodes.All(n => n.State is DagNodeStateV1.Succeeded or DagNodeStateV1.Failed or
+                DagNodeStateV1.Cancelled or DagNodeStateV1.DependencyBlocked) &&
+            !DagRunStateReducer.Terminal(snapshot.State))
+            throw Invalid("terminal closure must be committed in the same append");
+    }
+
+    internal static DagRunOperationReceipt CommittedReceipt(IReadOnlyList<DagRunRecordV1> records,
+        string fingerprint)
+    {
+        var admitted = records.SelectMany(r => r.ChangedNodes).FirstOrDefault(n => n.InputWrite is not null);
+        return new(records[0].OperationId, fingerprint, records[^1].StreamVersion.Value, "Committed",
+            admitted?.Ordinal, admitted?.ChildInstanceId?.Value, admitted?.InputWrite?.Fingerprint);
     }
 
     internal static Result<AppendEventsResult> Append(DagRunStoredState? state, ProviderCommitBatch batch,
@@ -178,10 +199,7 @@ internal static class DagRunStoreRules
             var snapshot = state?.Snapshot;
             foreach (var record in append.Records) snapshot = DagRunStateReducer.Apply(snapshot, record);
             var expected = snapshot!;
-            if (expected.Nodes.All(n => n.State is DagNodeStateV1.Succeeded or DagNodeStateV1.Failed or
-                    DagNodeStateV1.Cancelled or DagNodeStateV1.DependencyBlocked) &&
-                !DagRunStateReducer.Terminal(expected.State))
-                throw Invalid("terminal closure must be committed in the same append");
+            RequireClosure(expected);
             ValidateCheckpoint(append.Checkpoint, expected);
             updated = state ?? new DagRunStoredState
             {
@@ -193,10 +211,7 @@ internal static class DagRunStoreRules
             updated.LastOperationalAt = now;
             updated.IsStuck = false;
             updated.NewRecords.AddRange(append.Records);
-            var admitted = append.Records.SelectMany(r => r.ChangedNodes).FirstOrDefault(n => n.InputWrite is not null);
-            updated.Operations.Add(append.OperationId, new DagRunOperationReceipt(append.OperationId,
-                append.OperationFingerprint, expected.StreamVersion.Value, "Committed", admitted?.Ordinal,
-                admitted?.ChildInstanceId?.Value, admitted?.InputWrite?.Fingerprint));
+            updated.Operations.Add(append.OperationId, CommittedReceipt(append.Records, append.OperationFingerprint));
             if (request is not null) updated.Requests[request.RequestId] = request with { AppendCommitted = true };
             updated.NewOutbox.AddRange(batch.OutboxRecords.Select(write => new DagOutboxIntent(Clone(write))));
             AddNotifications(updated, now);
@@ -400,46 +415,49 @@ internal static class DagRunStoreRules
             snapshot.Nodes.Count != snapshot.Graph.Nodes.Count)
             throw Invalid("checkpoint graph/input inventory");
         for (var ordinal = 0; ordinal < snapshot.Nodes.Count; ordinal++)
+            ValidateCheckpointNode(snapshot, ordinal);
+    }
+
+    internal static void ValidateCheckpointNode(DagRunSnapshotV1 snapshot, int ordinal)
+    {
+        var node = snapshot.Nodes[ordinal];
+        var definition = snapshot.Graph.Nodes[ordinal];
+        if (node.Ordinal != ordinal || !Enum.IsDefined(node.State) ||
+            new[] { node.ReadyAt, node.StartedAt, node.CompletedAt }.Any(t => t is { } time &&
+                (time.Offset != TimeSpan.Zero || time < snapshot.CreatedAt || time > snapshot.UpdatedAt)) ||
+            (node.ChildInstanceId is { } child &&
+             child.Value != DagRunStateReducer.ChildId(snapshot.RunId, ordinal)))
+            throw Invalid("checkpoint node coordinates/state/times");
+        if (node.Input is { } input)
         {
-            var node = snapshot.Nodes[ordinal];
-            var definition = snapshot.Graph.Nodes[ordinal];
-            if (node.Ordinal != ordinal || !Enum.IsDefined(node.State) ||
-                new[] { node.ReadyAt, node.StartedAt, node.CompletedAt }.Any(t => t is { } time &&
-                    (time.Offset != TimeSpan.Zero || time < snapshot.CreatedAt || time > snapshot.UpdatedAt)) ||
-                (node.ChildInstanceId is { } child &&
-                 child.Value != DagRunStateReducer.ChildId(snapshot.RunId, ordinal)))
-                throw Invalid("checkpoint node coordinates/state/times");
-            if (node.Input is { } input)
-            {
-                ValidateValue(input);
-                if (input.ContractKey != definition.InputContractKey) throw Invalid("checkpoint node input type");
-            }
-
-            if (node.Output is { } output)
-            {
-                ValidateValue(output);
-                if (output.ContractKey != definition.OutputContractKey || node.State != DagNodeStateV1.Succeeded)
-                    throw Invalid("checkpoint node output type/state");
-            }
-
-            if (node.State is DagNodeStateV1.StartAuthorized or DagNodeStateV1.CancellationRequested
-                or DagNodeStateV1.Succeeded)
-            {
-                if (node.Input is null || node.ChildInstanceId is null || node.StartedAt is null ||
-                    node.ReadyAt is null)
-                    throw Invalid("checkpoint admitted coordinates");
-            }
-
-            if (node.State is DagNodeStateV1.Pending or DagNodeStateV1.Ready or DagNodeStateV1.DependencyBlocked &&
-                (node.Input is not null || node.ChildInstanceId is not null || node.StartedAt is not null))
-                throw Invalid("checkpoint unadmitted coordinates");
-            if (node.State is DagNodeStateV1.Succeeded or DagNodeStateV1.Failed or DagNodeStateV1.Cancelled
-                    or DagNodeStateV1.DependencyBlocked
-                    ? node.CompletedAt is null
-                    : node.CompletedAt is not null)
-                throw Invalid("checkpoint node completion time");
-            if (node.State == DagNodeStateV1.Ready && node.ReadyAt is null) throw Invalid("checkpoint readiness time");
+            ValidateValue(input);
+            if (input.ContractKey != definition.InputContractKey) throw Invalid("checkpoint node input type");
         }
+
+        if (node.Output is { } output)
+        {
+            ValidateValue(output);
+            if (output.ContractKey != definition.OutputContractKey || node.State != DagNodeStateV1.Succeeded)
+                throw Invalid("checkpoint node output type/state");
+        }
+
+        if (node.State is DagNodeStateV1.StartAuthorized or DagNodeStateV1.CancellationRequested
+            or DagNodeStateV1.Succeeded)
+        {
+            if (node.Input is null || node.ChildInstanceId is null || node.StartedAt is null ||
+                node.ReadyAt is null)
+                throw Invalid("checkpoint admitted coordinates");
+        }
+
+        if (node.State is DagNodeStateV1.Pending or DagNodeStateV1.Ready or DagNodeStateV1.DependencyBlocked &&
+            (node.Input is not null || node.ChildInstanceId is not null || node.StartedAt is not null))
+            throw Invalid("checkpoint unadmitted coordinates");
+        if (node.State is DagNodeStateV1.Succeeded or DagNodeStateV1.Failed or DagNodeStateV1.Cancelled
+                or DagNodeStateV1.DependencyBlocked
+                ? node.CompletedAt is null
+                : node.CompletedAt is not null)
+            throw Invalid("checkpoint node completion time");
+        if (node.State == DagNodeStateV1.Ready && node.ReadyAt is null) throw Invalid("checkpoint readiness time");
     }
 
     private static void ValidateValue(DagRunValueV1 value) =>
@@ -659,7 +677,7 @@ internal static class DagRunStoreRules
 
     internal static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-    private static bool LowerHash(string? value) =>
+    internal static bool LowerHash(string? value) =>
         value is { Length: 64 } && value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     internal static Result<AppendEventsResult> Failure(string code, string message) =>

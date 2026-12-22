@@ -112,7 +112,11 @@ public static partial class ResourceSettlementProcessCertification
         var originalProof = await OriginalProofAsync();
         var rivalDefinition = Workflow.Durable<int>(DefinitionId.Parse(p.RivalDefinition), DefinitionVersion.Initial).Init<string>(_ => 0)
             .AcquireResources(Request(), scope => scope.Then<RivalBody>().WithStepTimeout(Timeout)).End().Build();
-        var rivalRuntime = new DurableWorkflowRuntime(new DurableCommandProcessor(events, pools), new DurableDefinitionRegistry(reader), clock.TimeProvider);
+        var rivalPort = new BoundaryPort(p, events, reader.GetRequiredService<IWorkflowStartIdempotencyStore>(), "rival")
+            { Inner = events };
+        var commands = new DurableCommandRuntime(rivalPort, pools)
+            { AuthorityPort = Assert.IsAssignableFrom<IInstanceAuthorityStore>(events) };
+        var rivalRuntime = new DurableWorkflowRuntime(new DurableCommandProcessor(commands), new DurableDefinitionRegistry(reader), clock.TimeProvider);
         rivalRuntime.RegisterDefinition(rivalDefinition);
         var rival = (await rivalRuntime.StartOrGetAsync<string, int>(nonce + "-B", rivalDefinition.DefinitionId, rivalDefinition.DefinitionVersion, "rival", ct)).InstanceId;
         async Task HeldAsync()
@@ -282,7 +286,9 @@ public static partial class ResourceSettlementProcessCertification
             var rivalLease = Assert.Single(DurableExecutionEnvelopeV2.Deserialize((await events.LoadCheckpointAsync(rival, ct)).Value.Payload).OwnedObligations, row => row.Kind == DurableOwnedObligationKind.Resource);
             Assert.All(promoted, row => { Assert.Equal(rivalLease.HolderKey, row.HolderKey); Assert.Equal(rivalLease.FiberId, row.FiberId!.Value.Value); Assert.Equal(rivalLease.ScopeId, row.ScopeId?.Value); });
             Assert.All(promoted, row => Assert.DoesNotContain(original, old => old.TicketId == row.TicketId));
-            await rivalRuntime.DriveAsync(rival, ct);
+            var finished = await ProtectedLeaseVisits.DriveAsync(rivalRuntime, rival,
+                reader.GetRequiredService<IWorkflowOutboxStore>(), () => rivalPort.LastCommit, ct);
+            Assert.Equal(DurableSegmentOutcome.Terminal, finished.Outcome);
             var bEntry = Assert.Single(await ledger.ReadAsync(ct), row => row.Kind == "rival-entry");
             Assert.NotEqual(seed.Token, bEntry.Token); Assert.NotEqual(seed.Operation, bEntry.Operation); Assert.Equal(rival.ToString(), bEntry.Instance);
             Assert.Single(await ledger.ReadAsync(ct), row => row.Kind == "rival-effect"); Assert.Single(await ledger.ReadAsync(ct), row => row.Kind == "rival-return");

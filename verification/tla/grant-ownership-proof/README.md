@@ -43,9 +43,23 @@ all four cuts. Invariant/temporal distinctions and complete zero-queue normal
 searches are checked by `Invoke-ResourceOwnershipQualification.ps1`; an expected
 violation alone is not a proof of implementation correspondence.
 
-Immutable fact constructor/with/JSON value semantics, exact occurrence fields,
-legacy/private writers, three provider families and eight genuine process deaths
-belong to runtime qualification. Receipt freshness is logical ownership and never
-establishes protected physical work stopped. Later closure after a coherent read
-does not retroactively invalidate that read; existing step admission/physical
-fencing remains a separate contract and verification area seam.
+Runtime qualification covers immutable ticket snapshots, exact occurrence fields,
+retained ownership records, three provider families and eight process deaths.
+A fresh ownership receipt alone cannot establish that physical work stopped.
+
+## Retained ownership records
+
+The R03 `Compatibility` job runs
+[MissingProofRequiresFreshConfirmation](../../../tests/OrcaCore.ProviderCertification/ResourceOwnershipCertification.Compatibility.cs)
+on the current worker. It creates an active two-pool lease, marks only the ticket due
+for review and removes the two proof collections from a copy of the persisted state.
+A replacement must preserve the tickets on read, reject a stale checkpoint, confirm
+under current authority and finish the body once. The shared provider cases also
+reject incomplete routing on new protected requests. A root occurrence can have
+no scope. A nested occurrence must supply its scope.
+
+The [original experiment](../../../docs/implementation/tla-resource-governance-verification-plan-2026-11-29.md#resource-checkpoint-history)
+at `f0a24648` exercised an actual older writer. That result belongs to its recorded
+build. The current test reproduces the loss of proof in storage and requires no
+historical worker assembly. It gives no permission to run mixed workers. Follow
+the [worker cutover procedure](../../../docs/developers/durable-worker.md#switch-worker-builds).

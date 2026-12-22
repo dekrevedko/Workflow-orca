@@ -23,8 +23,6 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     IWorkflowProviderMaintenanceStore,
     IMessageDispatcher
 {
-    private static readonly TimeSpan DefaultLeaseDuration = TimeSpan.FromMinutes(5);
-
     internal bool ContainsWorkflow(Guid id) => streams.Any(stream => stream.Key.InstanceId.Value == id && stream.Value.Count != 0);
 
     internal bool AddDagOutbox(DagRunStoredState run) => DagRunStoreRules.ApplyDagOutbox(run, outbox);
@@ -138,14 +136,14 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             return new StateSnapshot(
-                inbox.Values.Select(CloneInboxRecord).ToArray(),
-                definitionFanoutTargets.Values.Select(CloneInboxRecord).ToArray(),
+                inbox.Values.Select(InboxStoreRules.CloneInboxRecord).ToArray(),
+                definitionFanoutTargets.Values.Select(InboxStoreRules.CloneInboxRecord).ToArray(),
                 inboxRouteRevisions
                     .Select(pair => new RouteRevisionState(pair.Key, pair.Value))
                     .ToArray(),
                 nextInboxAcceptanceSequence,
                 startIdempotency.Values.ToArray(),
-                startIntents.Values.Select(CloneStartIntent).ToArray(),
+                startIntents.Values.Select(InboxStoreRules.CloneStartIntent).ToArray(),
                 outbox.Values
                     .Select(record => record with { Write = CloneOutboxWrite(record.Write) })
                     .ToArray(),
@@ -358,10 +356,10 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                     StringComparison.Ordinal)
                     ? InboxAcceptanceCommitDisposition.Duplicate
                     : InboxAcceptanceCommitDisposition.Conflict;
-                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, CloneInboxRecord(existing)));
+                return Task.FromResult(new InboxAcceptanceCommitResult(disposition, InboxStoreRules.CloneInboxRecord(existing)));
             }
 
-            var route = CreateInboxRoute(acceptance.Envelope);
+            var route = InboxStoreRules.CreateInboxRoute(acceptance.Envelope);
             if (route.Kind == InboxRouteKinds.Direct)
             {
                 var instanceId = route.InstanceId ?? throw new InvalidOperationException(
@@ -373,7 +371,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                         null));
                 }
 
-                if (IsTerminal(target.Status))
+                if (InboxStoreRules.IsTerminal(target.Status))
                 {
                     return Task.FromResult(new InboxAcceptanceCommitResult(
                         InboxAcceptanceCommitDisposition.DirectInstanceTerminal,
@@ -389,7 +387,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 acceptance.EnvelopeFingerprint,
                 InboxRecordState.Received)
             {
-                Envelope = CloneEnvelope(acceptance.Envelope),
+                Envelope = InboxStoreRules.CloneEnvelope(acceptance.Envelope),
                 Route = route,
                 AcceptanceSequence = ++nextInboxAcceptanceSequence,
                 AcceptedAt = acceptance.AcceptedAt
@@ -398,7 +396,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
             inboxRouteRevisions[route] = CurrentRouteRevision(route) + 1;
             return Task.FromResult(new InboxAcceptanceCommitResult(
                 InboxAcceptanceCommitDisposition.Accepted,
-                CloneInboxRecord(record)));
+                InboxStoreRules.CloneInboxRecord(record)));
         }
     }
 
@@ -420,7 +418,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
 
         lock (gate)
         {
-            var targets = summaries.Values.Where(s => s.DefinitionId.Equals(request.DefinitionId) && !IsTerminal(s.Status));
+            var targets = summaries.Values.Where(s => s.DefinitionId.Equals(request.DefinitionId) && !InboxStoreRules.IsTerminal(s.Status));
             return Task.FromResult(subscriptions.Accept(request.Acceptance, request.MaximumTargetCount, inbox,
                 definitionFanoutTargets, inboxRouteRevisions, ref nextInboxAcceptanceSequence, targets, checkpoints.ContainsKey));
         }
@@ -451,14 +449,14 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         ArgumentNullException.ThrowIfNull(request.WorkflowInputPayload);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.WorkflowInputFingerprint);
         cancellationToken.ThrowIfCancellationRequested();
-        ValidateStartOrDeliverRoute(request);
+        InboxStoreRules.ValidateStartOrDeliverRoute(request);
 
         lock (gate)
         {
             var acceptance = request.Acceptance;
             if (inbox.TryGetValue(acceptance.Envelope.EventId, out var existingEvent))
             {
-                return Task.FromResult(ClassifyInboxAcceptance(existingEvent, acceptance.EnvelopeFingerprint));
+                return Task.FromResult(InboxStoreRules.ClassifyInboxAcceptance(existingEvent, acceptance.EnvelopeFingerprint));
             }
 
             if (TryCreateStartConflict(request, out var conflict))
@@ -503,7 +501,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 acceptance.EnvelopeFingerprint,
                 InboxRecordState.Received)
             {
-                Envelope = CloneEnvelope(acceptance.Envelope),
+                Envelope = InboxStoreRules.CloneEnvelope(acceptance.Envelope),
                 Route = route,
                 AcceptanceSequence = ++nextInboxAcceptanceSequence,
                 AcceptedAt = acceptance.AcceptedAt
@@ -516,7 +514,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
 
             return Task.FromResult(new InboxAcceptanceCommitResult(
                 InboxAcceptanceCommitDisposition.Accepted,
-                CloneInboxRecord(record)));
+                InboxStoreRules.CloneInboxRecord(record)));
         }
     }
 
@@ -530,7 +528,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             return Task.FromResult(startIntents.TryGetValue(startIdempotencyKey, out var intent)
-                ? Option<InboxStartIntentRecord>.Some(CloneStartIntent(intent))
+                ? Option<InboxStartIntentRecord>.Some(InboxStoreRules.CloneStartIntent(intent))
                 : Option<InboxStartIntentRecord>.None);
         }
     }
@@ -567,11 +565,11 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         {
             if (definitionFanoutTargets.TryGetValue((eventId, instanceId), out var target))
             {
-                return Task.FromResult(Option<InboxRecord>.Some(CloneInboxRecord(target)));
+                return Task.FromResult(Option<InboxRecord>.Some(InboxStoreRules.CloneInboxRecord(target)));
             }
 
             return Task.FromResult(inbox.TryGetValue(eventId, out var record) && record.InstanceId?.Equals(instanceId) == true
-                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
+                ? Option<InboxRecord>.Some(InboxStoreRules.CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -589,7 +587,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 definitionFanoutTargets.Values
                     .Where(record => record.EventId.Equals(eventId))
                     .OrderBy(record => record.InstanceId!.Value)
-                    .Select(CloneInboxRecord)
+                    .Select(InboxStoreRules.CloneInboxRecord)
                     .ToArray());
         }
     }
@@ -605,7 +603,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             return Task.FromResult(inbox.TryGetValue(eventId, out var record)
-                ? Option<InboxRecord>.Some(CloneInboxRecord(record))
+                ? Option<InboxRecord>.Some(InboxStoreRules.CloneInboxRecord(record))
                 : Option<InboxRecord>.None);
         }
     }
@@ -629,7 +627,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
                 .FirstOrDefault();
             return Task.FromResult(new InboxMatchSnapshot(
-                pending is null ? null : CloneInboxRecord(pending),
+                pending is null ? null : InboxStoreRules.CloneInboxRecord(pending),
                 request.Routes.Select(route => new InboxRouteRevision(route, CurrentRouteRevision(route))).ToArray()));
         }
     }
@@ -640,8 +638,8 @@ internal sealed partial class SqlServerWorkflowStateEngine :
 
     internal IEnumerable<Guid> PendingActivations() => outbox.Values
         .Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable or OutboxRecordState.Claimed &&
-                      row.Write.WorkerInstanceId.HasValue)
-        .Select(row => row.Write.WorkerInstanceId!.Value)
+                      row.Write.Kind == OutboxKinds.Continue)
+        .Select(row => row.InstanceId.Value)
         .Concat(definitionFanoutTargets.Values.Where(row => row.State == InboxRecordState.Received &&
             row.Route?.Kind == InboxRouteKinds.SubscriptionTarget).Select(row => row.InstanceId!.Value)).Distinct();
 
@@ -677,7 +675,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 : eligible.Where(record => record.AcceptanceSequence > after).OrderBy(record => record.AcceptanceSequence);
             return Task.FromResult<IReadOnlyList<InboxRecord>>(ordered
                 .ThenBy(record => record.EventId.Value, StringComparer.Ordinal)
-                .Take(limit).Select(CloneInboxRecord).ToArray());
+                .Take(limit).Select(InboxStoreRules.CloneInboxRecord).ToArray());
         }
     }
 
@@ -692,9 +690,10 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             var pending = outbox.Values.Where(row => row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable)
-                .Where(row => row.Write.WorkerInstanceId.HasValue || row.Write.WorkerWriterKey is not null)
+                .Where(row => row.Write.Kind == OutboxKinds.Continue || row.Write.WorkerWriterKey is not null)
                 .Select(row => new WorkerBacklog(row.Write.WorkerWriterKey is null ? OutboxKinds.Continue : "publish",
-                    row.Write.WorkerWriterKey ?? Targets.GetValueOrDefault(row.Write.WorkerInstanceId!.Value).Definition ?? "missing",
+                    row.Write.WorkerInstanceId is { } id && id != row.InstanceId.Value ? "target-mismatch" :
+                        row.Write.WorkerWriterKey ?? Targets.GetValueOrDefault(row.InstanceId.Value).Definition ?? "missing",
                     CanClaim(row, capabilities) && (row.Write.Destination is null || row.Write.Destination == capabilities.Destination),
                     1, row.Write.WorkerEnqueuedAt));
             var starts = from row in inbox.Values
@@ -860,7 +859,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(eventId);
-        ValidateHandoffFailureArguments(expectedFailureCount, maxFailureCount, code);
+        InboxStoreRules.ValidateHandoffFailureArguments(expectedFailureCount, maxFailureCount, code);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
@@ -891,7 +890,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(recordIdentity);
-        ValidateHandoffFailureArguments(expectedFailureCount, maxFailureCount, code);
+        InboxStoreRules.ValidateHandoffFailureArguments(expectedFailureCount, maxFailureCount, code);
         cancellationToken.ThrowIfCancellationRequested();
         if (recordIdentity.TargetInstanceId is null)
         {
@@ -962,24 +961,6 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         }
     }
 
-    private static void ValidateHandoffFailureArguments(
-        int expectedFailureCount,
-        int maxFailureCount,
-        string code)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(expectedFailureCount);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxFailureCount);
-        if (expectedFailureCount >= maxFailureCount)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(expectedFailureCount),
-                expectedFailureCount,
-                "The observed failure count must be below the terminal failure count.");
-        }
-
-        ArgumentException.ThrowIfNullOrWhiteSpace(code);
-    }
-
     private enum InboxIdentityKind
     {
         Missing,
@@ -1007,7 +988,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     public Task<IReadOnlyList<OutboxWrite>> ClaimAsync(int maxCount, CancellationToken cancellationToken)
     {
         return ClaimAsync(
-            new OutboxClaimRequest(maxCount, default, DefaultLeaseDuration),
+            new OutboxClaimRequest(maxCount, default, OutboxClaimRequest.DirectLeaseDuration),
             cancellationToken);
     }
 
@@ -1018,47 +999,59 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentOutOfRangeException.ThrowIfNegative(request.MaxCount);
-        ThrowIfInvalidLease(request.LeaseDuration);
+        OutboxStoreRules.ThrowIfInvalidLease(request.LeaseDuration);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
         {
             var now = GetClaimTime();
             var until = now.Add(request.LeaseDuration);
+            // Exclude by the persisted stream even for legacy or mismatched targets.
             var busy = outbox.Values
-                .Where(row => row.Write.WorkerInstanceId.HasValue && row.State == OutboxRecordState.Claimed &&
+                .Where(row => row.Write.Kind == OutboxKinds.Continue && row.State == OutboxRecordState.Claimed &&
                               row.ClaimedUntil > now)
-                .Select(row => row.Write.WorkerInstanceId!.Value)
+                .Select(row => row.InstanceId.Value)
                 .ToHashSet();
             if (request.MaxCount > 0 && request.KindSelector?.Matches(OutboxKinds.WorkflowEvent) != false)
                 RefuseUnsafeRedrives(request, now);
-            var claimed = outbox.Values
-                .Where(record => IsOutboxClaimable(record, now) &&
+            var eligible = outbox.Values
+                .Where(record => OutboxStoreRules.IsOutboxClaimable(record.State, record.ClaimedUntil, now) &&
                     RecoveryRules.CanClaim(record.Write, request.Capabilities, now))
                 .Where(record => request.KindSelector is null || request.KindSelector.Matches(record.Write.Kind))
                 .Where(record => record.Write.Kind != "dag-run-ready-v1" || record.Write.RecipientHostId is null || record.Write.RecipientHostId == request.RecipientHostId)
-                .Where(record => CanClaim(record, request.Capabilities))
-                // A repeatedly released or retryable row must yield to an
-                // eligible sibling, including with a one-row claim budget.
-                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn)
-                .Where(record => record.Write.WorkerInstanceId is not { } id || busy.Add(id))
-                .Take(request.MaxCount)
-                .Select(record => CloneOutboxWrite(record.Write) with
-                {
-                    DispatchAttempt = checked(record.Write.DispatchAttempt + 1)
-                })
-                .ToArray();
-            var turn = claimed.Length == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
-            foreach (var record in claimed)
+                .Where(record => CanClaim(record, request.Capabilities, now))
+                .Where(record => record.Write.Kind != OutboxKinds.Continue || !busy.Contains(record.InstanceId.Value))
+                // Rotate released or retryable rows behind existing eligible peers.
+                .OrderBy(record => request.Capabilities is null ? 0 : record.WorkerTurn);
+            var selected = request.Grouping is { } grouping
+                ? grouping.Select(eligible.ThenBy(row => row.Write.OutboxRecordId.Value),
+                    static row => row.InstanceId.Value, static row => row.Write, request.MaxCount)
+                : eligible.Where(row => request.Capabilities is null || row.Write.Kind != OutboxKinds.Continue ||
+                    busy.Add(row.InstanceId.Value)).Take(request.MaxCount).ToList();
+
+            // Stage the entire selection before mutating any attempt or turn.
+            var turn = selected.Count == 0 ? 0L : outbox.Values.Max(r => r.WorkerTurn);
+            var claimed = new OutboxWrite[selected.Count];
+            for (var index = 0; index < selected.Count; index++)
             {
-                outbox[record.OutboxRecordId] = outbox[record.OutboxRecordId] with
+                var row = selected[index];
+                var write = row.Write with { DispatchAttempt = checked(row.Write.DispatchAttempt + 1) };
+                selected[index] = row with
                 {
-                    Write = record,
+                    Write = write,
                     State = OutboxRecordState.Claimed,
                     WorkerTurn = checked(++turn),
                     ClaimedUntil = until
                 };
+                claimed[index] = CloneOutboxWrite(write) with
+                {
+                    ClaimedStreamId = write.Kind == OutboxKinds.Continue && request.Capabilities is not null
+                        ? row.InstanceId.Value : null
+                };
             }
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var row in selected)
+                outbox[row.Write.OutboxRecordId] = row;
 
             return Task.FromResult<IReadOnlyList<OutboxWrite>>(claimed);
         }
@@ -1336,12 +1329,21 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         return Task.CompletedTask;
     }
 
-    public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken)
+    public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken) =>
+        ReadStatisticsAsync(null, cancellationToken);
+
+    internal Task<WorkflowOperatorStatistics> ReadStatisticsAsync(
+        WorkflowOperatorStatisticsRequest? observation, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
         {
+            var cutoff = observation?.ObservedAt.Subtract(observation.StuckThreshold);
+            bool IsStuck(WorkflowProjectionSnapshot snapshot) => cutoff is { } instant
+                ? IHostedOperatorStatistics.IsInactive(snapshot, instant)
+                : snapshot.IsStuck;
+
             var groups = summaries.Values
                 .GroupBy(snapshot => new
                 {
@@ -1361,7 +1363,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
             var pressure = new WorkflowOperationalPressure
             {
                 ActiveInstanceCount = summaries.Values.LongCount(snapshot => IsActive(snapshot.InstanceId)),
-                StuckInstanceCount = summaries.Values.LongCount(snapshot => snapshot.IsStuck),
+                StuckInstanceCount = summaries.Values.LongCount(IsStuck),
                 ActiveWaitCount = summaries.Values.Sum(snapshot => (long)snapshot.ActiveWaits.Count),
                 StreamEventCount = streams.Values.Sum(stream => (long)stream.Count),
                 CheckpointCount = checkpoints.Count,
@@ -1403,7 +1405,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 ProviderName = OrcaCoreDiagnostics.SqlServerProviderName,
                 Groups = groups,
                 StuckGroups = summaries.Values
-                    .Where(snapshot => snapshot.IsStuck)
+                    .Where(IsStuck)
                     .GroupBy(snapshot => snapshot.DefinitionId)
                     .OrderBy(group => group.Key.Value)
                     .Select(group => new WorkflowOperatorStuckGroup(group.Key, group.LongCount()))
@@ -1517,11 +1519,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         var cutoff = request.ObservedAt.Subtract(request.StuckThreshold);
         foreach (var (instanceId, snapshot) in summaries.ToArray())
         {
-            if (snapshot.IsStuck ||
-                snapshot.Status is not (global::OrcaCore.WorkflowInstanceStatus.Pending or
-                    global::OrcaCore.WorkflowInstanceStatus.Running or
-                    global::OrcaCore.WorkflowInstanceStatus.CancellationRequested) ||
-                (snapshot.LastActiveAt ?? snapshot.UpdatedAt) > cutoff)
+            if (snapshot.IsStuck || !IHostedOperatorStatistics.IsInactive(snapshot, cutoff))
             {
                 continue;
             }
@@ -1633,7 +1631,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 operation.EnvelopeFingerprint,
                 operation.State)
             {
-                Envelope = CloneEnvelope(operation.Envelope),
+                Envelope = InboxStoreRules.CloneEnvelope(operation.Envelope),
                 AcceptanceSequence = ++nextInboxAcceptanceSequence
             };
         }
@@ -1678,84 +1676,18 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         }
     }
 
-    private static InboxRouteKey CreateInboxRoute(DurableEventEnvelope envelope) =>
-        envelope.Route.Kind switch
-        {
-            InboxRouteKinds.Direct => InboxRouteKey.Direct(
-                envelope.Route.InstanceId ?? throw new InvalidOperationException("A direct inbox route requires an instance."),
-                EventName.Create(envelope.EventName),
-                new EventContractVersion(envelope.EventContractVersion),
-                envelope.CorrelationId),
-            InboxRouteKinds.Correlation => InboxRouteKey.Correlation(
-                envelope.Route.DefinitionId ?? throw new InvalidOperationException("A correlation inbox route requires a definition."),
-                EventName.Create(envelope.EventName),
-                new EventContractVersion(envelope.EventContractVersion),
-                envelope.CorrelationId),
-            _ => throw new NotSupportedException(
-                $"Inbox buffering for route '{envelope.Route.Kind}' is owned by a later Section 7B task.")
-        };
-
     private IEnumerable<InboxRecord> DeliveryRecords() =>
         inbox.Values
             .Where(record => record.Envelope?.Route.Kind != InboxRouteKinds.DefinitionFanout &&
                 !(record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null))
             .Concat(definitionFanoutTargets.Values);
 
-    private IReadOnlyList<InstanceId> LoadDefinitionFanoutTargetIds(EventId eventId) =>
-        definitionFanoutTargets.Keys
-            .Where(key => key.EventId.Equals(eventId))
-            .Select(key => key.InstanceId)
-            .OrderBy(instanceId => instanceId.Value)
-            .ToArray();
-
-    private static DurableEventEnvelope? CloneEnvelope(DurableEventEnvelope? envelope)
-    {
-        return envelope is null
-            ? null
-            : envelope with
-            {
-                Payload = envelope.Payload is null ? null : [.. envelope.Payload],
-                Route = envelope.Route with
-                {
-                    WorkflowInputPayload = envelope.Route.WorkflowInputPayload is null
-                        ? null
-                        : [.. envelope.Route.WorkflowInputPayload]
-                }
-            };
-    }
-
-    private static InboxAcceptanceCommitResult ClassifyInboxAcceptance(
-        InboxRecord existing,
-        string envelopeFingerprint) =>
-        new(
-            string.Equals(existing.EnvelopeFingerprint, envelopeFingerprint, StringComparison.Ordinal)
-                ? InboxAcceptanceCommitDisposition.Duplicate
-                : InboxAcceptanceCommitDisposition.Conflict,
-            CloneInboxRecord(existing));
-
-    private static void ValidateStartOrDeliverRoute(InboxStartOrDeliverAcceptance request)
-    {
-        var route = request.Acceptance.Envelope.Route;
-        if (!string.Equals(route.Kind, InboxRouteKinds.StartOrDeliver, StringComparison.Ordinal) ||
-            !Equals(route.DefinitionId, request.DefinitionId) ||
-            !Equals(route.DefinitionVersion, request.DefinitionVersion) ||
-            !string.Equals(route.StartIdempotencyKey, request.StartIdempotencyKey, StringComparison.Ordinal) ||
-            !string.Equals(route.WorkflowInputContentType, request.WorkflowInputContentType, StringComparison.Ordinal) ||
-            route.WorkflowInputPayload is null ||
-            !route.WorkflowInputPayload.AsSpan().SequenceEqual(request.WorkflowInputPayload))
-        {
-            throw new ArgumentException(
-                "Start-or-deliver acceptance must match the normalized envelope route.",
-                nameof(request));
-        }
-    }
-
     private bool TryCreateStartConflict(
         InboxStartOrDeliverAcceptance request,
         out InboxStartBindingConflict? conflict)
     {
         if (startIdempotency.TryGetValue(request.StartIdempotencyKey, out var started) &&
-            !MatchesStartBinding(
+            !InboxStoreRules.MatchesStartBinding(
                 started.DefinitionId,
                 started.DefinitionVersion,
                 started.InputFingerprint,
@@ -1774,7 +1706,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         }
 
         if (startIntents.TryGetValue(request.StartIdempotencyKey, out var intent) &&
-            (!MatchesStartBinding(
+            (!InboxStoreRules.MatchesStartBinding(
                  intent.DefinitionId,
                  intent.DefinitionVersion,
                  intent.WorkflowInputFingerprint,
@@ -1796,17 +1728,6 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         conflict = null;
         return false;
     }
-
-    private static bool MatchesStartBinding(
-        DefinitionId definitionId,
-        DefinitionVersion definitionVersion,
-        string inputFingerprint,
-        string? inputSchemaDigest,
-        InboxStartOrDeliverAcceptance request) =>
-        inputSchemaDigest == request.Acceptance.Envelope.Route.WorkflowInputSchemaDigest &&
-        definitionId.Equals(request.DefinitionId) &&
-        definitionVersion.Equals(request.DefinitionVersion) &&
-        string.Equals(inputFingerprint, request.WorkflowInputFingerprint, StringComparison.Ordinal);
 
     private string? FindIncompatiblePendingStart(IReadOnlyList<StartIdempotencyWrite> operations)
     {
@@ -1874,9 +1795,6 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         }
     }
 
-    private static InboxStartIntentRecord CloneStartIntent(InboxStartIntentRecord intent) =>
-        intent with { WorkflowInputPayload = [.. intent.WorkflowInputPayload] };
-
     private void ApplyStartIdempotencyOperations(IEnumerable<StartIdempotencyWrite> operations)
     {
         foreach (var operation in operations)
@@ -1934,15 +1852,6 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         };
     }
 
-    private static InboxRecord CloneInboxRecord(InboxRecord record)
-    {
-        return record with
-        {
-            Envelope = record.Envelope is null ? null : CloneEnvelope(record.Envelope),
-            Route = record.Route
-        };
-    }
-
     private static WorkflowProjectionActiveWaitSnapshot CloneActiveWait(
         WorkflowProjectionActiveWaitSnapshot snapshot)
     {
@@ -1991,20 +1900,6 @@ internal sealed partial class SqlServerWorkflowStateEngine :
             global::OrcaCore.WorkflowInstanceStatus.CancellationRequested;
     }
 
-    private static bool IsTerminal(global::OrcaCore.WorkflowInstanceStatus status) =>
-        status is global::OrcaCore.WorkflowInstanceStatus.Completed or
-            global::OrcaCore.WorkflowInstanceStatus.Failed or
-            global::OrcaCore.WorkflowInstanceStatus.TimedOut or
-            global::OrcaCore.WorkflowInstanceStatus.Cancelled or
-            global::OrcaCore.WorkflowInstanceStatus.Terminated;
-
-    private bool HasClaimedOutbox(InstanceId instanceId)
-    {
-        return outbox.Values.Any(record =>
-            record.InstanceId.Equals(instanceId) &&
-            record.State == OutboxRecordState.Claimed);
-    }
-
     private void DeleteInstanceData(InstanceId instanceId)
     {
         summaries.Remove(instanceId);
@@ -2044,28 +1939,17 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         return null;
     }
 
-    private bool CanClaim(StoredOutboxRecord row, WorkerCapabilities? capabilities)
+    private bool CanClaim(StoredOutboxRecord row, WorkerCapabilities? capabilities, DateTimeOffset? now = null)
     {
         if (row.Write.WorkerWriterKey is { } writer && capabilities?.Writers.Contains(writer) != true)
             return false;
-        if (row.Write.WorkerInstanceId is not { } instance) return true;
-        return capabilities is not null && instance == row.InstanceId.Value &&
-            Targets.GetValueOrDefault(instance).Eligible;
-    }
-
-    private static bool IsOutboxClaimable(StoredOutboxRecord record, DateTimeOffset claimedAt)
-    {
-        return record.State is OutboxRecordState.Pending or OutboxRecordState.Retryable ||
-            (record.State == OutboxRecordState.Claimed &&
-                (record.ClaimedUntil is null || record.ClaimedUntil <= claimedAt));
-    }
-
-    private static void ThrowIfInvalidLease(TimeSpan leaseDuration)
-    {
-        if (leaseDuration <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(leaseDuration), leaseDuration, "Lease duration must be positive.");
-        }
+        if (row.Write.Kind != OutboxKinds.Continue || capabilities is null)
+            return row.Write.WorkerInstanceId is null;
+        // An untagged wake needs the same execution and reader proof as a tagged one.
+        return (row.Write.WorkerInstanceId is null || row.Write.WorkerInstanceId == row.InstanceId.Value) &&
+            !(row.Write.RetryNotBefore > now) &&
+            (row.Write.Destination is null || row.Write.Destination == capabilities.Destination) &&
+            Targets.GetValueOrDefault(row.InstanceId.Value).Eligible;
     }
 
 }

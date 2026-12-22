@@ -193,6 +193,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             state,
             currentVersion,
             commands,
+            context.SingleCommand ? DurableSegmentResult.PolicyBoundary :
             BudgetReached(context, commands, elapsed)
                 ? new DurableSegmentResult(
                     DurableSegmentOutcome.BudgetExhausted,

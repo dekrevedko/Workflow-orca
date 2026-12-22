@@ -91,6 +91,18 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeEventContractApi(string assembly, string current)
     {
+        // Restore the exact predecessor of the operating policy declarations before checking earlier snapshots.
+        if (assembly == "OrcaCore.Durable.Hosting")
+            current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(
+                "ed2d82e5cbebad611312fdb998b5ef0d29e239d06b1a48b3850938923218500e",
+                "fabce4b65ba432d282648604346123365d4c5e2abc523199d22f7c14faa8fc16",
+                [new ApiLineEdit(20, 20, []), new ApiLineEdit(12, 1, [])]));
+        // Restore the exact predecessor of the grouping declarations before checking earlier snapshots.
+        if (assembly == "OrcaCore.Durable.Hosting")
+            current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(
+                "fabce4b65ba432d282648604346123365d4c5e2abc523199d22f7c14faa8fc16",
+                "73d9bdf124bd5bd9c7f7111123f4bde6ffc992722a0355d7ba2b89b9786d6e4c",
+                [new ApiLineEdit(14, 4, [])]));
         if (ProtectedApiAmendments.Value.TryGetValue(assembly, out var lifecycle))
             current = RestoreApiPredecessor(assembly, current, lifecycle);
         return RestoreApiPredecessor(assembly, current, EventApiAmendments.Value[assembly]);

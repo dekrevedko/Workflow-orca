@@ -42,9 +42,8 @@ internal sealed partial class InMemoryWorkflowProvider : IDeadLetterBackend, IEx
     private void RefuseUnsafeRedrives(OutboxClaimRequest request, DateTimeOffset now)
     {
         foreach (var entry in outbox.Values.Where(row => row.Write.Generation > 0 &&
-                     row.Write.Kind == OutboxKinds.WorkflowEvent && IsOutboxClaimable(row, now) &&
-                     RecoveryRules.CanClaim(row.Write, request.Capabilities, now) &&
-                     CanClaim(row.Write, request.Capabilities)).ToArray())
+                     row.Write.Kind == OutboxKinds.WorkflowEvent && OutboxStoreRules.IsOutboxClaimable(row.State, row.ClaimedUntil, now) &&
+                     CanClaim(row, request.Capabilities, now)).ToArray())
         {
             if (RecoveryRules.SendRefusal(entry.Write, request.Capabilities?.Destination, now) is { } reason)
                 Refuse(entry, reason, now);

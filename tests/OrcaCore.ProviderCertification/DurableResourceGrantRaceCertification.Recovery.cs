@@ -50,14 +50,19 @@ public static partial class DurableResourceGrantRaceCertification
 
         var id = gate.Fact!.InstanceId;
         var token = gate.Fact.LeaseProtectionToken;
-        string holder;
+        ResourcePoolAcquireRequest scoped;
         ResourcePoolTicket? reserved;
         await using (var interrupted = BuildHost(services(), partition))
         {
             var events = interrupted.GetRequiredService<IWorkflowEventStore>();
             var pools = interrupted.GetRequiredService<IResourcePoolStore>();
             var pending = await ObligationAsync(events, id, ct);
-            holder = pending.HolderKey!;
+            scoped = Request(id, pending.HolderKey!) with
+            {
+                ProtectionToken = token,
+                FiberId = new FiberId(pending.FiberId),
+                ScopeId = pending.ScopeId is null ? null : new ScopeId(pending.ScopeId)
+            };
             if (schedule is RecoveryCase.CloseJournalled or RecoveryCase.ResumePromoted or RecoveryCase.CloseQueued)
             {
                 var probe = new DagEventStoreProbe { Inner = events, AfterAppend = batch =>
@@ -96,7 +101,7 @@ public static partial class DurableResourceGrantRaceCertification
                 await using var competing = BuildHost(services().AddSingleton<IWorkflowEventStore>(staleProbe), partition);
                 var competingPools = competing.GetRequiredService<IResourcePoolStore>();
                 var lateAcquire = schedule is RecoveryCase.CloseEmpty or RecoveryCase.CancelEmpty
-                    ? competingPools.AcquireAsync(Request(id, holder) with { ProtectionToken = token }, ct) : null;
+                    ? competingPools.AcquireAsync(scoped, ct) : null;
                 var latePromotion = schedule == RecoveryCase.CloseQueued
                     ? competingPools.ReleaseAsync(new ResourcePoolReleaseRequest(blocker, "blocker", DateTimeOffset.UtcNow), ct) : null;
                 if (lateAcquire is not null || latePromotion is not null) await admitted.Task.WaitAsync(ct);
@@ -155,9 +160,13 @@ public static partial class DurableResourceGrantRaceCertification
         var resume = schedule is RecoveryCase.ResumeReserved or RecoveryCase.ResumePromoted;
         if (resume)
         {
-            var runtime = CreateRuntime(replacement, NullDurableResourceLeaseCertificationGate.Instance);
+            ProviderCommitBatch? last = null;
+            var probe = new DagEventStoreProbe { Inner = store, AfterAppend = batch => last = batch };
+            var runtime = CreateRuntime(replacement, NullDurableResourceLeaseCertificationGate.Instance, events: probe);
             runtime.RegisterDefinition(definition);
-            (await runtime.DriveAsync(id, ct)).Outcome.Should().Be(DurableSegmentOutcome.Terminal);
+            var finished = await ProtectedLeaseVisits.DriveAsync(runtime, id,
+                replacement.GetRequiredService<IWorkflowOutboxStore>(), () => last, ct);
+            finished.Outcome.Should().Be(DurableSegmentOutcome.Terminal);
             var history = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, ct);
             history.OfType<WorkflowResourcePoolAcquiredEvent>().Should().ContainSingle().Which.Tickets.Single().TicketId.Should().Be(reserved!.TicketId);
             history.OfType<WorkflowResourcePoolReleasedEvent>().Should().ContainSingle().Which.Tickets.Single().TicketId.Should().Be(reserved.TicketId);
@@ -177,7 +186,7 @@ public static partial class DurableResourceGrantRaceCertification
             finally { await sweep.StopAsync(ct); }
             var history = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, ct);
             var release = history.OfType<WorkflowResourcePoolReleasedEvent>().Should().ContainSingle().Which;
-            release.HolderKey.Should().Be(holder);
+            release.HolderKey.Should().Be(scoped.HolderKey);
             release.Tickets.Select(t => (t.TicketId, t.ProviderGeneration)).Should().Equal(
                 reserved is null ? [] : new[] { (reserved.TicketId, reserved.ProviderGeneration) });
             var closed = await ObligationAsync(store, id, ct);
@@ -189,7 +198,7 @@ public static partial class DurableResourceGrantRaceCertification
         replacement.GetRequiredService<CountedStep>().Calls.Should().Be(resume ? 1 : 0);
         var receipt = (await governance.GetReleaseEvidenceAsync(token, ct)).Value;
         receipt.ReleasedTickets.Select(t => t.TicketId).Should().Equal(reserved is null ? [] : new[] { reserved.TicketId });
-        var stale = await governance.AcquireAsync(Request(id, holder) with { ProtectionToken = token }, ct);
+        var stale = await governance.AcquireAsync(scoped, ct);
         stale.Status.Should().Be(ResourcePoolAcquireStatus.Rejected);
         var after = (await governance.GetPoolAsync("slot", ct)).Value;
         after.QueuedWaiters.Should().BeEmpty();

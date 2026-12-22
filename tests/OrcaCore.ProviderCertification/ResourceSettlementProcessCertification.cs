@@ -150,7 +150,18 @@ public static partial class ResourceSettlementProcessCertification
         var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(port, pools), new DurableDefinitionRegistry(host), clock.TimeProvider);
         runtime.RegisterDefinition(definition);
         var handle = await runtime.StartOrGetAsync<string, int>(p.Nonce + "-A", definition.DefinitionId, definition.DefinitionVersion, "start", ct);
+        // A bounded visit can end after body completion but before the protected
+        // exit. Only follow an evidenced pending wake, just as for the rival.
+        var checkpoint = (await events.LoadCheckpointAsync(handle.InstanceId, ct)).Value;
+        if (checkpoint.Status == WorkflowInstanceStatus.Running)
+        {
+            var result = await ProtectedLeaseVisits.DriveAsync(runtime, handle.InstanceId,
+                host.GetRequiredService<IWorkflowOutboxStore>(), () => port.LastCommit, ct, afterYield: true);
+            Assert.Equal(DurableSegmentOutcome.Terminal, result.Outcome);
+            checkpoint = (await events.LoadCheckpointAsync(handle.InstanceId, ct)).Value;
+        }
         Assert.Equal("recover", role);
+        Assert.Equal(p.Expired ? WorkflowInstanceStatus.Failed : WorkflowInstanceStatus.Completed, checkpoint.Status);
         await WriteMarkerAsync(Path.Combine(p.Directory, "recovered.json"), MakeMarker(p, handle.InstanceId.ToString()), ct);
     }
     private static async Task BoundaryAsync(Parameters p, string instance, CancellationToken ct)
@@ -161,6 +172,7 @@ public static partial class ResourceSettlementProcessCertification
     private sealed class BoundaryPort(Parameters p, IWorkflowEventStore events, IWorkflowStartIdempotencyStore starts, string role)
         : OrcaCore.Hosting.Tests.DagEventStoreProbe, IWorkflowStartIdempotencyStore
     {
+        internal ProviderCommitBatch? LastCommit { get; private set; }
         public Task<OrcaCore.Abstractions.Primitives.Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(string key, CancellationToken ct) => starts.GetStartedAsync(key, ct);
         public override async Task<OrcaCore.Abstractions.Primitives.Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken ct)
         {
@@ -168,6 +180,7 @@ public static partial class ResourceSettlementProcessCertification
                 ? DurableExecutionEnvelopeV2.Deserialize(proposed.Payload).OwnedObligations.Where(row => row.LeasePhase == "Quarantined").ToArray() : [];
             var prior = quarantines.Length == 0 ? null : (await events.LoadCheckpointAsync(batch.Checkpoint!.InstanceId, ct)).Value;
             var result = await events.AppendAsync(batch, ct);
+            if (result.IsSuccess) LastCommit = batch;
             if (result.IsSuccess && batch.Checkpoint is { } checkpoint)
             {
                 // Check the persisted deadline before a second provider fence can reject

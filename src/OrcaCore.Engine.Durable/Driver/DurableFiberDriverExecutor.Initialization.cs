@@ -106,6 +106,19 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         return new InitializationResult(execution, state, ownedObligations, null);
     }
 
+    private Task<DurableCommandResult> CommitQueuedLeaseAsync(
+        DurableDriverContext context, StructuredExecutionState execution, TState state,
+        List<DurableOwnedObligationState> obligations, DurableOwnedObligationState lease, StreamVersion version)
+    {
+        obligations[obligations.IndexOf(lease)] = lease with { LeasePhase = nameof(DurableLeaseObligationPhase.Queued) };
+        return context.ObserveCommitAsync(context.Processor.ProcessAsync(
+            new DurableYieldCommand(CommandId.New(), context.InstanceId, context.TimeProvider.GetUtcNow(),
+                $"{lease.AuthoredPath}:lease-queued", BuildEnvelope(context, execution, state, obligations))
+            {
+                ExpectedStreamVersion = version
+            }, CancellationToken.None));
+    }
+
     private async Task<SuspensionRecoveryResult> RecoverSuspensionsAsync(
         DurableDriverContext context,
         StructuredExecutionState execution,
@@ -135,43 +148,51 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                      obligation.ProtectionToken is not null &&
                      obligation.LeasePhase is (nameof(DurableLeaseObligationPhase.Queued) or nameof(DurableLeaseObligationPhase.PendingCommit)) &&
                      obligation.HolderKey is not null &&
-                     recoveredAggregate.WaitState.HasWait(WaitId.Parse(obligation.ObligationId))))
+                     recoveredAggregate.WaitState.HasWait(WaitId.Parse(obligation.ObligationId))).ToArray())
         {
             var owner = LeaseOwner(context.InstanceId, execution, queuedLease);
-            if (!await context.Processor.HasReservationToRecoverAsync(
-                    owner,
-                    queuedLease.LeaseRequirements,
-                    cancellationToken)
-                .ConfigureAwait(false))
-            {
+            var reserved = await context.Processor.HasReservationToRecoverAsync(
+                owner, queuedLease.LeaseRequirements, cancellationToken).ConfigureAwait(false);
+            // A bounded turn can end at the acquisition fact. With its wait still
+            // active, finish queue publication once unless a grant already won.
+            if (!reserved && queuedLease.LeasePhase != nameof(DurableLeaseObligationPhase.PendingCommit))
                 continue;
-            }
 
-            var promoted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
-                DurableScopedReservationRecovery.CreateAdoptionCommand(owner, queuedLease,
-                    BuildEnvelope(context, execution, state, ownedObligations), currentVersion, context.TimeProvider.GetUtcNow()),
-                cancellationToken)).ConfigureAwait(false);
-            if (promoted.Outcome != DurableCommandOutcome.Committed)
+            if (context.AdmissionToken.IsCancellationRequested || BudgetReached(context, commands, elapsed))
+                return new(execution, currentVersion, commands,
+                    new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, CommittedProgress: commands > 0));
+
+            var recoveredLease = reserved
+                ? await context.ObserveCommitAsync(context.Processor.ProcessAsync(
+                    DurableScopedReservationRecovery.CreateAdoptionCommand(owner, queuedLease,
+                        BuildEnvelope(context, execution, state, ownedObligations), currentVersion, context.TimeProvider.GetUtcNow()),
+                    cancellationToken)).ConfigureAwait(false)
+                : await CommitQueuedLeaseAsync(context, execution, state, ownedObligations, queuedLease, currentVersion)
+                    .ConfigureAwait(false);
+            if (recoveredLease.Outcome != DurableCommandOutcome.Committed)
             {
                 return new SuspensionRecoveryResult(
                     execution,
                     currentVersion,
                     commands,
-                    promoted.Outcome == DurableCommandOutcome.NoOp
+                    reserved && recoveredLease.Outcome == DurableCommandOutcome.NoOp
                         ? await ParkAsync(context, DurableParkReason.Poison,
                             "Queued scoped reservation was rejected during recovery.", cancellationToken, currentVersion).ConfigureAwait(false)
-                        : Conflict(promoted));
+                        : Conflict(recoveredLease));
             }
 
-            currentVersion = promoted.StreamVersion;
+            currentVersion = recoveredLease.StreamVersion;
             commands++;
+            if (BudgetReached(context, commands, elapsed))
+                return new(execution, currentVersion, commands,
+                    new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, CommittedProgress: true));
             recoveredAggregate = await ReloadAggregateAsync(context, cancellationToken)
                 .ConfigureAwait(false);
             if (recoveredAggregate.StreamVersion != currentVersion)
             {
                 return new SuspensionRecoveryResult(execution, currentVersion, commands,
                     new DurableSegmentResult(DurableSegmentOutcome.Conflict,
-                        "Scoped resource promotion stream moved before recovery."));
+                        "Scoped resource stream moved before recovery."));
             }
         }
 
@@ -215,6 +236,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     currentVersion).ConfigureAwait(false));
             activations.Add((lease, tickets, proof));
         }
+
+        if (context.AdmissionToken.IsCancellationRequested || BudgetReached(context, commands, elapsed))
+            return new(execution, currentVersion, commands,
+                new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted, CommittedProgress: commands > 0));
 
         var recovered = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
             new DurableStepCompletedCommand(

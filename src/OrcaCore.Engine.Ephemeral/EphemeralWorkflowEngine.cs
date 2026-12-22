@@ -891,18 +891,6 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         return disposition;
     }
 
-    internal async Task<EphemeralWorkflowInstanceSnapshot> CancelInstanceAsync(
-        InstanceId instanceId,
-        CancellationToken cancellationToken)
-    {
-        _ = await RequestCancellationAsync(instanceId, cancellationToken).ConfigureAwait(false);
-        return instanceRegistry.TryGet(instanceId, out var registeredInstance) &&
-               registeredInstance is IWorkflowInstance instance
-            ? instance.GetPublishedSnapshot()
-            : throw new WorkflowRoutingException(
-                $"No workflow instance exists for instance id '{instanceId}'.");
-    }
-
     internal async Task<global::OrcaCore.WorkflowTerminationStatus> RequestTerminationAsync(
         InstanceId instanceId,
         CancellationToken cancellationToken)
@@ -933,18 +921,6 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         return result.Decision == InstanceDecision.Terminate
             ? global::OrcaCore.WorkflowTerminationStatus.Terminated
             : global::OrcaCore.WorkflowTerminationStatus.AlreadyTerminal;
-    }
-
-    internal async Task<EphemeralWorkflowInstanceSnapshot> TerminateInstanceAsync(
-        InstanceId instanceId,
-        CancellationToken cancellationToken)
-    {
-        _ = await RequestTerminationAsync(instanceId, cancellationToken).ConfigureAwait(false);
-        return instanceRegistry.TryGet(instanceId, out var registeredInstance) &&
-               registeredInstance is IWorkflowInstance instance
-            ? instance.GetPublishedSnapshot()
-            : throw new WorkflowRoutingException(
-                $"No workflow instance exists for instance id '{instanceId}'.");
     }
 
     /// <summary>
@@ -1003,15 +979,6 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
 
     internal EphemeralOperatorStatistics GetOperatorStatistics() =>
         OrcaCoreEphemeralDiagnostics.CaptureStatistics(CurrentSnapshots());
-
-    private static WorkflowErrorDetails ToWorkflowError(Exception exception, string stepPath, DateTimeOffset occurredAt)
-    {
-        return new WorkflowErrorDetails(
-            exception.GetType().Name,
-            exception.Message,
-            stepPath,
-            occurredAt);
-    }
 
     /// <summary>
     /// Resolves one active wait by event name and correlation, then delivers the event to it.

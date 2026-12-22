@@ -16,26 +16,32 @@ internal sealed class DurableInboxContinuationPump(
     IWorkflowProjectionStore projectionStore,
     DurableWorkflowRuntime runtime,
     TimeProvider? timeProvider = null,
-    int maxFailuresBeforePoison = DurableContinuationPump.DefaultMaxDriveAttemptsBeforePark,
+    int maxFailuresBeforePoison = DurableInboxContinuationPump.DefaultMaxFailuresBeforePoison,
     TimeSpan? initialFailureBackoff = null)
 {
+    internal const int DefaultMaxFailuresBeforePoison = 5;
+    internal static TimeSpan DefaultInitialFailureBackoff { get; } = TimeSpan.FromSeconds(1);
+
     private long afterAcceptanceSequence;
     private long pumpCount;
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
     private readonly TimeSpan initialFailureBackoff = ValidateFailureBackoff(
-        initialFailureBackoff ?? DurableContinuationPump.DefaultInitialFailureBackoff);
+        initialFailureBackoff ?? DefaultInitialFailureBackoff);
     private readonly int maxHandoffFailuresBeforePoison = ValidateFailureCount(maxFailuresBeforePoison);
 
-    private static TimeSpan MaximumFailureBackoff { get; } = TimeSpan.FromMinutes(1);
-
-    internal async Task<int> PumpOnceAsync(int maxCount, CancellationToken cancellationToken)
+    internal async Task<int> PumpOnceAsync(int maxCount, CancellationToken cancellationToken,
+        CancellationToken admissionToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxCount);
-        var page = await ReadNextBatchAsync(maxCount, cancellationToken).ConfigureAwait(false);
+        // Selection confers no authority. Stop reads and new handoffs immediately,
+        // but let a previously entered provider write settle under the drain token.
+        var readToken = admissionToken.CanBeCanceled ? admissionToken : cancellationToken;
+        var page = await ReadNextBatchAsync(maxCount, readToken).ConfigureAwait(false);
         var records = page.Records;
         var applied = 0;
         foreach (var record in records)
         {
+            if (admissionToken.IsCancellationRequested) return applied;
             if (record.HandoffRetryNotBefore is { } retryNotBefore && retryNotBefore > timeProvider.GetUtcNow())
             {
                 continue;
@@ -44,7 +50,7 @@ internal sealed class DurableInboxContinuationPump(
             try
             {
                 using var original = new InboxFailureScope(record);
-                if (await TryApplyAsync(record, cancellationToken).ConfigureAwait(false))
+                if (await TryApplyAsync(record, admissionToken, cancellationToken).ConfigureAwait(false))
                 {
                     applied++;
                 }
@@ -52,6 +58,10 @@ internal sealed class DurableInboxContinuationPump(
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (OperationCanceledException) when (admissionToken.IsCancellationRequested)
+            {
+                return applied;
             }
             catch (Exception exception)
             {
@@ -83,6 +93,7 @@ internal sealed class DurableInboxContinuationPump(
         var capabilities = runtime.Capabilities;
         Task<IReadOnlyList<InboxRecord>> ReadAsync(long after, int limit, DateTimeOffset? retryAt = null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (capabilities is null)
                 return retryAt is { } due
                     ? inboxStore.ListHandoffRetriesAsync(due, limit, cancellationToken)
@@ -117,7 +128,7 @@ internal sealed class DurableInboxContinuationPump(
         var retriedRecords = retryRecords
             .Select(record => new InboxRecordIdentity(record.EventId, record.InstanceId))
             .ToHashSet();
-        var selectedForwardRecords = new List<InboxRecord>(forwardBudget);
+        var selectedForwardRecords = new List<InboxRecord>(Math.Min(forwardBudget, forwardRecords.Count));
         long? forwardCursor = null;
         foreach (var record in forwardRecords)
         {
@@ -156,7 +167,7 @@ internal sealed class DurableInboxContinuationPump(
                 InboxRecordState.Received,
                 record.HandoffFailureCount,
                 maxHandoffFailuresBeforePoison,
-                timeProvider.GetUtcNow().Add(FailureBackoff(attempt)),
+                timeProvider.GetUtcNow().Add(DurableFailureBackoff.ForAttempt(initialFailureBackoff, attempt)),
                 DurableInboxPoisonCodes.InboxContinuationFailed,
                 $"Autonomous inbox handoff failed {attempt} times; last: {errorSummary}",
                 cancellationToken).ConfigureAwait(false);
@@ -171,15 +182,6 @@ internal sealed class DurableInboxContinuationPump(
             // Received and continue the batch; a healthy provider records the durable retry on
             // the same call, while a broader provider outage is retried by the hosted cycle.
         }
-    }
-
-    private TimeSpan FailureBackoff(int attempt)
-    {
-        var multiplier = Math.Pow(2, Math.Max(0, attempt - 1));
-        var milliseconds = Math.Min(
-            MaximumFailureBackoff.TotalMilliseconds,
-            initialFailureBackoff.TotalMilliseconds * multiplier);
-        return TimeSpan.FromMilliseconds(milliseconds);
     }
 
     private static TimeSpan ValidateFailureBackoff(TimeSpan value)
@@ -204,8 +206,10 @@ internal sealed class DurableInboxContinuationPump(
 
     private async Task<bool> TryApplyAsync(
         InboxRecord record,
+        CancellationToken admissionToken,
         CancellationToken cancellationToken)
     {
+        admissionToken.ThrowIfCancellationRequested();
         if (record.Envelope is not { } envelope)
         {
             await inboxStore.MarkPoisonedAsync(
@@ -221,7 +225,7 @@ internal sealed class DurableInboxContinuationPump(
             record.InstanceId is null)
         {
             var materialization = await runtime
-                .TryMaterializePendingStartAsync(envelope, cancellationToken)
+                .TryMaterializePendingStartAsync(envelope, cancellationToken, admissionToken)
                 .ConfigureAwait(false);
             if (materialization.Disposition == PendingStartMaterializationDisposition.NotOwned)
             {
@@ -230,6 +234,7 @@ internal sealed class DurableInboxContinuationPump(
 
             if (materialization.Disposition == PendingStartMaterializationDisposition.Unresolvable)
             {
+                admissionToken.ThrowIfCancellationRequested();
                 await inboxStore.MarkPoisonedAsync(
                     new InboxRecordIdentity(record.EventId),
                     InboxRecordState.Received,
@@ -242,7 +247,7 @@ internal sealed class DurableInboxContinuationPump(
             return true;
         }
 
-        var target = await ResolveTargetAsync(record, envelope, cancellationToken).ConfigureAwait(false);
+        var target = await ResolveTargetAsync(record, envelope, admissionToken, cancellationToken).ConfigureAwait(false);
         if (target is null)
         {
             return false;
@@ -268,7 +273,8 @@ internal sealed class DurableInboxContinuationPump(
                 eventName,
                 eventVersion,
                 envelope.CorrelationId),
-            cancellationToken).ConfigureAwait(false);
+            admissionToken.CanBeCanceled ? admissionToken : cancellationToken).ConfigureAwait(false);
+        admissionToken.ThrowIfCancellationRequested();
         if (match.PendingEvent?.Envelope is not { } pendingEnvelope ||
             match.PendingEvent.HandoffRetryNotBefore > timeProvider.GetUtcNow() ||
             shared is not null && (match.PendingEvent.BindingDigest != record.BindingDigest ||
@@ -305,8 +311,10 @@ internal sealed class DurableInboxContinuationPump(
     private async Task<WorkflowProjectionSnapshot?> ResolveTargetAsync(
         InboxRecord record,
         DurableEventEnvelope envelope,
+        CancellationToken admissionToken,
         CancellationToken cancellationToken)
     {
+        var readToken = admissionToken.CanBeCanceled ? admissionToken : cancellationToken;
         switch (envelope.Route.Kind)
         {
             case InboxRouteKinds.Direct:
@@ -315,7 +323,8 @@ internal sealed class DurableInboxContinuationPump(
             {
                 var instanceId = record.InstanceId ?? envelope.Route.InstanceId!;
 
-                var target = await projectionStore.GetAsync(instanceId, cancellationToken).ConfigureAwait(false);
+                var target = await projectionStore.GetAsync(instanceId, readToken).ConfigureAwait(false);
+                admissionToken.ThrowIfCancellationRequested();
                 if (!target.HasValue)
                 {
                     await inboxStore.MarkPoisonedAsync(
@@ -348,7 +357,8 @@ internal sealed class DurableInboxContinuationPump(
                     EventName.Create(envelope.EventName),
                     new EventContractVersion(envelope.EventContractVersion),
                     envelope.CorrelationId,
-                    cancellationToken).ConfigureAwait(false);
+                    readToken).ConfigureAwait(false);
+                admissionToken.ThrowIfCancellationRequested();
                 if (candidates.Count <= 1)
                 {
                     return candidates.SingleOrDefault();
@@ -364,7 +374,8 @@ internal sealed class DurableInboxContinuationPump(
             }
             case InboxRouteKinds.DefinitionFanout or InboxRouteKinds.Subscriptions when record.InstanceId is { } fanoutTargetId:
             {
-                var target = await projectionStore.GetAsync(fanoutTargetId, cancellationToken).ConfigureAwait(false);
+                var target = await projectionStore.GetAsync(fanoutTargetId, readToken).ConfigureAwait(false);
+                admissionToken.ThrowIfCancellationRequested();
                 if (!target.HasValue)
                 {
                     await inboxStore.MarkPoisonedAsync(
@@ -391,7 +402,8 @@ internal sealed class DurableInboxContinuationPump(
             }
             case InboxRouteKinds.StartOrDeliver when record.InstanceId is { } startTargetId:
             {
-                var target = await projectionStore.GetAsync(startTargetId, cancellationToken).ConfigureAwait(false);
+                var target = await projectionStore.GetAsync(startTargetId, readToken).ConfigureAwait(false);
+                admissionToken.ThrowIfCancellationRequested();
                 if (!target.HasValue)
                 {
                     await inboxStore.MarkPoisonedAsync(

@@ -5,9 +5,10 @@ normative C# declaration companion.
 
 ## 13.1 Recommended delivery slices
 
-These are implementation slices, not independently shippable compatibility eras. OrcaCore has
-not shipped: a superseded provisional API is deleted and its tests are rewritten; aliases,
-obsolete tombstones, and placeholder members are not retained.
+These implementation slices share one compatibility baseline. Delete superseded provisional
+APIs and rewrite their tests. Retain no aliases, obsolete tombstones or placeholder members.
+See the [release history](../../README.md#current-status) for the published packages and the
+status of the current source.
 
 ### Slice 0 — Contract and executable guard alignment
 
@@ -28,8 +29,9 @@ obsolete tombstones, and placeholder members are not retained.
   `WithStepTimeout`, and whole-workflow `CompleteWithin`.
 - Stable `StepOperationId`/`AttemptNumber`, serialized instance execution, durable pre-wait event
   ownership, global event identity, stable fanout membership, and runtime-owned execution quanta.
-- Fixed `orcacore-json-v1`, codec-detached attempt state/`ReplaceState`, the closed four-route
-  ingress union, unique active-wait registration, and signal-stream loop semantics.
+- Fixed `orcacore-json-v1`, codec-detached attempt state/`ReplaceState`, the closed
+  [five-route ingress union](../../src/OrcaCore.Abstractions/Events/WorkflowInboundEvent.cs),
+  unique active-wait registration, and signal-stream loop semantics.
 - Durable streams/checkpoints/projections, cold-capable ordinary waits, restart-safe
   continuation, version/structural-fingerprint binding, typed output, exact v1 instance handles,
   and deadline-preserving continue-as-new.

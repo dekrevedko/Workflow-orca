@@ -263,7 +263,6 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 canonical = await CanonicalScopedRequestAsync(request, cancellationToken).ConfigureAwait(false);
                 if (canonical is null)
                     return new ResourcePoolAcquireResult(ResourcePoolAcquireStatus.Rejected, [], null, "Scoped request conflicts with its owning occurrence.");
-                request = canonical.Request;
             }
             var held = TicketsFor(state, request.HolderInstanceId, request.HolderKey);
             var priorOrigin = request.ProtectionToken is { } originToken

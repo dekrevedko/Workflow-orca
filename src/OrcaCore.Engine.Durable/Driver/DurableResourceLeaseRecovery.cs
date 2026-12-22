@@ -2,6 +2,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Aggregates;
+using OrcaCore.Engine.Durable.Diagnostics;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
@@ -72,6 +73,10 @@ internal sealed class DurableResourceLeaseRecovery(
                     {
                         continue;
                     }
+
+                    if (closed == DurableCommandOutcome.Committed && closeQuarantine && !releasedByThisCall)
+                        OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                            target.Obligation, LeaseReconciliationResult.RecoveredRelease);
                 }
 
                 return releasedByThisCall
@@ -106,6 +111,8 @@ internal sealed class DurableResourceLeaseRecovery(
             if (target.Obligation.LeasePhase !=
                 nameof(DurableLeaseObligationPhase.Quarantined))
             {
+                OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                    target.Obligation, LeaseReconciliationResult.NotConfirmable);
                 return ProtectedWorkStopConfirmationStatus.NotConfirmable;
             }
 
@@ -128,6 +135,11 @@ internal sealed class DurableResourceLeaseRecovery(
                 case ResourcePoolStopConfirmationStatus.AlreadyConfirmed:
                     break;
                 case ResourcePoolStopConfirmationStatus.Released:
+                    // The provider has committed. Retrying the workflow CAS or replaying
+                    // the receipt cannot earn another confirmation release.
+                    if (!releasedByThisCall)
+                        OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                            target.Obligation, LeaseReconciliationResult.ConfirmationRelease);
                     releasedByThisCall = true;
                     break;
                 default:
@@ -157,6 +169,9 @@ internal sealed class DurableResourceLeaseRecovery(
                 cancellationToken, winner.Value.ReleasedTickets).ConfigureAwait(false);
             if (commit == DurableCommandOutcome.Committed)
             {
+                if (!releasedByThisCall)
+                    OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                        target.Obligation, LeaseReconciliationResult.RecoveredRelease);
                 return releasedByThisCall
                     ? ProtectedWorkStopConfirmationStatus.Released
                     : ProtectedWorkStopConfirmationStatus.AlreadyConfirmed;
@@ -256,6 +271,8 @@ internal sealed class DurableResourceLeaseRecovery(
                     cancellationToken).ConfigureAwait(false);
                 if (!evidence.HasValue || !await CanCloseAsync(candidate, evidence.Value, cancellationToken).ConfigureAwait(false))
                 {
+                    OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                        candidate.Obligation, LeaseReconciliationResult.HeldAmbiguous);
                     continue;
                 }
 
@@ -281,6 +298,8 @@ internal sealed class DurableResourceLeaseRecovery(
 
                 if (outcome == DurableCommandOutcome.Committed)
                 {
+                    OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                        candidate.Obligation, LeaseReconciliationResult.RecoveredRelease);
                     reconciled++;
                 }
             }

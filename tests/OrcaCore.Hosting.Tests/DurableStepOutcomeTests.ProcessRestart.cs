@@ -18,6 +18,7 @@ public sealed partial class DurableStepOutcomeTests
     [InlineData(true, 1)]
     [InlineData(true, 2)]
     [Trait(Traits.Container, "PostgreSql")]
+    [Trait("AC", "DR-AC-025")]
     public Task PostgreSqlProcessRestart(bool loseAcknowledgement, int maxAttempts) =>
         RunProcessRestartAsync("PostgreSql", loseAcknowledgement, maxAttempts);
 

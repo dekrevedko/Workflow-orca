@@ -88,8 +88,18 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
             typeof(PostgreSqlDurableProviderOptions));
     }
 
+    [Fact]
+    [Trait("AC", "AC-690")]
+    public Task ReplacementUsesTheRecordedDueTime()
+    {
+        return ContinuationPolicyCertification.VerifyAsync(() =>
+            new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),
+            5, TestContext.Current.CancellationToken);
+    }
+
     [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
+    [Trait("AC", "DR-AC-015")]
     public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)
     {
         var actors = new List<PostgreSqlWorkflowStore>();
@@ -458,6 +468,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         StartOrDeliverInboxCertification.RunAsync(CreateFixture());
 
     [Fact]
+    [Trait("AC", "AC-312")]
     public async Task OperationalStatisticsAndMaintenance_AreProviderAuthoritativeAndReferenceSafe()
     {
         var store = certificationStore ??

@@ -25,10 +25,13 @@ public sealed class DurableOutboxTests
         var processor = new OrcaCore.Engine.Durable.Execution.DurableCommandProcessor(provider);
         var runtime = new OrcaCore.Engine.Durable.Execution.DurableWorkflowRuntime(processor,
             new OrcaCore.Engine.Durable.Definitions.DurableDefinitionRegistry(), TimeProvider.System);
-        var write = new OutboxWrite(OutboxRecordId.New(), kind, "malformed"u8.ToArray());
+        var write = new OutboxWrite(OutboxRecordId.New(), kind, "malformed"u8.ToArray()) { DispatchAttempt = 1 };
         var outbox = new SelectorIgnoringOutboxStore(write);
         var pump = new OrcaCore.Engine.Durable.Driver.DurableContinuationPump(outbox, runtime, processor);
-        (await pump.PumpOnceAsync(new(1, DateTimeOffset.UtcNow, TimeSpan.FromSeconds(5)), TestContext.Current.CancellationToken)).Should().Be(0);
+        // DR-085 rejects a selector violation as a provider fault. A known live
+        // attempt must still be released, even when its payload cannot be read.
+        await Assert.ThrowsAsync<InvalidDataException>(() => pump.PumpOnceAsync(
+            new(1, DateTimeOffset.UtcNow, TimeSpan.FromSeconds(5)), TestContext.Current.CancellationToken));
         outbox.Released.Should().ContainSingle().Which.Should().Be(write.OutboxRecordId);
         outbox.MarkedStates.Should().BeEmpty();
     }

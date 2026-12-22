@@ -71,6 +71,7 @@ internal sealed class DurableCommandRuntime
 
     internal int ActiveLaneCount => lanes.ActiveLaneCount;
 
+    internal Driver.DurableContinuationWake? ContinuationWake { get; init; }
     internal DurableAdmissionWitnesses Admissions { get; } = new();
 
     internal async Task<DurableCommandResult> RunAsync(

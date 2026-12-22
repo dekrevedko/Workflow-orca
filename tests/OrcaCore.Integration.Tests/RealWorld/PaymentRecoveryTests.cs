@@ -131,6 +131,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-013")]
     public async Task DynamicBankWaitPreservesStateAndTypedPaymentAcrossReplacement()
     {
         using var budget = Budget();
@@ -238,6 +239,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
     }
 
     [Fact]
+    [Trait("AC", "AC-505")]
     public async Task TerminatedInvoiceRejectsLatePaymentAndReleasesCorrelation()
     {
         using var budget = Budget();
@@ -269,6 +271,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-020")]
     public async Task ExpiredPaymentWaitCannotConsumeSubsequentInvoicePayment()
     {
         using var budget = Budget();
@@ -433,6 +436,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
 
     [Fact]
     [Trait("KnownIssue", "116")]
+    [Trait("AC", "DR-AC-011")]
     public async Task ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports()
     {
         using var budget = Budget();
@@ -461,8 +465,9 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         await gate.EightEntered.Task.WaitAsync(ct);
         var ids = invoices.Select(invoice => invoice.InstanceId.Value).ToArray();
         var before = await Claimed();
-        Assert.Equal(size, before);
-        // Let the normal 30-second continuation drain deadline cancel blocked steps.
+        // Claim only the eight occupied workers. Twelve imports stay unleased.
+        Assert.Equal(8, before);
+        // The default 25-second drain cancels blocked steps before conditional cleanup.
         await cluster.RemoveAsync(blocked, TimeSpan.FromSeconds(40));
         var stranded = await Claimed();
 
@@ -470,15 +475,13 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
             services.AddSingleton(new ImportGate()).AddTransient<SettleImport>());
         var peer = await replacement.AddAsync(ct);
         await replacement.AddAsync(ct);
-        await Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, ct);
-        var completed = 0;
+        Assert.Equal(0, stranded);
         foreach (var invoice in invoices)
         {
             var remote = await replacement.ReopenAsync(peer, invoice.InstanceId, ct);
-            if ((await remote.GetSnapshotAsync(ct)).Status == WorkflowInstanceStatus.Completed) completed++;
+            Assert.Equal(100, await remote.WaitForOutputAsync(ct));
+            Assert.Equal(WorkflowInstanceStatus.Completed, (await remote.GetSnapshotAsync(ct)).Status);
         }
-        Assert.True(stranded == 0,
-            $"Unentered or interrupted continuation claims remaining after drain: {stranded}; replacement completed {completed}/{size}.");
 
         async Task<int> Claimed()
         {

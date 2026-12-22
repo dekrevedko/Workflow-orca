@@ -24,5 +24,21 @@
     <Compile Include="..\OrcaCore.Runtime.Protocol\Durable\Dag\DagRunStateReducer.cs" Link="Internal\DagRunStateReducer.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunStoreRules.cs" Link="Internal\DagRunStoreRules.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.cs" Link="Internal\DagRunSqlStore.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Pressure.cs" Link="Internal\DagRunSqlStore.Pressure.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(DagMaintenance)' == 'true'">
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DagMaintenance)' == 'true'">
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunHistoryVerifier.cs" Link="Internal\DagRunHistoryVerifier.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Verification.cs" Link="Internal\DagRunSqlStore.Verification.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunRepairRules.cs" Link="Internal\DagRunRepairRules.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Repair.cs" Link="Internal\DagRunSqlStore.Repair.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Inventory.cs" Link="Internal\DagRunSqlStore.Inventory.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Duties.cs" Link="Internal\DagRunSqlStore.Duties.cs" />
+    <Compile Include="..\OrcaCore.Engine.Durable\Execution\DurableCancellationIdentity.cs" Link="Internal\DurableCancellationIdentity.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlMaintenance.cs" Link="Internal\DagRunSqlMaintenance.cs" />
   </ItemGroup>
 </Project>

@@ -111,6 +111,20 @@ try {
             if ($current.Count -ne $suite.current -or $lifecycle.count -ne $suite.current -or $digest -cne $lifecycle.namesSha256) {
                 throw 'Missing, duplicate or unreviewed protected lifecycle codec identities.'
             }
+
+            # Preserve the verified lifecycle inventory and require both AC-206 modes and the AC-686 guard.
+            foreach ($case in @(
+                'OrcaCore.Core.Tests.Compilation.NestedGraphTests.RootOnlyNodesAreRejectedInsideConditionals(durable: False)'
+                'OrcaCore.Core.Tests.Compilation.NestedGraphTests.RootOnlyNodesAreRejectedInsideConditionals(durable: True)'
+                'OrcaCore.Core.Tests.RepositoryGuardTests.GroupingComparison_HasPairedMeasuredPathsAndSettledAttemptsForEveryProvider'
+            )) {
+                if (!$unique.Add($case)) { throw "Duplicate Core qualification case '$case'." }
+            }
+            $current = [string[]]$unique
+            $digest = NameDigest $current
+            if ($current.Count -ne 457 -or $digest -cne 'ccd7ce552e01c024e6a90a85858a2379922d7480e3dca63fe445100588794261') {
+                throw 'Core discovery differs from the lifecycle inventory plus the nested graph and grouping cases.'
+            }
         }
         $required.$name.names = $current
         $record[$name+'NamesSha256'] = $digest

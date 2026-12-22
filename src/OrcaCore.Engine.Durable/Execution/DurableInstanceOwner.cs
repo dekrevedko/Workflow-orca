@@ -16,6 +16,11 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     private volatile ExecutionGrant grant;
     private int retired;
     private int responsive = 1;
+    private Driver.DurableContinuationWake? pendingWake;
+
+    // Nested commits share the outer grant. Coalesce their hints until the
+    // provider has made this instance available to a new activation.
+    internal void WakeOnRelease(Driver.DurableContinuationWake wake) => pendingWake = wake;
 
     // One renewal per progress observation. A stalled selector cannot be kept
     // alive indefinitely by a healthy timer thread. A supervised body can.
@@ -164,7 +169,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     }
 
     internal async ValueTask<PhysicalDispatch?> BeginAsync(long generation, string operation, int attempt,
-        bool leased, DateTimeOffset? deadline, CancellationToken token)
+        bool leased, DateTimeOffset? deadline, CancellationToken token, CancellationToken admissionToken = default)
     {
         if (Retired) return null;
         var entry = new PhysicalDispatch(Guid.CreateVersion7(), grant, generation, operation, attempt, leased, deadline)
@@ -172,7 +177,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             EvidenceCorrelation = leased ? Guid.CreateVersion7() : null
         };
         var allowed = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-            (row, now) => row.Admit(entry, now), token).ConfigureAwait(false);
+            (row, now) => !admissionToken.IsCancellationRequested && row.Admit(entry, now), token).ConfigureAwait(false);
         return allowed ? entry : null;
     }
 
@@ -235,7 +240,8 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         await renewal.ConfigureAwait(false);
         stopped.Dispose();
         if (Interlocked.Exchange(ref retired, 1) != 0) return;
-        await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+        var released = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
             (row, now) => row.Release(grant, now, Retry), CancellationToken.None).ConfigureAwait(false);
+        if (released) pendingWake?.Signal();
     }
 }

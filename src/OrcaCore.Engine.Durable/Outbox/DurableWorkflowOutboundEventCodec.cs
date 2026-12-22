@@ -23,6 +23,8 @@ internal sealed record DurableWorkflowOutboundEventData(
 
 internal static class DurableWorkflowOutboundEventCodec
 {
+    internal const int DefaultFailureLimit = 5;
+
     internal static OutboxWrite Publication(DurableWorkflowOutboundEventData data,
         DurableDefinitionRegistry? definitions)
     {
@@ -33,7 +35,7 @@ internal static class DurableWorkflowOutboundEventCodec
             WorkerWriterKey = definitions?.Contracts is null ? null :
                 WorkerCapabilities.WriterKey(data.EventName, data.EventContractVersion, data.WireSchemaDigest!),
             Destination = definitions?.WorkflowEventDestination,
-            FailureLimit = definitions?.WorkflowEventFailureLimit ?? 5,
+            FailureLimit = definitions?.WorkflowEventFailureLimit ?? DefaultFailureLimit,
             EventIdentity = data.EventId,
             EventVersion = data.EventContractVersion,
             ContentDigest = Convert.ToHexStringLower(SHA256.HashData(payload))

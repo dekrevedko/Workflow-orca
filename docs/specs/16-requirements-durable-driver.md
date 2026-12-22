@@ -368,8 +368,7 @@ Keep a recovery path for accepted work, pending cleanup and abandoned attempts e
 a longer pump claim survives. A stale worker cannot renew, release or mutate a successor.
 Ordinary version conflicts reload and revalidate prepared results without poisoning.
 
-DR-033–036, DR-051 and DR-060 retain existing public host options. Apply the internal bounds
-in document 11. Shutdown stops claiming, finishes safe commits, retains unresolved duties and
+Retain existing public host settings and add the typed operating policy in document 17 §17.4. Apply DR-051 and DR-087–089 within the independent safety bounds in document 11. Shutdown stops claiming, finishes safe commits, retains unresolved duties and
 conditionally releases individual claims and grants. It never implies workflow cancellation
 or physical return. Compare logical outcomes across modes independently of delivery timing.
 
@@ -552,13 +551,13 @@ Instance IDs, correlation IDs, and error messages SHALL NOT be metric attributes
 in traces/logs under OB cardinality rules.
 
 ### DR-051 Options
-Worker concurrency, continuation pump interval/batch/lease, poison retry policy, and segment
-admission budgets SHALL be options on the existing hosted-service options surface, validated
-on start. Required budgets:
+The existing typed Durable worker registration SHALL expose worker concurrency, grouping limits, continuation interval, batch, lease, recovery cadence, stop, retry, segment, outbox, timer and operational settings under document 17 §17.4. Validate at registration and verify the internal projection before startup. The required budgets follow.
 
 - `MaxCommandsPerSegment`
 - `MaxSegmentDuration`
 - `MaxConcurrentExecutionPathsPerInstance`
+
+The typed Durable host SHALL validate and freeze W, K, E and B from the hosting matrix at registration. The existing hosted-service options SHALL reflect that profile and retain startup validation. The host SHALL use one effective set of values for reservations, provider requests and scheduling. Do not expose the internal hosted-service options type or a second public configuration path. The ordinary per-read limit does not change any timer, recovery, promotion, inbox or external batch setting. Keep per-instance structured execution and DAG concurrency independent.
 
 `MaxCommandsPerSegment` is a hard command-admission limit. `MaxSegmentDuration` is a hard
 elapsed-time **admission deadline checked between commands/steps**: after it expires the host
@@ -706,14 +705,14 @@ Trait format: `[Trait("AC", "DR-AC-0xx")]`, consistent with document 12.
   for every shipped provider; the external pump never passes `continue` to
   `IMessageDispatcher`, while the continuation pump never claims external records
   (DR-034/037).
-- **DR-AC-030** Complete public facade: typed registry/definition/instance handles plus the exact
-  four-route `IWorkflowEventIngress` and workflow-authored `Publish`/`IWorkflowEventDispatcher`
-  surface drive durable definitions with retained inbox ownership. Deferred management remains
-  absent; no test-issued kernel commands are used (DR-003/032/061).
+- **DR-AC-030** Complete public facade — Typed registry/definition/instance handles, all five
+  [`IWorkflowEventIngress` routes](../../src/OrcaCore.Abstractions/Events/WorkflowInboundEvent.cs)
+  (`Direct`, `Correlation`, `DefinitionFanout`, `Subscriptions`, `StartOrDeliver<TInput>`) and
+  workflow-authored `Publish`/`IWorkflowEventDispatcher` drive durable definitions with retained
+  inbox ownership. Deferred management remains absent. Tests issue no kernel commands
+  (DR-003/032/061).
 - **DR-AC-031** Telemetry and options: a hosted driver exports every DR-050 instrument with
-  the required dimensions; internal and external backlog gauges differ correctly. Invalid
-  worker/pump/retry/budget options fail startup, while valid overrides reach the running host
-  (DR-033/050/051).
+  the required dimensions; internal and external backlog gauges differ correctly. Invalid public options SHALL fail registration before mutation. A conflicting internal projection SHALL fail startup before work. Valid overrides SHALL be demonstrated at running workers, claim requests, observed admissions, failure and stop decisions and operational observations under AC-687–692.
 - **DR-AC-032** Durable all-terminal joins: branch completions across host replacement produce
   one authored-order join. `WhenAll` fails without merge after all success/failure when any
   fails; `WhenAllOutcomes` commits one success/failure merge; ancestor deadline/cancellation
@@ -811,11 +810,7 @@ contradictions):
   provider port. A dedicated runnable-queue port is retained only as a future performance
   escape hatch, to be reopened solely if measured outbox contention warrants it — it is not
   an open design question for DR-P2.
-- **DR-OQ-3 (RESOLVED 2026-07-12)** Segment admission defaults are
-  `MaxCommandsPerSegment = 256` and `MaxSegmentDuration = 30s`, matching the reviewed driver
-  budget. Positive per-host overrides are allowed through the validated hosted-service
-  options surface. Warning thresholds are optional diagnostics and do not replace either
-  admission limit. Unbounded production segments remain unsupported.
+- **DR-OQ-3 (RESOLVED)** The normal defaults are 64 committed commands and a 30-second admission deadline. Apply DR-088 to overrides and shared work. This corrects the historic 256 reference and retains the shipped defaults. Warning thresholds cannot replace admission limits. Unbounded segments remain unsupported.
 
 ### Internal DAG child observation at capacity
 
@@ -823,6 +818,16 @@ An internal child observer keeps the local child-commit signal. If provider admi
 is denied at capacity, child observers share authoritative run rechecks per host and run with
 jittered backoff from 250 ms up to 2 seconds. On wake they verify the exact child. An admitted
 subscription resumes notification-driven observation. Public terminal callers follow MG-005.
+
+### Durable DAG implementation status
+
+The [child bridge](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagChildBridge.cs) starts durable
+children. The [run cancellation logic](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagRunCancellation.cs)
+coordinates cancellation with their progress.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
 
 <!-- dag-run-contract-proposal:start -->
 #### Durable DAG run contract: reviewed source slices checkpointed (2026-11-15)
@@ -841,6 +846,8 @@ Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-dura
 
 Checkpointed internal slices: typed identity and provider persistence (c93411e, f62b0aaf), pumps (2fd7a7d), bridge/scheduler (e955f3a) and scheduler/schema follow-up (3f6d11bf). The registry remains ApprovedPending: full certification and public Task 8.6 are not complete. See the [Task 2.4/3.1 evidence inventory](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-2-4-3-1-source-evidence-closeout-2026-11-15.md).
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Runtime correctness clarification
 
@@ -883,3 +890,35 @@ For a successful submission, including a dynamic wait result, persist the accept
 Freeze the assessment in the fenced retry or exit decision. A bare failure, an error code, an exception, an unverified lookup or the absence of a receipt supplies no proof. Unavailable proof at election means uncertain. A worker-local witness can defer entry but cannot change the assessment. Preserve earlier ambiguity even after later rollback, successful retry or physical return. Preserve CR-018 as narrowed by CR-081 for protected redispatch. Do not execute business work to reconstruct evidence.
 
 Before exposing any dependent result recheck the pending intent, exact disposition, current grant and CR-030 winner. Quarantine and permitted dependent progression may share the same workflow commit. Never expose a planned close as a completed release. Persist the scope-local result separately from a workflow final election. Retain live rollback, escalation, deadline, cleanup and exact activity accounting across loss of any owner. A deferred repair holds no scheduler token and requires no new application submission.
+
+### DR-083 Bounded follow-up after a committed segment
+
+Every local, claimed or recovered successor SHALL use one decision rule. A committed dispatch admission permits an immediate validated attempt to dispatch. A ready retry requires its own committed admission before entry. Each extra segment SHALL use a fresh serialized decision under live authority for the exact committed coordinates and eligibility. Check generation, operation, attempt, binding, pending controls, settlement, lease and applicable absolute deadlines before dispatch. An admitted policy retry SHALL advance the ordinal once and establish its attempt deadline at admission. A permitted recovery redispatch SHALL retain the existing attempt and deadline under CR-019 and CR-081. Count each new segment in the same visit, including driver-internal loops and generation changes. If an exhausted segment also signals an admission, the hard yield SHALL take precedence. Release the lane and host turn, preserve the admission and require a fresh fair scheduling opportunity. Yield at the first applicable budget or mandatory boundary and preserve the durable recovery duty. A host MAY favor the same worker only within that bounded policy. An extra segment SHALL NOT extend an exhausted turn, reset an absolute deadline or count as a business retry by itself.
+
+### DR-084 Capacity reuse and discovery
+
+Ordinary claims and expired-owner recovery SHALL share the host continuation concurrency limit. Bound reservations and tracked work. Release unused capacity on every path. At the next scheduling opportunity a free worker SHALL be available to eligible work without waiting for unrelated active groups to finish. Under the existing progress assumptions, fairly rotate through eligible sources and keys. Preserve conditional per-delivery settlement, independent control service, backoff and bounded drain. After a committed runnable obligation a coalesced local signal MAY wake ordinary discovery. Receipt of a signal SHALL require normal eligibility and ownership checks. Loss, duplication, overload or persistent local traffic SHALL NOT suppress periodic or expired-owner discovery.
+
+### DR-085 Separate continuation capacity limits
+
+One continuation pump SHALL share W worker slots across ordinary, one-shot and expired-owner work and E extra record slots across grouped reads. Count reservations and assignments together for each pool. Workers authorize at most one visit each. Additional record slots confer no execution capacity. For an ordinary turn with effective read allowance L equal to the lesser of B and the existing caller limit, reserve r workers up to L and available capacity, then reserve e extras without waiting up to the lesser of L − 1 and r × (K − 1). If r is zero make no claim. Request no more than min(L, r + e, r × K) rows, using overflow-safe arithmetic. Before any handoff verify all returned identities, attempts, kind and shape against PR-084. Reject an invalid response as a unit, attempt conditional cleanup for every known outstanding delivery and report failure through normal backoff.
+
+After individual preparation hold one worker per grouped visit and one extra permit for each record beyond its first. Reject duplicate record IDs even across different attempts. If an ordinary turn fills its effective key allowance r with workers left, offer refill immediately at the next scheduling opportunity even when B is smaller than the caller batch. Return unused capacity promptly. Return assigned permits exactly once through settlement or cleanup, including exceptions and shutdown. Local work SHALL remain bounded by W + E. Unknown database outcomes and abandoned leases SHALL remain subject to provider recovery. Do not delay ordinary refill to accumulate a batch or acquire extras. Preserve DR-084 source rotation, periodic discovery, control and drain.
+
+### DR-086 Independent preparation and settlement
+
+Apply existing validation to every attempt. Poison an unreadable or mismatched payload, release a future or unadmitted attempt conditionally and preserve the valid remainder. Never drive two groups for one active key in the same admission loop. Under fresh execution authority drive the committed position once for the admitted group. Apply DR-034 and DR-036 to each covered attempt using that one result. Respect successor evidence, retry pacing, poison attribution, terminal cleanup and winning control. On partial failure retain completed dispositions and attempt cleanup of every unresolved sibling. A stale attempt SHALL NOT change its replacement. Stop admission on shutdown and retain a single bounded drain and durable recovery route. No fallback claim may follow an uncertain grouped claim in the same turn.
+
+### DR-087 Discovery, service failure and drain
+
+Hosted services SHALL use the documented intervals, bounds and leases in document 17 §17.4. Keep ordinary ticks, wakeups, refill, expired-owner scans and source rotation independent subject to worker availability. The hosted caller batch starts at `ContinuationPumpBatchSize` before any fair reduction. For ordinary reads use the smaller of B and the resulting allowance under DR-085. Owner discovery, promotion and inbox each use the base batch as a ceiling independently of B. The guarded cycle delay SHALL use `TransientFailureBackoff` with stop cancellation and existing reporting. Preserve per-record retry evidence.
+
+On first service or application stop, close admission immediately. Cancel remaining entered work at `ContinuationDrainTimeout`. Limit cleanup to that deadline plus four seconds measured from the same origin. Preserve earlier outer limits, conditional claims, protected duties and crash recovery under DR-033. No extension per group, worker or record.
+
+### DR-088 Segment admission and local fairness
+
+Every worker entry and resumption SHALL derive its normal budget from `MaxCommandsPerSegment` and `MaxSegmentDuration`. For required shared work and follow-ups independently cap the projected command budget at 32 and duration at one second. Retain any smaller configured value. Additionally, each follow-up SHALL admit at most one command. Keep a maximum of three follow-ups, two dispatch opportunities and one immediate retry admission per visit without interrupting required settlement. Preserve DR-051 elapsed and command admission, document 11's separate decision limit and DR-083 visit bounds, yielding with a durable successor or recoverable attempt. Preserve control opportunities, existing protected duties and independent structured path limits. If the deadline expires before a first command can be admitted, report exhaustion without progress, preserve retryable work, avoid a tight retry loop and never quarantine for that reason. Progress requires an eligible visit with enough time for admission.
+
+### DR-089 Consecutive continuation failures
+
+For each attributable failed drive under DR-036, apply the handling worker's `ContinuationMaxDriveAttemptsBeforePark` to the resulting consecutive count n at the unresolved position. Count one grouped visit once. Quarantine at or above the threshold. Below threshold persist the delay `min(60 seconds, ContinuationInitialFailureBackoff × 2^(n − 1))` from the failure decision, with saturating arithmetic. Use authoritative provider time under exclusion per DR-015 for the durable failure decision and eligibility recheck at the current position on every entry path. A local clock SHALL NOT set the recorded date or authorize or indefinitely suppress a drive. Honor the existing due time and count before the next eligible attempt. Never quarantine merely because a new worker has a lower threshold. Preserve the DR-036 classification and reset rules, stale-write checks, workflow-level retries, inbox handoff policy, publication limits and prior quarantine.

@@ -304,6 +304,15 @@ outcomes), `Option<T>` (present/absent lookups: checkpoints, waits, accepted-eve
 Adoption order: builders (validation) → internal lookups (option) → command/routing/commit
 paths (result).
 
+### Durable DAG implementation status
+
+Providers use the [run history reducer](../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs).
+PostgreSQL and SQL Server share the [SQL run store](../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs).
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -319,6 +328,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Native publishing assessment (approved 2026-10-21)
 
@@ -469,3 +480,29 @@ For confirmation, apply MG-064 under exclusion to the trusted request, exact det
 Where governance must mutate, workflow intent, governance action and workflow publication are distinct recoverable commits. A quarantine transfer without ticket release may share the workflow publication commit. Permit narrowly fenced duty revisions and wake changes under a pending final election without permitting a new winner, clearing its control or exposing the result. Atomically advance the exact workflow position and authorized consumer facts only after valid disposition. Preserve independent sibling updates on rebase. No aggregate count or stale read substitutes for proof.
 
 Drain and reconcile the old cohort, exclude all writers and preserve a tested backup before cutover. Start on a fresh supported store. No mixed versions, automatic reinterpretation or live downgrade. Before new admissions rollback may reactivate only the isolated predecessor. After admission use compatible forward recovery or an isolated compatible restore with post-backup effects reconciled. Rotate the store incarnation with old writers excluded. Preserve original proof coordinates, monotonic history and outstanding capacity. Discharge an inherited duty only from the reconciled restored history, checking its original coordinates, or from a newly authorized exact action there. Reject late evidence from the old store even for an identical intent. Require the current incarnation and fresh authority for all mutations. Block admission if post-backup activity, effects or capacity remain unaccounted for. Re-establish recovery wakes under fresh authority. Never rebind an old receipt to another dispatch, remint proof or replay an inherited effect on missing evidence. Keep unverifiable actions blocked. PostgreSQL and experimental SQL Server require separate real-store certification. InMemory covers one shared development store.
+
+### PR-083 Isolated repair of a retained DAG projection
+
+The provider SHALL support explicit read-only verification followed by a separately invoked offline rebuild of checkpoint payload and derived node rows only. Verification SHALL distinguish a matching projection, a reconstructible mismatch, unverifiable history and conflicting operational evidence. Apply SHALL require independently trusted head evidence, intact operational state, a protected backup, writer exclusion and no live turn. Under exclusion, revalidate the exact target and pinned evidence and atomically replace the permitted materialization or change nothing. Respect existing time bounds, uniqueness and isolation. A retry at an already verified identical target SHALL be a no-op. A changed plan or lost evidence SHALL require fresh verification.
+
+Preserve stream identity, version, expected digest, clocks, start bindings, operations, ownership, queue, delivery, observer, child and resource evidence. Never manufacture evidence, append a run record or replay dispatches during repair. Only the normal fenced paths MAY resume applicable duties afterward. Repairs are an internal provider maintenance responsibility. Relational maintenance SHALL be usable outside test runners. InMemory qualifies within its live store lifetime only, through an in-process provider-owned development harness. Require an independently retained immutable image captured before damage for the same isolated store. Without it refuse repair. Replace the snapshot node collection and checkpoint atomically under the store gate while preserving other snapshot fields, the retained records and operational data.
+
+### PR-084 Bounded continuation claims
+
+PostgreSQL, SQL Server and InMemory SHALL accept internal grouped limits only on explicitly supported, worker-scoped, continue-only claims. Use the resolved store. Preserve public port signatures, other selectors, old requests, durable formats and existing service tiers. Under one atomic provider boundary, verify incarnation and required capabilities, bindings, partition, role, destination, due time, state, lease expiry and live continuation exclusion before ranking and limiting. Use provider time. Preserve independent repair. Use the persisted workflow stream instance as the live-claim exclusion key. Require a matching, present worker instance target for each grouped member. Reject any mismatch before ranking and retain diagnostic evidence. A legally untagged row SHALL receive fair singleton service only with authoritative compatibility proof and trusted stream coordinates carried to payload validation. Exclude all other rows for its stream in that read. Never add it as a duplicate. Preserve independent binding repair and require verified migration for otherwise unprovable work.
+
+Give up to r distinct available keys their first eligible records before extras. Order by oldest eligible worker turn with a stable record tie break. Add up to e extra rows in successive rounds for those selected keys only, up to K per key and the requested row bound overall. Keep skipped peers eligible, rotate claimed rows behind prior waiting peers and ensure eventual eligible progress around locked prefixes. Publish leases and incremented attempts together or none. Preserve each conditional disposition under the original fence. Competing continuation workers SHALL NOT acquire a key with a live continuation lease, including after partial settlement. Before overlap or rollback, verify PR-080 compatibility and common exclusion across readers, writers and wrappers for existing and future records. Where old workers rely on nullable targets, restrict overlap to verified matching tagged records. Otherwise drain and fence incompatible participants or migrate with verified preservation of obligations. No lock spans user execution.
+
+Without explicit support, reserve no extras and never request more rows than reserved workers. Reserve one worker per possible row for reading and preparation. Before dispatch keep only one valid head per key, conditionally release all duplicates and return all surplus reservations. Transfer one worker to each surviving head through cleanup. No wrapper bypass, speculative widening or implicit retry. Preserve ordinary requests and normal lease expiry for unresolved claims.
+
+### PR-085 Typed continuation settings
+
+The existing Durable engine registration SHALL validate, copy and compare all four declared continuation limits from document 17 before mutating the service collection. Repeated equivalent registration SHALL be idempotent. Reject conflicting duplicates, including differences masked by a smaller active limit. Host-local scheduling choices SHALL NOT affect worker compatibility, workflow fingerprints, persisted contract versions or other hosts.
+
+### PR-086 Host operating policy is an additive registration contract
+
+The Durable hosting package SHALL own the typed worker policy defined in document 17 §17.4. Existing valid registrations and callback-only ingress SHALL remain usable. Tighten rejection of conflicting duplicate registrations to include the event failure limit. Keep one frozen source per worker and validate its hosted projection before work. Publish XML remarks, ranges, cross-setting behavior, tuning and restart guidance and a compiling public example. No provider API extension, package dependency or schema migration is required.
+
+### PR-087 Work claims preserve each lane's duration and batch
+
+Use the outbox settings for lifecycle, workflow-event and hosted DAG child and ready requests, the continuation settings for ordinary continuation requests and the timer settings for fenced timer requests. PostgreSQL, SQL Server and InMemory SHALL preserve their authoritative clock, precision, selectors, capability checks, fencing and attempt-specific conditional settlement. Apply a new duration only to new claims. Abandoned attempts SHALL recover under their recorded expiry. Preserve direct requests, legacy overload defaults and all stricter worker and grouping limits. Never substitute a claim lease for resource review, execution authority, protected evidence, run turns or observer leases.

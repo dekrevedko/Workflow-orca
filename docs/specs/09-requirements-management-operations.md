@@ -175,6 +175,7 @@ threshold, executing-after-crash without reconciliation) and instances (non-term
 progress beyond threshold, waiting past expected expiry without outcome). Detection SHALL
 produce observable signals (lifecycle events + queryable flags), never silent internal state.
 Thresholds are validated host/operator policy; v1 exposes no author-level global options object.
+Durable hosted inactivity observations SHALL follow MG-084.
 
 ### MG-041 Timeout enforcement
 Per-attempt `WithStepTimeout` and whole-workflow `CompleteWithin` deadlines (EV-052) SHALL be
@@ -788,3 +789,7 @@ For definite exit, persist the decision, close the original group once and requi
 A committed quarantine permits ordinary continuation, branch or item return, eligible merge and workflow or child terminal publication. It cannot authorize dependent reacquisition, rollover or reuse of the retained units. Preserve the predecessor until confirmed release. A different queued owner may already hold capacity after release. Verify exact tickets and conservation instead of requiring an empty pool.
 
 When disposition cannot be verified, keep the original outcome private, the affected duty recoverable and the original evidence immutable. Distinguish a missing or inconsistent close receipt from active lease loss. Reconcile by exact identity and purpose. Reissue the same action only if ownership is intact, no conflicting receipt exists and current authority still permits it. A mismatch blocks the affected action. After bounded retries retain independently scheduled, low-rate read-only reconciliation. A probe finding a matching receipt SHALL automatically schedule completion by a current owner. Intact ownership plus authoritative absence of conflicting evidence and continuing permission SHALL automatically schedule a bounded retry of the same permitted action without operator intervention. Preserve the low-rate interval between unsuccessful retry batches across restart. Contradictions permit no writes to the disputed facts. Keep controls and unrelated work eligible. Only a current owner can resume the exact duty from verified provider facts. Privileged operators may inspect, recover access or initiate isolated recovery. They cannot fabricate proof, replace the election or bypass governance. Keep unresolved actions visible until verified. No public workflow status, poison episode or dead letter is introduced.
+
+### MG-084 Hosted inactivity observations
+
+Use `OperationalSweepInterval` for hosted operational observation and the associated scoped reservation maintenance sweep. Use `StuckDetectionThreshold` for hosted inactivity statistics and related diagnostics. An explicit statistics request SHALL retain its own threshold. Observation alone SHALL NOT authorize state changes. Preserve independent heartbeat, timeout, release, recovery and lifecycle requirements.

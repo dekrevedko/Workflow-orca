@@ -211,7 +211,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         int commands,
         Stopwatch elapsed)
     {
-        return commands >= context.Budget.MaxCommandsPerSegment ||
+        return (context.SingleCommand && commands > 0) || commands >= context.Budget.MaxCommandsPerSegment ||
             elapsed.Elapsed >= context.Budget.MaxSegmentDuration;
     }
 

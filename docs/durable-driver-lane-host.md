@@ -1,38 +1,62 @@
-# Durable Driver Lane Host (DR-P2)
+# Durable execution, recovery and scheduling
 
-How registered durable definitions advance without any caller issuing kernel commands, and
-what the multi-host story honestly is. Normative requirements: `docs/specs/16` (DR-030..037).
+Ephemeral runs in one process. Durable runs each instance on one eligible owner
+and can recover it on another host. DAG coordinates independent child workflows
+across hosts. The [driver requirements](specs/16-requirements-durable-driver.md)
+govern continuation scheduling and the [execution requirements](specs/06-requirements-durable-execution.md)
+govern ownership and recovery.
 
 ## Advancement model
 
-- The interpreter runs one **advancement segment** per invocation: from the persisted
-  execution position to the next suspension point (wait, timer, external job, queued pool
-  acquisition), terminal state, or segment budget (`DurableDriverBudget`, default 256
-  commands / 30s). Each kernel command is one atomic commit.
-- Every commit that leaves the instance runnable carries an internal **`continue` outbox
-  record in the same commit boundary** (DR-034). The committing host usually continues
-  in-process immediately; the record is the restart-safety net.
-- The **continuation pump** (`DurableContinuationPump`, hosted by
-  `OrcaCoreContinuationPumpHostedService`) claims only `continue`-kind records
-  (kind-partitioned claims, DR-037), drives the referenced instance, and marks the record
-  processed. Stale or duplicate claims are harmless: the driver reloads the committed
-  position and no-ops. The external message dispatcher pump claims with `continue`
-  excluded and never hands internal records to a transport.
-- Repeated drive failures follow the poison path: bounded retries paced by the pump
-  interval, then the instance parks (`Parked`, reason `Poison`) with a diagnostic
-  (DR-036). Poison parks need an operator re-arm; version-binding parks re-arm by
-  registering the missing definition version.
+- A segment advances from the persisted position to suspension, terminal state
+  or a budget boundary. The [ordinary defaults](../src/OrcaCore.Engine.Durable/Driver/DurableDriverModels.cs)
+  are 64 commands and 30 seconds. Required shared segments use at most 32
+  commands and one second. Smaller configured limits still apply.
+- Inline execution, delivery and expired-owner recovery share a
+  [visit limit](../src/OrcaCore.Engine.Durable/Driver/DurableDriveVisit.cs).
+  Up to three extra single-command segments can keep work local. At most two
+  can offer dispatch and one can admit an immediate retry. Conflicts, reloads
+  and generation changes consume this same allowance. Hard exhaustion ends
+  the visit even if a newly admitted operation still needs dispatch.
+- Every runnable commit preserves a durable recovery path (DR-034). The local
+  wake coalesces timer commits that wrote a runnable continuation. A duplicate
+  or dropped wake cannot settle a delivery. The default ordinary scan runs
+  every second. Expired-owner discovery has an independent five-second tick.
+- By default the continuation pump reserves up to eight workers across both
+  sources. An ordinary read returns at most eight rows. The store selects
+  eligible instances before adding extra rows for those instances. Up to
+  three deliveries for one workflow share a visit and retain their individual
+  attempt IDs. Four extra permits shared across the pump allow up to twelve
+  records locally. Stores without grouping support use one worker reservation
+  per possible row and the pump releases duplicate reminders before dispatch.
+  A returning slot can refill while other bodies remain busy. Local hints
+  cannot disable recovery scans. Independent pumps have separate budgets.
+- Repeated engine drive failures back off before parking for operator review
+  (DR-036). One failed group counts once. Provider time governs durable retry
+  dates and replacement workers honor the recorded date. An application policy
+  retry advances the ordinal and uses the new admission deadline. Recovery of
+  a possibly entered operation requires the existing redispatch policy and
+  preserves its ordinal and deadline.
 
-## Multi-host contention model (DR-035, stated honestly)
+## Multi-host contention and handover
 
-Multiple lane hosts against one store distribute **independent instances** as competing
-consumers over the claim-based pumps (timers, outbox, continuation). Correctness comes
-from expected-version append (DU-022): there is no per-instance ownership lease and no
-cluster-wide single activation of one instance. Hot contention on a *single* instance
-across hosts resolves by conflict-retry — append rejection, reload, retry — and is bounded
-by the in-process lane only within one host. Workloads that need cluster-wide single
-activation of one instance are the Orleans host's territory (DU-060 direction), not this
-host's.
+A claim reserves a delivery. Only current provider-fenced authority permits
+execution. The owner checks the persisted version, generation, binding,
+admission, deadlines and controls before entering business work. A local lane
+serializes mutations on that host. A new owner can fence a stale writer across
+hosts. Losing authority does not prove an external operation stopped.
+
+The [worker settings guide](developers/durable-worker.md) shows how to set
+grouping limits and operating policy per host. A changed claim lease affects
+new attempts. Existing attempts retain their recorded expiries. Lowering the
+scan interval cannot remove an active lease or override execution authority.
+
+A cold wait can release ownership. After a crash a compatible worker can
+consume the existing continuation or discover expired ownership. Keep the
+original operation identity when reconciling an interrupted attempt. For
+protected work preserve uncertain effects and quarantine until the required
+return, death or rollback evidence is available. See the
+[worker sizing guide](developers/durable.md#size-a-worker-and-plan-shutdown).
 
 ### Scoped resource grants during host replacement
 
@@ -51,10 +75,22 @@ must support `ICheckpointGuardedResourceGovernanceStore` for scoped admission an
 
 ## Shutdown
 
-Graceful drain (DR-033): a stop request ends claiming immediately; the in-flight batch
-finishes its current commits inside `ContinuationDrainTimeout` (default 30s) instead of
-being torn mid-advancement. Whatever the drained host did not finish, a surviving host's
-pump completes via the pending continuation records.
+The first application shutdown or pump stop closes admission immediately,
+including new inbox starts. By default the pump signals cancellation of entered
+work at 25 seconds and allows conditional cleanup through second 29.
+Set `OperatingPolicy.ContinuationDrainTimeout` for the drain period and
+allow an additional four seconds plus host overhead. An earlier outer
+deadline can cut this short. A stalled provider can leave a claim for lease
+expiry. A late release can affect only the original dispatch attempt.
+Stopping a host does not request business cancellation.
+
+Use one engine build per store. Drain and fence existing workers and all
+other writers before switching builds. Different hosts on that build may
+serve different workflow versions. Keep the definitions, event decoders and
+binding proofs required by outstanding work. A one-record limit cannot
+prevent an older reader from claiming a sibling with a missing worker target.
+See [claim compatibility](specs/10-provider-model-and-extensibility.md#pr-084-bounded-continuation-claims)
+and the [cutover and recovery procedure](developers/durable-worker.md#switch-worker-builds).
 
 ### Upgrading hosts and providers for outbox claim fencing
 

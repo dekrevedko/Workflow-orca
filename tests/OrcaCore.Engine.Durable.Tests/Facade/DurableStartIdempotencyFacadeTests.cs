@@ -77,6 +77,7 @@ public sealed class DurableStartIdempotencyFacadeTests
     [InlineData(true, true)]
     [Trait("AC", "AC-328")]
     [Trait("AC", "AC-502")]
+    [Trait("AC", "AC-503")]
     public async Task FailedInitIsTerminalAcrossHostsWithoutCommittingState(bool throws, bool withDeadline)
     {
         var token = TestContext.Current.CancellationToken;

@@ -90,7 +90,7 @@ $guard = 'CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)'
 $release = "$guard`n            {`n                outbox[outboxRecordId] = record with`n                {`n                    State = OutboxRecordState.Retryable,"
 $stale = 'dispatchAttempt > 0 && outbox.TryGetValue(outboxRecordId, out var stored) && CurrentClaim(outboxRecordId, stored.Write.DispatchAttempt) is { } record)'
 Test-Guard release $provider $release ($release.Replace($guard, $stale)) 'Stale release'
-Test-Guard expiry $provider 'record.ClaimedUntil <= claimedAt' 'record.ClaimedUntil < claimedAt' 'expected attempt=2'
+Test-Guard expiry 'OrcaCore.Provider.Abstractions/OutboxStoreRules.cs' 'claimedUntil <= claimedAt' 'claimedUntil < claimedAt' 'expected attempt=2'
 Test-Guard timer $timers 'timer.Request.FireAt <= now' 'timer.Request.FireAt < now' 'Timer at .* expected=True'
 Test-Guard deadline $driver 'now >= deadline' 'now > deadline' 'Ticks = 0, Failure = False, Limit = 1, Cancel = False \}: deadline outcome mismatch 1,1,0 vs 0,1,1'
 if (@($results.Values | Where-Object { $_ -eq 'killed' }).Count -ne 6) {

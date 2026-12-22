@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "503b39d538ce87de7895ff8e5d08ffb23142e64873bd7007b534b67a6890c771";
+        "438cf43db445e4ac8920e95d1b0dfa87929d85554a1e6b6787dc82a58b75ba7a";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 76;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 82;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "f44c85788b0688c896c98653043fb1c7f3e1ffa27630c9251014bc5c92877956";
+        "55b7ba1955603a7c78cb1863793b84af6a2491b05ff05249b4a4ae7016bd3307";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -538,6 +538,18 @@ public sealed partial class OpenSpecCorpusGuards
                 "72ecbacf28793b9a93e55aec835fe77e11b87862c40889c4824b92c91245dbdd"),
             ("openspec/changes/define-protected-execution-lifecycle/artifacts/sync-openspec-provenance-2026-12-20.md",
                 "0e4c39f1a8f84f5ba6f4e0df527481d31a5ca7fd3a2b0f648d272924816e9087"),
+            ("openspec/changes/define-protected-execution-lifecycle/artifacts/sync-scenarios-openspec-provenance-2026-12-20.md",
+                "503b39d538ce87de7895ff8e5d08ffb23142e64873bd7007b534b67a6890c771"),
+            ("openspec/changes/unify-durable-continuation-scheduling/artifacts/pending-openspec-provenance-2026-12-21.md",
+                "573827965beb5c5cbfb6be76ebcc333ac83a008537842a73eec3d58156f46a56"),
+            ("openspec/changes/unify-durable-continuation-scheduling/artifacts/sync-openspec-provenance-2026-12-21.md",
+                "cdcf51433b61ab9f34c2127c92bbd2ea21dd435ff332a376fcba9b3e4eb48233"),
+            ("openspec/changes/bound-durable-continuation-grouping/artifacts/pending-openspec-provenance-2026-12-21.md",
+                "d9b3323510befb70e3291f2aaaff93fc58d7a025e857069fe77ef65efd2a33fe"),
+            ("openspec/changes/configure-durable-host-policies/artifacts/pending-openspec-provenance-2026-12-21.md",
+                "6f3312b3bc71feb8c5a7b642cf1deb61b1af5513a4e46d3eab6e7d52a5b8e718"),
+            ("openspec/changes/configure-durable-host-policies/artifacts/sync-openspec-provenance-2026-12-21.md",
+                "becc29cf43761271c34bfa54cf983991ea62ec44aed8e54277422e48c1c239bf"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1563,6 +1575,9 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var root = FixtureDefinitions.RepositoryRoot();
         OpenSpec24History.VerifyMigration();
+        OpenSpec24History.VerifyPreRcDocumentation();
+        OpenSpec24History.VerifyDurableGroupingAndHostPolicy();
+        OpenSpec24History.VerifyLocalExecutionAndDagReplay();
         OpenSpec24History.VerifyProtectedLifecycleAmendments();
         ValidateR07ReplayOwnerSynchronization(root);
         Sha256(NormalizeLineEndings(File.ReadAllText(RequireNonEmptyFile(root,
@@ -5216,7 +5231,9 @@ public sealed partial class OpenSpecCorpusGuards
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
         var rows = activeDeltaRequirements
-            .Select(requirement => requirement.Change is "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" ||
+            .Select(requirement => requirement.Change is "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" or
+                                   "unify-durable-continuation-scheduling" or "rebuild-dag-run-projections" or
+                                   "bound-durable-continuation-grouping" or "configure-durable-host-policies" ||
                                    IsTypedEventChange(requirement.Change)
                 ? ClassifyLiveAmendment(root, requirement)
                 : requirement.Change is DagObserverChange or DurableStateQueryChange
@@ -5915,10 +5932,21 @@ public sealed partial class OpenSpecCorpusGuards
     private const string BusinessExamplesReadmeSha256 =
         "a7dcfe1a5b0bd40b3bd8e9b09f93241c1d6dcfb184f0447e4c72fbfa34c2feb8";
 
-    private static string BeforeBusinessExamples(string root, string path, string current) =>
-        path == "README.md" && Sha256(current) == BusinessExamplesReadmeSha256
+    private const string PreRcReadmeSha256 =
+        "ac156aaa9f5e35e2bb534c2749579c51e05bccfb3693b21f329ef52da56b02ed";
+
+    private static string BeforeBusinessExamples(string root, string path, string current)
+    {
+        if (path != "README.md") return current;
+        if (Sha256(current) == PreRcReadmeSha256)
+        {
+            current = DagFacadeApprovedHistory.TextAt(root, "55074fe651b7b49707ca74003ddbd4ba588a127c", path);
+            Sha256(current).Should().Be(BusinessExamplesReadmeSha256, "the runnable examples guide is pinned");
+        }
+        return Sha256(current) == BusinessExamplesReadmeSha256
             ? DagFacadeApprovedHistory.TextAt(root, "efe3c59ba290faa6f7f6a76bcdfa2b3b3406cb89", path)
             : current;
+    }
 
     private static string BeforeRc1Publication(string root, string path, string current)
     {
@@ -5972,7 +6000,7 @@ public sealed partial class OpenSpecCorpusGuards
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
             if (path == "README.md")
-                Sha256(current).Should().Be(BusinessExamplesReadmeSha256, "the runnable examples guide is pinned");
+                Sha256(current).Should().Be(PreRcReadmeSha256, "the current source and published package scopes are pinned");
             Sha256(BeforeBusinessExamples(root, path, current))
                 .Should().Be(hash, $"the RC1 publication update for {path} is pinned");
         }

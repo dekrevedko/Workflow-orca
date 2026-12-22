@@ -121,6 +121,7 @@ public sealed class ModeFirstWorkflowBuilderTests
     }
 
     [Fact]
+    [Trait("AC", "AC-303")]
     public void StructuralWaitAndDelay_AreCapabilityCorrectAndWaitLongIsAbsent()
     {
         var definitionId = DefinitionId.New();

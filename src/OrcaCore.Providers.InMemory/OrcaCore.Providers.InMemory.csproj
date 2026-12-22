@@ -15,4 +15,17 @@
     <Compile Include="..\OrcaCore.Runtime.Protocol\Durable\Dag\DagRunStateReducer.cs" Link="Internal\DagRunStateReducer.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunStoreRules.cs" Link="Internal\DagRunStoreRules.cs" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(DagMaintenance)' == 'true'">
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(DagMaintenance)' == 'true'">
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunHistoryVerifier.cs" Link="Internal\DagRunHistoryVerifier.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunRepairRules.cs" Link="Internal\DagRunRepairRules.cs" />
+    <Compile Include="..\OrcaCore.Engine.Durable\Execution\DurableCancellationIdentity.cs" Link="Internal\DurableCancellationIdentity.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DagMaintenance)' != 'true'">
+    <Compile Remove="InMemoryWorkflowProvider.DagVerification.cs" />
+    <Compile Remove="InMemoryWorkflowProvider.DagRepair.cs" />
+  </ItemGroup>
 </Project>

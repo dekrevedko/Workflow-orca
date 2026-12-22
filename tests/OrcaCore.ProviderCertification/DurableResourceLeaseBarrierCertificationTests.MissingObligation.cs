@@ -53,14 +53,22 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         var stepPath = acquirePath + (admittedItem ? "/lease/0/then/0" : "/lease/0");
         var boundary = admittedItem ? stepPath + ":attempt-admission" : acquirePath + ":lease-activated";
         CheckpointWrite? stopped = null;
+        ProviderCommitBatch? latest = null;
         var interrupted = new DagEventStoreProbe { Inner = events, AfterAppend = batch =>
         {
+            latest = batch;
             if (batch.Checkpoint?.LastStepPath != boundary) return;
             stopped = batch.Checkpoint;
             throw new HostStopped();
         }};
-        await Assert.ThrowsAsync<HostStopped>(() => Runtime(interrupted).StartOrGetAsync<string, State>(
-            "protected-child", definition.DefinitionId, definition.DefinitionVersion, "start", token));
+        await Assert.ThrowsAsync<HostStopped>(async () =>
+        {
+            var runtime = Runtime(interrupted);
+            var start = await runtime.StartOrGetAsync<string, State>(
+                "protected-child", definition.DefinitionId, definition.DefinitionVersion, "start", token);
+            await ProtectedLeaseVisits.DriveAsync(runtime, start.InstanceId, provider.OutboxStore,
+                () => latest, token, afterYield: true);
+        });
         Assert.Empty(steps.Invocations);
         var checkpoint = Assert.IsType<CheckpointWrite>(stopped);
         var instance = checkpoint.InstanceId;
@@ -90,6 +98,7 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
         ProviderCommitBatch? quarantineBatch = null;
         var observed = new DagEventStoreProbe { Inner = events, AfterAppend = batch =>
         {
+            latest = batch;
             if (batch.Checkpoint is not { } cp) return;
             var row = DurableExecutionEnvelopeV2.Deserialize(cp.Payload).OwnedObligations.SingleOrDefault(value => value.ProtectionToken == occurrence.Value);
             if (row?.LeasePhase != "Quarantined") return;
@@ -102,7 +111,9 @@ public sealed partial class DurableResourceLeaseBarrierCertificationTests
             }
             Assert.True(row.LeaseQuarantinedAt == quarantineAt, "R07.ChildNativeQuarantineTransitionStamp:");
         }};
-        var result = await Runtime(observed).DriveAsync(instance, token);
+        latest = null;
+        var result = await ProtectedLeaseVisits.DriveAsync(Runtime(observed), instance, provider.OutboxStore,
+            () => latest, token);
         var tail = await events.LoadTailAsync(stream, checkpoint.StreamVersion, token);
         if (removeObligation)
         {

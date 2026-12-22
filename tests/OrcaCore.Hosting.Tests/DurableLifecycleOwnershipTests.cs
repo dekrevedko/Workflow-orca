@@ -13,7 +13,6 @@ using Microsoft.Extensions.Hosting;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 using ILogger = Microsoft.Extensions.Logging.ILogger<OrcaCore.Hosting.Services.OrcaCoreTimerHostedService>;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
@@ -94,8 +93,12 @@ public static class DurableLifecycleOwnershipCertification
         var initial = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(_ => new State { Value = 7 });
         var waiting = scenario == Scenario.TerminalCleanup ? initial.Wait(contract, _ => correlation, TimeSpan.FromSeconds(10)) : initial.Wait(contract, _ => correlation);
         var definition = waiting.Then<Body>().WithStepTimeout(TimeSpan.FromHours(1)).WithRetry(1).End(state => state.Value.Value).Build();
-        await using var a = new Actor(createProvider, clock, definition);
-        await using var b = new Actor(createProvider, clock, definition);
+        // The exact-attempt drain fixture needs one slot on both owners. A wider successor
+        // may legitimately claim the original alongside a newer same-instance signal and
+        // release the duplicate before dispatch, consuming an additional attempt.
+        var singleWorker = scenario == Scenario.ClaimedDrainExpiry;
+        await using var a = new Actor(createProvider, clock, definition, singleWorker);
+        await using var b = new Actor(createProvider, clock, definition, singleWorker);
         await a.InitializeAsync(token); await b.InitializeAsync(token);
         var first = a.Port.Inner; var other = b.Port.Inner;
         var registered = a.Facade.Register(definition).GetHandleOrThrow();
@@ -343,6 +346,8 @@ public static class DurableLifecycleOwnershipCertification
             var held = new List<OutboxWrite>();
             foreach (var row in a.Outbox.Claims)
                 if ((await a.Outbox.GetStateAsync(row.OutboxRecordId, token)).Value == OutboxRecordState.Claimed) held.Add(row);
+            a.Outbox.BatchLimits.Should().NotBeEmpty().And.OnlyContain(limit => limit == 1,
+                "the production pump must honor the configured single worker before claiming");
             var original = held.Should().ContainSingle().Which;
             var physical = a.Recorder.Entries.Should().ContainSingle().Which;
             stop = service.StopAsync(token); await clock.Draining.Task.WaitAsync(token); clock.Inner.Advance(TimeSpan.FromSeconds(5));
@@ -362,6 +367,7 @@ public static class DurableLifecycleOwnershipCertification
                 var reopened = await b.Facade.Register(definition).GetHandleOrThrow().GetInstanceAsync(id, token);
                 await b.Recorder.Entered.Task.WaitAsync(token);
                 await dispatched.Task.WaitAsync(token);
+                b.Outbox.BatchLimits.Should().NotBeEmpty().And.OnlyContain(limit => limit == 1);
                 (await CompleteOutput(reopened, clock, token)).Should().Be(99);
                 b.Recorder.Entries.Should().ContainSingle().Which.Should().Be(physical, "[D06.drain.identity] recovery reuses the admitted logical operation and ordinal");
                 var reclaimed = b.Outbox.Claims.Where(v => v.OutboxRecordId == original.OutboxRecordId).Should().ContainSingle().Which;
@@ -454,7 +460,7 @@ public static class DurableLifecycleOwnershipCertification
         internal bool HasInternalDispatcher => services.GetService<IMessageDispatcher>() is not null;
         internal bool HasInternalPump => services.GetServices<IHostedService>().OfType<OrcaCoreOutboxPumpHostedService>().Any();
         private readonly ServiceProvider services;
-        internal Actor(Func<IServiceCollection> createProvider, Clock clock, DurableWorkflowDefinition<string, int> definition)
+        internal Actor(Func<IServiceCollection> createProvider, Clock clock, DurableWorkflowDefinition<string, int> definition, bool singleWorker = false)
         {
             var registrations = createProvider();
             var eventDescriptor = registrations.Single(v => v.ServiceType == typeof(IWorkflowEventStore));
@@ -474,9 +480,10 @@ public static class DurableLifecycleOwnershipCertification
             registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
                 StructuredExecution = new StructuredExecutionHostOptions { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [StepExecutionThrottle.For<Body>(1)] },
+                ContinuationWorkerConcurrency = singleWorker ? 1 : 8,
+                OperatingPolicy = new() { ContinuationDrainTimeout = TimeSpan.FromSeconds(5) },
                 ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("d06"), Pools = [] }
             }).AddWorkflow(definition);
-            registrations.Configure<DurableHostedServiceOptions>(v => { v.ContinuationDrainTimeout = TimeSpan.FromSeconds(5); v.ContinuationPumpInterval = TimeSpan.FromSeconds(1); });
             services = registrations.BuildServiceProvider();
             Port = (Port)services.GetRequiredService<IWorkflowEventStore>(); Outbox = (OutboxPort)services.GetRequiredService<IWorkflowOutboxStore>();
             Facade = services.GetRequiredService<IWorkflowDefinitionRegistry>();
@@ -554,6 +561,7 @@ public static class DurableLifecycleOwnershipCertification
     }
     private sealed class OutboxPort(IWorkflowOutboxStore store) : IWorkflowOutboxStore
     {
+        internal ConcurrentQueue<int> BatchLimits { get; } = new();
         internal bool Stopping;
         internal int PostStopClaims;
         internal Action<OutboxRecordId, int, OutboxRecordState, bool>? AfterMark;
@@ -562,6 +570,7 @@ public static class DurableLifecycleOwnershipCertification
         public async Task<IReadOnlyList<OutboxWrite>> ClaimAsync(OutboxClaimRequest request, CancellationToken token)
         {
             if (Stopping) Interlocked.Increment(ref PostStopClaims);
+            BatchLimits.Enqueue(request.MaxCount);
             var rows = await store.ClaimAsync(request, token);
             foreach (var row in rows) Claims.Enqueue(row with { Payload = row.Payload.ToArray() });
             return rows;

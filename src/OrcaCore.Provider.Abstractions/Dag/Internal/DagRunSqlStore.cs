@@ -22,7 +22,7 @@ internal interface IDagRunWorkflowTransaction
     Task<bool> PruneObserverAsync(DagRunObserverRow observer, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
-internal sealed class DagRunSqlStore(
+internal sealed partial class DagRunSqlStore(
     Func<DbConnection> createConnection,
     bool sqlServer,
     string tablePrefix,
@@ -37,77 +37,6 @@ internal sealed class DagRunSqlStore(
     private string Table(string name) => tablePrefix + (sqlServer ? "[" + name + "]" : name);
     private string Limit(int count) => sqlServer ? "top (" + count.ToString(CultureInfo.InvariantCulture) + ") " : "";
     private string TailLimit(int count) => sqlServer ? "" : " limit " + count.ToString(CultureInfo.InvariantCulture);
-
-    internal async Task<WorkflowOperationalPressure> ReadPressureAsync(DbConnection connection,
-        DbTransaction transaction,
-        WorkflowOperationalPressure workflow, CancellationToken cancellationToken)
-    {
-        var now = clock.TestUtcNow?.Invoke() ??
-                  await DatabaseTimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-        await using var command = Command(connection, transaction,
-            $"select (select count(*) from {Table("dag_runs")} where state in ('Running','CancellationRequested','IntegrityFault'))," +
-            $"(select count(*) from {Table("dag_runs")} where is_stuck={(sqlServer ? "1" : "true")})," +
-            $"(select coalesce(sum(version),0) from {Table("dag_runs")})," +
-            $"(select count(*) from {Table("dag_runs")})," +
-            $"(select count(*) from {Table("dag_run_subscriptions")} where lease_expires_at>@expiresAt)," +
-            $"(select count(*) from {Table("dag_run_subscriptions")} where lease_expires_at<=@expiresAt)",
-            ("expiresAt", now));
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-            throw new InvalidDataException("Missing DAG pressure projection.");
-        long Number(int index) => Convert.ToInt64(reader.GetValue(index), CultureInfo.InvariantCulture);
-        var events = Number(2);
-        var checkpoints = Number(3);
-        var result = workflow with
-        {
-            ActiveDagRunCount = Number(0), StuckDagRunCount = Number(1), DagRunStreamEventCount = events,
-            DagRunCheckpointCount = checkpoints, DagRunCheckpointLag = 0,
-            ActiveDagObserverCount = Number(4), ExpiredDagObserverCount = Number(5),
-            StreamEventCount = checked(workflow.StreamEventCount + events),
-            CheckpointCount = checked(workflow.CheckpointCount + checkpoints)
-        };
-        await reader.DisposeAsync().ConfigureAwait(false);
-        if (sqlServer) return result;
-        var counts = new Dictionary<(bool Observer, string State), long>();
-        await using var outbox = Command(connection, transaction,
-            "select (kind='dag-run-ready-v1' and recipient_host_id is not null),state,count(*) from orcacore_outbox " +
-            "where kind in ('dag-child-start-v1','dag-child-join-v1','dag-child-cancel-v1','dag-run-ready-v1') " +
-            // Only these four states contribute to a gauge. Let PostgreSQL use
-            // its state index instead of grouping all settled dispatch history.
-            "and state in ('Pending','Retryable','Claimed','Poisoned') " +
-            "group by (kind='dag-run-ready-v1' and recipient_host_id is not null),state");
-        await using var rows = await outbox.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await rows.ReadAsync(cancellationToken).ConfigureAwait(false))
-            counts[(rows.GetBoolean(0), rows.GetString(1))] = rows.GetInt64(2);
-        long Count(bool observer, string state) => counts.GetValueOrDefault((observer, state));
-        return result with
-        {
-            InternalDagPendingCount = Count(false, "Pending"), InternalDagRetryableCount = Count(false, "Retryable"),
-            InternalDagClaimedCount = Count(false, "Claimed"), InternalDagPoisonedCount = Count(false, "Poisoned"),
-            DagObserverPendingCount = Count(true, "Pending"), DagObserverRetryableCount = Count(true, "Retryable"),
-            DagObserverClaimedCount = Count(true, "Claimed"), DagObserverPoisonedCount = Count(true, "Poisoned")
-        };
-    }
-
-    internal async Task RefreshStuckAsync(WorkflowOperatorStatisticsRequest request,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
-        // A PostgreSQL UPDATE creates a new row version even when the value
-        // stays the same. Compare in the statement so both setting and clearing
-        // a flag remain atomic with the original eligibility check.
-        var flag = "case when state in ('Running','CancellationRequested','IntegrityFault') " +
-            $"and last_progress_at<=@cutoff and exists (select 1 from {Table("dag_run_nodes")} n where n.run_id={Table("dag_runs")}.run_id and n.state='Ready') " +
-            $"then {(sqlServer ? "1" : "true")} else {(sqlServer ? "0" : "false")} end";
-        var filter = sqlServer ? "" : $" where is_stuck <> ({flag})";
-        await ExecuteAsync(connection, transaction,
-            $"update {Table("dag_runs")} set is_stuck={flag}{filter}",
-            cancellationToken, ("cutoff", request.ObservedAt.Subtract(request.StuckThreshold))).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-    }
 
     internal async Task<Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch,
         CancellationToken cancellationToken)
@@ -535,6 +464,12 @@ internal sealed class DagRunSqlStore(
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private static byte[] GraphPayload(DagRunSnapshotV1 snapshot) =>
+        JsonSerializer.SerializeToUtf8Bytes(snapshot.Graph, DagRunStoreJsonContext.Default.DagRunGraphV1);
+
+    private static byte[] RunInputPayload(DagRunSnapshotV1 snapshot) =>
+        JsonSerializer.SerializeToUtf8Bytes(snapshot.RunInput, DagRunStoreJsonContext.Default.DagRunValueV1);
+
     private async Task SaveStateAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
         long? beforeVersion, IReadOnlyDictionary<Guid, DagRunLeaseRow> knownRequests,
         IReadOnlySet<Guid> knownOperations,
@@ -559,10 +494,7 @@ internal sealed class DagRunSqlStore(
             ("definitionFingerprint", snapshot.Graph.Definition.Fingerprint),
             ("startKey", snapshot.StartKey.Value),
             ("keyDigest", DagRunStoreRules.Hash(Encoding.UTF8.GetBytes(snapshot.StartKey.Value))),
-            ("graphBytes",
-                JsonSerializer.SerializeToUtf8Bytes(snapshot.Graph, DagRunStoreJsonContext.Default.DagRunGraphV1)),
-            ("inputBytes",
-                JsonSerializer.SerializeToUtf8Bytes(snapshot.RunInput, DagRunStoreJsonContext.Default.DagRunValueV1)),
+            ("graphBytes", GraphPayload(snapshot)), ("inputBytes", RunInputPayload(snapshot)),
             ("createdAt", snapshot.CreatedAt)
         };
         if (beforeVersion is null)
@@ -643,14 +575,14 @@ internal sealed class DagRunSqlStore(
                     if (count == chunk.Length) continue;
                     // Preserve the normal full upsert if an index row is missing.
                     foreach (var ordinal in chunk)
-                        await SaveNodeAsync(connection, transaction, state, ordinal, cancellationToken).ConfigureAwait(false);
+                        await SaveNodeAsync(connection, transaction, state.Snapshot, ordinal, cancellationToken).ConfigureAwait(false);
                 }
                 ordinals = ordinals.Except(ready);
             }
         }
 #endif
         foreach (var ordinal in ordinals)
-            await SaveNodeAsync(connection, transaction, state, ordinal, cancellationToken).ConfigureAwait(false);
+            await SaveNodeAsync(connection, transaction, state.Snapshot, ordinal, cancellationToken).ConfigureAwait(false);
         foreach (var row in state.Requests.Values.ToArray())
         {
             if (knownRequests.TryGetValue(row.RequestId, out var original) && original == row) continue;
@@ -710,15 +642,17 @@ internal sealed class DagRunSqlStore(
         }
     }
 
-    private async Task SaveNodeAsync(DbConnection connection, DbTransaction transaction, DagRunStoredState state,
-        int ordinal,
-        CancellationToken cancellationToken)
+    private const string NodeColumns =
+        "node_id,binding_payload,dependencies_payload,state,child_id,input_present,input_bytes,input_contract,input_codec,input_fingerprint," +
+        "output_present,output_bytes,output_contract,output_codec,output_fingerprint,failure_code,ready_at,started_at,completed_at";
+
+    private static (string Name, object? Value)[] NodeParameters(DagRunSnapshotV1 snapshot, int ordinal)
     {
-        var node = state.Snapshot.Nodes[ordinal];
-        var definition = state.Snapshot.Graph.Nodes[ordinal];
-        var args = new (string, object?)[]
+        var node = snapshot.Nodes[ordinal];
+        var definition = snapshot.Graph.Nodes[ordinal];
+        return new (string, object?)[]
         {
-            ("runId", state.Snapshot.RunId), ("ordinal", ordinal), ("nodeId", definition.NodeId),
+            ("runId", snapshot.RunId), ("ordinal", ordinal), ("nodeId", definition.NodeId),
             ("bindingBytes",
                 JsonSerializer.SerializeToUtf8Bytes(definition.Workflow,
                     DagRunStoreJsonContext.Default.DagRunBindingV1)),
@@ -735,9 +669,14 @@ internal sealed class DagRunSqlStore(
             ("failureCode", node.FailureCode), ("readyAt", node.ReadyAt), ("startedAt", node.StartedAt),
             ("completedAt", node.CompletedAt)
         };
-        var columns =
-            "node_id,binding_payload,dependencies_payload,state,child_id,input_present,input_bytes,input_contract,input_codec,input_fingerprint," +
-            "output_present,output_bytes,output_contract,output_codec,output_fingerprint,failure_code,ready_at,started_at,completed_at";
+    }
+
+    private async Task SaveNodeAsync(DbConnection connection, DbTransaction transaction, DagRunSnapshotV1 snapshot,
+        int ordinal,
+        CancellationToken cancellationToken)
+    {
+        var args = NodeParameters(snapshot, ordinal);
+        const string columns = NodeColumns;
         var values =
             "@nodeId,@bindingBytes,@dependenciesBytes,@state,@childId,@inputPresent,@inputBytes,@inputContract,@inputCodec,@inputFingerprint," +
             "@outputPresent,@outputBytes,@outputContract,@outputCodec,@outputFingerprint,@failureCode,@readyAt,@startedAt,@completedAt";

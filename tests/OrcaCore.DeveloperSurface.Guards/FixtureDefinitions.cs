@@ -110,6 +110,36 @@ internal static class OpenSpec24History
         ReadAmendments("protected-lifecycle-canonical.json",
             "e60b8ac20c095e0a0ce31bec93768c4455cb7c9bea271d0558f1b09c629e3636"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> PreRcDocumentation = new(() =>
+        ReadAmendments("pre-rc-documentation-canonical.json",
+            "3756b4f9740d85d694a6a465a7d6302ee7840349d5df6763f78b375c2532beb4"));
+
+    internal static void VerifyPreRcDocumentation()
+    {
+        foreach (var path in PreRcDocumentation.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
+    private static readonly Lazy<Dictionary<string, Amendment>> DurableGroupingAndHostPolicy = new(() =>
+        ReadAmendments("durable-grouping-host-policy-canonical.json",
+            "2aa2972aa0c01d24cb036313d6b5c23fcc818af7d6d2f334c8720373b04e1f7e"));
+
+    internal static void VerifyDurableGroupingAndHostPolicy()
+    {
+        foreach (var path in DurableGroupingAndHostPolicy.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
+    private static readonly Lazy<Dictionary<string, Amendment>> LocalExecutionAndDagReplay = new(() =>
+        ReadAmendments("local-execution-dag-replay-canonical.json",
+            "f302dde2e714f8b797aa7a6755c702915b95b3088572f6778adda8b12bb9b819"));
+
+    internal static void VerifyLocalExecutionAndDagReplay()
+    {
+        foreach (var path in LocalExecutionAndDagReplay.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     private static Dictionary<string, Amendment> ReadAmendments(string file, string hash)
     {
         var name = $"tests/OrcaCore.DeveloperSurface.Guards/Fixtures/{file}";
@@ -133,7 +163,10 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(ProtectedLifecycle.Value, path, live);
+        var reviewed = Revert(PreRcDocumentation.Value, path, live);
+        reviewed = Revert(DurableGroupingAndHostPolicy.Value, path, reviewed);
+        reviewed = Revert(LocalExecutionAndDagReplay.Value, path, reviewed);
+        reviewed = Revert(ProtectedLifecycle.Value, path, reviewed);
         reviewed = Revert(StrictScenarios.Value, path, reviewed);
         reviewed = Revert(SubscriptionTimeout.Value, path, reviewed);
         reviewed = Revert(DeadLetters.Value, path, reviewed);
@@ -144,7 +177,10 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
-        ProtectedLifecycle.Value.ContainsKey(path) || StrictScenarios.Value.ContainsKey(path) ||
+        PreRcDocumentation.Value.ContainsKey(path) ||
+        DurableGroupingAndHostPolicy.Value.ContainsKey(path) || LocalExecutionAndDagReplay.Value.ContainsKey(path) ||
+        ProtectedLifecycle.Value.ContainsKey(path) ||
+        StrictScenarios.Value.ContainsKey(path) ||
         SubscriptionTimeout.Value.ContainsKey(path) ||
         DeadLetters.Value.ContainsKey(path) ||
         TypedEvents.Value.ContainsKey(path) || Amendments.Value.ContainsKey(path);

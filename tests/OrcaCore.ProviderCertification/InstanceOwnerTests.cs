@@ -77,6 +77,7 @@ public sealed class InMemoryInstanceOwnerTests
 
     [Fact]
     [Trait("AC", "AC-650")]
+    [Trait("AC", "AC-506")]
     public async Task SharedDevelopmentStoreRejectsOldOwner()
     {
         using var provider = InMemoryProviderPorts.Create();

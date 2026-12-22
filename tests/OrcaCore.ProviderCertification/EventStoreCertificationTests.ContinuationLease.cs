@@ -135,7 +135,7 @@ public abstract partial class EventStoreCertificationTests
         var expiredClaims = await fixture.OutboxStore.ClaimAsync(LeaseRequest(fixture, 10) with { MaxCount = 100 }, token);
         expiredClaims.Should().NotBeEmpty().And.OnlyContain(record => record.DispatchAttempt == 1);
 
-        // B's group contains reclaimed records at attempt 2 and a fresh record at attempt 1.
+        // B receives both expired records and a fresh record with a different attempt number.
         var fresh = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, expiredClaims[0].Payload);
         var injected = new ProviderCommitBatch
         {
@@ -151,13 +151,31 @@ public abstract partial class EventStoreCertificationTests
         var replacement = Host(fixture, new DurableDriverBudget(20, TimeSpan.FromSeconds(30)), definition);
         var pump = new DurableContinuationPump(fixture.OutboxStore, replacement, processor);
         var request = LeaseRequest(fixture, 15) with { MaxCount = 100 };
-        (await pump.PumpOnceAsync(request, token)).Should().Be(expiredClaims.Count + 1);
+        // This direct host has no capability snapshot, so the compatibility path
+        // processes a single row per instance and releases any siblings.
+        replacement.Capabilities.Should().BeNull();
+        var remaining = expiredClaims.Select(row => row.OutboxRecordId).Append(fresh.OutboxRecordId).ToHashSet();
+        for (var visit = 0; visit < request.MaxCount && remaining.Count != 0; visit++)
+        {
+            (await pump.PumpOnceAsync(request, token)).Should().Be(1);
+            foreach (var id in remaining.ToArray())
+            {
+                if ((await fixture.OutboxStore.GetStateAsync(id, token)).Value == OutboxRecordState.Dispatched)
+                    remaining.Remove(id);
+            }
+        }
+        remaining.Should().BeEmpty();
         (await fixture.OutboxStore.GetStateAsync(fresh.OutboxRecordId, token)).Value.Should().Be(OutboxRecordState.Dispatched);
         var completed = await fixture.EventStore.LoadTailAsync(stream, StreamVersion.Empty, token);
         completed.OfType<WorkflowCompletedEvent>().Should().ContainSingle();
 
         // Drain signals created by the drive to isolate the subsequent poll of A's record.
-        await pump.PumpOnceAsync(request, token);
+        for (var visit = 0; visit < request.MaxCount; visit++)
+        {
+            var count = await pump.PumpOnceAsync(request, token);
+            if (count == 0) break;
+            count.Should().Be(1);
+        }
         (await pump.PumpOnceAsync(request, token)).Should().Be(0);
         var staleId = expiredClaims[0].OutboxRecordId;
         (await fixture.OutboxStore.GetStateAsync(staleId, token)).Value.Should().Be(OutboxRecordState.Dispatched);

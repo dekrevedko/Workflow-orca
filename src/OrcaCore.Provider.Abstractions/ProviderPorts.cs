@@ -697,7 +697,11 @@ public sealed record OutboxClaimRequest(
     DateTimeOffset ClaimedAt,
     TimeSpan LeaseDuration)
 {
+    // Compatibility overloads without an explicit lease do not inherit hosted lane policy.
+    internal static TimeSpan DirectLeaseDuration { get; } = TimeSpan.FromMinutes(5);
+
     internal WorkerCapabilities? Capabilities { get; init; }
+    [JsonIgnore] internal ContinuationClaimBudget? Grouping { get; init; }
     public Guid? RecipientHostId { get; init; }
 
     /// <summary>

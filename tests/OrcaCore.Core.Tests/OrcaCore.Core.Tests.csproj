@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Use the building SDK's parser to exclude disabled tests, comments and string fixtures. -->
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+    <Compile Include="../../scripts/verification/TestSourceOwnership.cs" Link="TestSourceOwnership.cs" />
     <Compile Remove="Building\DagBuilderTests.cs" />
     <Compile Remove="Building\PartitionerTests.cs" />
     <Compile Remove="Building\SagaBuilderTests.cs" />

@@ -17,7 +17,7 @@ internal sealed class DurableDefinitionRegistry
     internal DurableContractBindings? Contracts { get; init; }
     internal string? Partition { get; init; }
     internal string? WorkflowEventDestination { get; init; }
-    internal int WorkflowEventFailureLimit { get; init; } = 5;
+    internal int WorkflowEventFailureLimit { get; init; } = Outbox.DurableWorkflowOutboundEventCodec.DefaultFailureLimit;
     internal global::OrcaCore.Abstractions.Providers.WorkerCapabilities? Capabilities
     {
         get
@@ -245,9 +245,6 @@ internal sealed class DurableDefinitionRegistry
     }
 
     internal void EnsureInstalled() => _ = InstalledDefinitions;
-
-    internal bool OwnsDefinition(DefinitionId definitionId) =>
-        InstalledDefinitions.Keys.Any(key => key.DefinitionId.Equals(definitionId));
 
     internal CompiledWorkflowPlan? ResolvePlan(DefinitionId id, DefinitionVersion version) =>
         TryVerified(new(id, version), out var definition) ? definition.Plan : null;

@@ -8,7 +8,7 @@ $revision=Assert-EphemeralRepositoryClean $repo
 $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,$repo))
 $registry=(& python (Join-Path $repo 'verification/tla/durable-coverage/probes/ownership_inventory.py') --suites D03) | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw 'Current suite inventory validation failed.' }
-$expectedSuites=@{InMemory=26;PostgreSQL=20;SQLServer=20;Recovery=35}
+$expectedSuites=@{InMemory=26;PostgreSQL=20;SQLServer=20;Recovery=39}
 if ($registry.schemaVersion -ne 1 -or @($registry.suites).Count -ne 4 -or @($registry.suites.id | Sort-Object -Unique).Count -ne 4) { throw 'Exact four-suite runtime registry required.' }
 foreach($suite in $registry.suites){if(!$expectedSuites.ContainsKey([string]$suite.id) -or $expectedSuites[$suite.id] -ne $suite.count){throw 'Unknown/changed required backend or case count'}}
 $commands=@();$results=@()

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using OrcaCore.Internal;
 
 namespace OrcaCore;
@@ -506,17 +505,4 @@ public sealed class WorkflowOutputUnavailableException : OrcaCoreException
 
     public WorkflowInstanceStatus Status { get; }
     public WorkflowFailure? Failure { get; }
-}
-
-internal static class WorkflowPayloadFingerprint
-{
-    internal static PayloadFingerprint Create<T>(T value)
-    {
-        var bytes = FixedWorkflowValueCodec.Serialize(value, typeof(T));
-        var digest = Convert.ToHexString(SHA256.HashData(bytes));
-        return (PayloadFingerprint)typeof(PayloadFingerprint)
-            .GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-            .Single()
-            .Invoke([digest]);
-    }
 }

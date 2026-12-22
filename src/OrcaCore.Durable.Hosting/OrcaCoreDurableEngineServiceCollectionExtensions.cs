@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using OrcaCore.Abstractions.Diagnostics;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Ids;
@@ -85,7 +85,22 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
                 provider.GetRequiredService<ScopedReservationPromotionQueue>(), ResolveAuthority(provider)));
         services.Replace(ServiceDescriptor.Singleton<IResourcePoolStore>(provider =>
             provider.GetRequiredService<SerializedResourceGovernanceAggregate>()));
-        services.AddOptions<DurableHostedServiceOptions>();
+        // Seed first, including before any pre-existing internal configure delegates.
+        // Startup validation must see conflicting overrides regardless of their order.
+        services.Insert(0, ServiceDescriptor.Singleton<IConfigureOptions<DurableHostedServiceOptions>>(
+            new ConfigureOptions<DurableHostedServiceOptions>(value =>
+            {
+                value.Policy = copied.OperatingPolicy;
+                value.Grouping = copied.Grouping;
+            })));
+        services.AddOptions<DurableHostedServiceOptions>()
+            .Validate(value => value.Matches(copied), "Hosted settings must match the registered worker.");
+        // ValidateOnStart normally resolves IOptionsMonitor. Resolve the exact
+        // service input once, including any direct IOptions replacement.
+        services.AddOptions<WorkerStartup>()
+            .Validate<IOptions<DurableHostedServiceOptions>>((_, actual) => actual.Value.Matches(copied),
+                "Injected hosted settings must match the registered worker.")
+            .ValidateOnStart();
         services.TryAddSingleton(provider =>
             new DurableDefinitionRegistry(copied.StructuredExecution, provider)
             {
@@ -102,7 +117,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<DurableDefinitionRegistry>(),
             provider.GetRequiredService<TimeProvider>(),
-            DurableDriverBudget.Default,
+            new DurableDriverBudget(copied.OperatingPolicy.MaxCommandsPerSegment, copied.OperatingPolicy.MaxSegmentDuration),
             provider.GetRequiredService<IWorkflowProjectionStore>(),
             provider.GetService<IDurableDriverObserver>()));
         services.TryAddSingleton(provider =>
@@ -133,12 +148,18 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
         services.TryAddSingleton(provider => new DurableInboxContinuationPump(
             provider.GetRequiredService<IWorkflowInboxStore>(),
             provider.GetRequiredService<IWorkflowProjectionStore>(),
-            provider.GetRequiredService<DurableWorkflowRuntime>()));
+            provider.GetRequiredService<DurableWorkflowRuntime>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<DurableContinuationWake>();
         services.TryAddSingleton(provider => new DurableContinuationPump(
             provider.GetRequiredService<IWorkflowOutboxStore>(),
             provider.GetRequiredService<DurableWorkflowRuntime>(),
             provider.GetRequiredService<DurableCommandProcessor>(),
             provider.GetRequiredService<TimeProvider>(),
+            maxDriveAttemptsBeforePark: copied.OperatingPolicy.ContinuationMaxDriveAttemptsBeforePark,
+            initialFailureBackoff: copied.OperatingPolicy.ContinuationInitialFailureBackoff,
+            maxDegreeOfParallelism: copied.Grouping.ContinuationWorkerConcurrency,
+            grouping: copied.Grouping,
             observer: provider.GetService<IDurableDriverObserver>(),
             inboxStore: provider.GetRequiredService<IWorkflowInboxStore>()));
         services.TryAddSingleton<IDurableResourcePoolManagement>(provider =>
@@ -247,6 +268,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             provider.GetService<IResourcePoolStore>())
         {
             Partition = partition,
+            ContinuationWake = provider.GetService<DurableContinuationWake>(),
             // An event-store decorator must not silently disable distributed fencing.
             AuthorityPort = ResolveAuthority(provider)
         });
@@ -392,10 +414,14 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             $"OrcaCore durable role '{existing.Role}' is already registered; '{requestedRole}' cannot be combined with it.");
     }
 
+    private sealed class WorkerStartup;
+
     private static bool SameProfile(ValidatedDurableEngineHostOptions? left, ValidatedDurableEngineHostOptions? right)
     {
         if (left is null || right is null) return left is null && right is null;
-        return left.StructuredExecution.MaxConcurrentExecutionPathsPerInstance == right.StructuredExecution.MaxConcurrentExecutionPathsPerInstance &&
+        return left.WorkflowEventFailureLimit == right.WorkflowEventFailureLimit &&
+            left.Grouping == right.Grouping && left.OperatingPolicy == right.OperatingPolicy &&
+            left.StructuredExecution.MaxConcurrentExecutionPathsPerInstance == right.StructuredExecution.MaxConcurrentExecutionPathsPerInstance &&
             string.Equals(left.PartitionId.Value, right.PartitionId.Value, StringComparison.Ordinal) &&
             left.StructuredExecution.StepThrottles.Count == right.StructuredExecution.StepThrottles.Count &&
             left.StructuredExecution.StepThrottles.All(throttle => right.StructuredExecution.StepThrottles.Any(candidate =>

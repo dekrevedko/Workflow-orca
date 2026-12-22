@@ -277,6 +277,7 @@ public static partial class PromotionRecoveryCertification
         private readonly ConcurrentDictionary<OutboxRecordId, TaskCompletionSource> dispatched = new();
         internal IWorkflowOutboxStore Inner => inner;
         internal ConcurrentQueue<OutboxWrite> Claims { get; } = new();
+        internal ConcurrentQueue<(OutboxRecordId Id, int Attempt, bool Ok)> Releases { get; } = new();
         internal ConcurrentDictionary<OutboxRecordId, long> ClaimSequences { get; } = new();
         internal ConcurrentQueue<(OutboxRecordId Id, int Attempt, OutboxRecordState State, bool Ok)> Marks { get; } = new();
 
@@ -306,7 +307,14 @@ public static partial class PromotionRecoveryCertification
 
         public Task<bool> MarkPoisonedAsync(OutboxRecordId id, int attempt, string code, string? detail, CancellationToken token) =>
             inner.MarkPoisonedAsync(id, attempt, code, detail, token);
-        public Task<bool> ReleaseAsync(OutboxRecordId id, int attempt, CancellationToken token) => inner.ReleaseAsync(id, attempt, token);
+        public async Task<bool> ReleaseAsync(OutboxRecordId id, int attempt, CancellationToken token)
+        {
+            var ok = await inner.ReleaseAsync(id, attempt, token);
+            Releases.Enqueue((id, attempt, ok));
+            log.Write("continue-release", new { id, attempt, ok });
+            return ok;
+        }
+
         public Task<Option<OutboxRecordState>> GetStateAsync(OutboxRecordId id, CancellationToken token) => inner.GetStateAsync(id, token);
         public Task<Option<OutboxDispatchSnapshot>> GetDispatchSnapshotAsync(OutboxRecordId id, CancellationToken token) =>
             inner.GetDispatchSnapshotAsync(id, token);

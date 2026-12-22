@@ -1,5 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.ProviderCertification;
 using OrcaCore.TestSupport;
 using Testcontainers.PostgreSql;
@@ -10,6 +13,141 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 [Trait(Traits.Container, "PostgreSql")]
 public sealed class PostgreSqlWorkerSelectionTests
 {
+    [Fact]
+    [Trait("AC", "AC-684")]
+    public async Task GroupedContinuations_HonorWorkerAndRecordLimitsAcrossRoots()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await database.StartAsync(token);
+        ServiceProvider Build() => new ServiceCollection()
+            .AddOrcaCorePostgreSqlDurableProvider(new(database.GetConnectionString(), "public")).BuildServiceProvider();
+        await using var first = Build();
+        await using var second = Build();
+        await GroupedContinuationCertification.VerifyAsync(first, second, token);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("AC", "AC-684")]
+    public async Task GroupedContinuations_SkipMismatchedTargetsAndLockedKeysBeforeLimiting(bool groupedFirst)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await database.StartAsync(token);
+        await using var host = new ServiceCollection()
+            .AddOrcaCorePostgreSqlDurableProvider(new(database.GetConnectionString(), "public")).BuildServiceProvider();
+        var store = host.GetRequiredService<IWorkflowOutboxStore>();
+        var events = host.GetRequiredService<IWorkflowEventStore>();
+        const string execution = "plan/v1";
+        OutboxClaimRequest Request(bool grouped) =>
+            GroupedContinuationProbe.Request(host, execution, 1, 1, 2, 2, grouped, "billing");
+
+        var initial = Request(groupedFirst);
+        var other = Request(!groupedFirst);
+        async Task<OutboxWrite[]> SeedAsync(int count)
+        {
+            var id = InstanceId.Parse(Guid.CreateVersion7().ToString());
+            var rows = Enumerable.Range(0, count)
+                .Select(_ => new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1])).ToArray();
+            Assert.True((await events.AppendAsync(GroupedContinuationProbe.Batch(id, execution, rows), token)).IsSuccess);
+            return rows;
+        }
+
+        var mismatch = (await SeedAsync(1))[0];
+        var locked = await SeedAsync(2);
+        var ready = await SeedAsync(4);
+        await using var db = new NpgsqlConnection(database.GetConnectionString());
+        await db.OpenAsync(token);
+        // Reproduce retained data that a current append rejects. Both targets
+        // have supported activations, so a capability check alone cannot help.
+        await using (var inject = new NpgsqlCommand(
+            """
+            update orcacore_outbox set worker_instance_id =
+                (select instance_id from orcacore_outbox where outbox_record_id = @ready)
+            where outbox_record_id = @mismatch;
+            update orcacore_outbox set state = 'Retryable', retry_not_before = now() + interval '1 day'
+            where outbox_record_id = @later;
+            update orcacore_outbox set bound_destination = 'other' where outbox_record_id = @foreign;
+            """, db))
+        {
+            inject.Parameters.AddWithValue("mismatch", mismatch.OutboxRecordId.Value);
+            inject.Parameters.AddWithValue("ready", ready[0].OutboxRecordId.Value);
+            inject.Parameters.AddWithValue("later", ready[1].OutboxRecordId.Value);
+            inject.Parameters.AddWithValue("foreign", ready[2].OutboxRecordId.Value);
+            await inject.ExecuteNonQueryAsync(token);
+        }
+
+        await using (var tx = await db.BeginTransactionAsync(token))
+        {
+            await using var hold = new NpgsqlCommand(
+                "select outbox_record_id from orcacore_outbox where outbox_record_id = @head for update", db, tx);
+            hold.Parameters.AddWithValue("head", locked[0].OutboxRecordId.Value);
+            Assert.Equal(locked[0].OutboxRecordId.Value, await hold.ExecuteScalarAsync(token));
+            var selected = await store.ClaimAsync(initial, token);
+            Assert.Equal(2, selected.Count);
+            Assert.Contains(selected, row => row.OutboxRecordId == ready[0].OutboxRecordId);
+            Assert.Contains(selected, row => row.OutboxRecordId == ready[3].OutboxRecordId);
+            await tx.RollbackAsync(token);
+        }
+
+        var afterUnlock = await store.ClaimAsync(other, token);
+        Assert.Equal(2, afterUnlock.Count);
+        Assert.All(locked, expected => Assert.Contains(afterUnlock, row => row.OutboxRecordId == expected.OutboxRecordId));
+        Assert.Empty(await store.ClaimAsync(initial, token));
+        Assert.Equal(OutboxRecordState.Pending, (await store.GetStateAsync(mismatch.OutboxRecordId, token)).Value);
+        Assert.Equal(OutboxRecordState.Retryable, (await store.GetStateAsync(ready[1].OutboxRecordId, token)).Value);
+        Assert.Equal(OutboxRecordState.Pending, (await store.GetStateAsync(ready[2].OutboxRecordId, token)).Value);
+        await GroupedContinuationProbe.AssertMismatchAsync(host, execution, token);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-684")]
+    public async Task GroupedContinuations_RepairAnUntaggedWakeOnlyFromCommittedProof()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await database.StartAsync(token);
+        await using var host = new ServiceCollection()
+            .AddOrcaCorePostgreSqlDurableProvider(new(database.GetConnectionString(), "public")).BuildServiceProvider();
+        var store = host.GetRequiredService<IWorkflowOutboxStore>();
+        var events = host.GetRequiredService<IWorkflowEventStore>();
+        var definition = DefinitionId.New();
+        var execution = $"{definition.Value:N}/1/plan/digest";
+        var request = GroupedContinuationProbe.Request(host, execution, 1, 1, 2, 2);
+        var unproven = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1]);
+        var wake = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1]);
+        var id = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        var start = new WorkflowStartedEvent
+        {
+            InstanceId = id, DefinitionId = definition, DefinitionVersion = DefinitionVersion.Initial,
+            EventId = EventId.Create(Guid.CreateVersion7().ToString()), CommandId = CommandId.New(),
+            CausationId = CausationId.New(), OccurredAt = DateTimeOffset.UtcNow,
+            DefinitionFingerprint = "plan", ContractDigest = "digest"
+        };
+        Assert.True((await events.AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new(InstanceId.Parse(Guid.CreateVersion7().ToString())), ExpectedVersion = StreamVersion.Empty,
+            OutboxRecords = [unproven]
+        }, token)).IsSuccess);
+        Assert.True((await events.AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new(id), ExpectedVersion = StreamVersion.Empty, Events = [start], OutboxRecords = [wake]
+        }, token)).IsSuccess);
+
+        var other = GroupedContinuationProbe.Request(host, "unsupported", 1, 1, 2, 2, grouped: false);
+        Assert.Empty(await store.ClaimAsync(other, token));
+        Assert.Equal(wake.OutboxRecordId, Assert.Single(await store.ClaimAsync(request, token)).OutboxRecordId);
+        Assert.Equal(OutboxRecordState.Pending, (await store.GetStateAsync(unproven.OutboxRecordId, token)).Value);
+    }
+
     [Fact]
     public async Task WorkerSelection_FiltersBeforeClaimAndPreservesControlRecovery()
     {

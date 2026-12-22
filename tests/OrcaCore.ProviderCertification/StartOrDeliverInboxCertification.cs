@@ -43,6 +43,26 @@ public static class StartOrDeliverInboxCertification
 
         var duplicate = await fixture.InboxStore.AcceptStartOrDeliverAsync(firstAcceptance, cancellationToken);
         duplicate.Disposition.Should().Be(InboxAcceptanceCommitDisposition.Duplicate);
+        duplicate.Record!.AcceptanceSequence.Should().Be(restored.AcceptanceSequence);
+
+        // A reused event identity takes precedence over an incompatible start key binding.
+        var newerVersion = new DefinitionVersion(3);
+        var changedVersion = firstEvent with { Route = firstEvent.Route with { DefinitionVersion = newerVersion } };
+        var collision = await fixture.InboxStore.AcceptStartOrDeliverAsync(
+            Acceptance(changedVersion, "start-event-v3", inputFingerprint), cancellationToken);
+        collision.Disposition.Should().Be(InboxAcceptanceCommitDisposition.Conflict);
+        collision.StartConflict.Should().BeNull();
+        collision.Record!.AcceptanceSequence.Should().Be(restored.AcceptanceSequence);
+        collision.Record.EnvelopeFingerprint.Should().Be(restored.EnvelopeFingerprint);
+        collision.Record.Envelope!.Route.DefinitionVersion.Should().Be(definitionVersion);
+
+        var freshId = EventId.Create(Guid.CreateVersion7().ToString());
+        var versionConflict = await fixture.InboxStore.AcceptStartOrDeliverAsync(
+            Acceptance(changedVersion with { EventId = freshId }, "fresh-event-v3", inputFingerprint), cancellationToken);
+        versionConflict.Disposition.Should().Be(InboxAcceptanceCommitDisposition.StartConflict);
+        versionConflict.StartConflict.Should().Be(new InboxStartBindingConflict(
+            definitionId, definitionVersion, null, inputFingerprint, definitionId, newerVersion, inputFingerprint));
+        (await fixture.InboxStore.GetByEventIdAsync(freshId, cancellationToken)).HasValue.Should().BeFalse();
 
         var secondEvent = Envelope(
             EventId.Create(Guid.CreateVersion7().ToString()),
@@ -123,6 +143,19 @@ public static class StartOrDeliverInboxCertification
         (await fixture.InboxStore.GetByEventIdAsync(differentSchema.EventId, cancellationToken)).HasValue.Should().BeFalse();
         materializedIntent.Value.InstanceId.Should().Be(instanceId);
         materializedIntent.Value.DefinitionFingerprint.Should().Be("definition-fingerprint");
+        var otherDefinition = DefinitionId.New();
+        var wrongOwner = firstEvent with
+        {
+            EventId = freshId,
+            Route = firstEvent.Route with { DefinitionId = otherDefinition }
+        };
+        var ownerConflict = await fixture.InboxStore.AcceptStartOrDeliverAsync(
+            Acceptance(wrongOwner, "other-definition", inputFingerprint), cancellationToken);
+        ownerConflict.Disposition.Should().Be(InboxAcceptanceCommitDisposition.StartConflict);
+        ownerConflict.StartConflict.Should().Be(new InboxStartBindingConflict(
+            definitionId, definitionVersion, "definition-fingerprint", inputFingerprint,
+            otherDefinition, definitionVersion, inputFingerprint));
+        (await fixture.InboxStore.GetByEventIdAsync(freshId, cancellationToken)).HasValue.Should().BeFalse();
         foreach (var eventId in new[] { firstEvent.EventId, secondEvent.EventId })
         {
             var target = await fixture.InboxStore.GetAsync(instanceId, eventId, cancellationToken);
@@ -132,7 +165,7 @@ public static class StartOrDeliverInboxCertification
         }
 
         var postStartEvent = Envelope(
-            EventId.Create(Guid.CreateVersion7().ToString()),
+            freshId,
             definitionId,
             definitionVersion,
             startKey,
@@ -183,6 +216,14 @@ public static class StartOrDeliverInboxCertification
             .Value.State.Should().Be(InboxStartIntentState.Poisoned);
         (await fixture.InboxStore.GetByEventIdAsync(poisonEvent.EventId, cancellationToken))
             .Value.State.Should().Be(InboxRecordState.Poisoned);
+        var retryId = EventId.Create(Guid.CreateVersion7().ToString());
+        var retry = await fixture.InboxStore.AcceptStartOrDeliverAsync(
+            Acceptance(poisonEvent with { EventId = retryId }, "retry-poison", Convert.ToHexString(SHA256.HashData(poisonInput))),
+            cancellationToken);
+        retry.Disposition.Should().Be(InboxAcceptanceCommitDisposition.StartConflict);
+        (await fixture.InboxStore.GetByEventIdAsync(retryId, cancellationToken)).HasValue.Should().BeFalse();
+        (await fixture.InboxStore.GetStartIntentAsync(poisonKey, cancellationToken))
+            .Value.State.Should().Be(InboxStartIntentState.Poisoned);
 
         await CertifyConcurrentReservationAsync(fixture, cancellationToken);
     }

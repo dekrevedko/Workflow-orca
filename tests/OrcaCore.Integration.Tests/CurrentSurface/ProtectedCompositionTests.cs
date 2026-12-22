@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
@@ -93,12 +94,26 @@ public sealed class ProtectedCompositionTests
         await host.StartAsync(ct);
         var definition = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var key = StartIdempotencyKey.Create("duplicate-wait");
-        await Assert.ThrowsAsync<AmbiguousWaitRegistrationException>(async () =>
-            await definition.StartOrGetAsync(0, key, ct));
+        // The retry consumes the creating visit's dispatch budget. A later visit then
+        // rejects the duplicate. Without a retry the creator observes the rejection inline.
+        if (!uncertain)
+            await Assert.ThrowsAsync<AmbiguousWaitRegistrationException>(async () =>
+                await definition.StartOrGetAsync(0, key, ct));
         var run = (await definition.StartOrGetAsync(0, key, ct)).GetHandleOrThrow();
+        var error = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () =>
+            await run.WaitForOutputAsync(ct));
+        Assert.Equal("WF-WAIT-AMBIGUOUS", error.Failure?.Code);
         var terminal = await run.GetSnapshotAsync(ct);
         Assert.Equal(WorkflowInstanceStatus.Failed, terminal.Status);
         Assert.Empty(terminal.ActiveWaits);
+        var replay = (await definition.StartOrGetAsync(0, key, ct)).GetHandleOrThrow();
+        Assert.Equal(run.InstanceId, replay.InstanceId);
+        var store = host.Services.GetRequiredService<IWorkflowEventStore>();
+        var history = await store.LoadTailAsync(new WorkflowStreamId(run.InstanceId), StreamVersion.Empty, ct);
+        var wait = Assert.Single(history.OfType<WorkflowWaitRegisteredEvent>());
+        Assert.Equal(Gate.EventName.Value, wait.EventName);
+        Assert.Equal(Key, wait.CorrelationId);
+        Assert.Equal(WorkflowInstanceStatus.Failed, Assert.Single(history.OfType<WorkflowTerminalEvent>()).Status);
         await CheckPools(host, uncertain ? 1 : 0, ct);
         if (uncertain)
         {

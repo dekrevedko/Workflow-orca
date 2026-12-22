@@ -290,6 +290,11 @@ Closed are distinct from later Stopping cancellation/join.
   [DU-041]
 - **AC-308** *Durable inspection without payload* — Operators query instances by status,
   definition, version, and wait state from durable metadata only. [DU-070]
+  **Partial verification.** The [cold recovery test](../../tests/OrcaCore.Integration.Tests/CurrentSurface/ColdRecoveryTests.cs)
+  finds active waits by definition, event name, event contract version and correlation.
+  It checks status and workflow definition version on the returned metadata. The
+  [projection store](../../src/OrcaCore.Provider.Abstractions/ProviderPorts.cs) still lacks
+  instance filters for status and workflow definition version. Full AC-308 remains open.
 - **AC-309** *Concurrent durable resume serializes* — **[provider]** Racing resume attempts
   on a durable instance produce exactly one committed outcome. [DU-022]
 - **AC-310** *Outbox dispatches after commit and preserves kind isolation* — **[provider]** No
@@ -764,6 +769,17 @@ either criterion.
   the local wait rather than the DAG or children. Fault status derivation and stored-input
   verification are exercised after a real process restart. [CR-016, MG-005]
 
+### Durable DAG implementation status
+
+The [DAG tasks](../../openspec/changes/admit-durable-dag-run-progression/tasks.md) record completion
+through 3.2, and [Task 8.6](../../openspec/changes/reshape-developer-facing-interfaces/tasks.md) covers
+the [public run handles](../../src/OrcaCore.Dag/DagFacade.cs). The
+[qualification report](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
+identifies the exact checkout and scenarios tested. Release qualification of the current branch remains separate.
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -779,6 +795,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Ephemeral native support (AC-563–574; source-qualified, release pending)
 
@@ -931,3 +949,26 @@ Each assertion remains a source/package/native obligation, with both retention m
 - **AC-673** Gate admission and parent entry with competing workers. Record intent, workflow version, receipt or quarantine version, token and every ticket before consumption. Prove definite release or committed quarantine on separate schedules. Reject late transfer, duplicate business effect or duplicate release. Require one entry in uninterrupted success. Permit authorized non-overlapping retries after timeout with the same StepOperationId and original group. Verify one posting receipt in both schedules. Race immediate FIFO promotion and lost replies. Race two tokens for one confirmation ID in both orders, including a crash before acceptance, a fresh request for the loser and interruption after release before tombstone. No scanner may invent confirmation. [PR-082, #138]
 - **AC-674** Exercise both joins with blocked branches and items, one path and a separate one-slot test. Preserve a single failure directly and aggregate multiple failures in authored order for WhenAll. Compare WhenAllOutcomes with reverse completion. During takeover with two slots let B return and C start while A remains blocked. Keep the join pending. Prove slot conservation, ordered outcomes, ancestor suppression, no automatic sibling cancellation, no dependent reacquisition before confirmed release and no rollover across outstanding obligations. Confirm on both sides of registration and restart. Prove atomic child notice, node limit accounting and idempotent DAG join. [CP-034]
 - **AC-675** Race cancellation, termination and deadline before and after final election. Interrupt each settlement commit. Inject partial or conflicting evidence, stale same-version owners, delayed returns and repair during pending failure. Prove no invented winner, no hot loop, bounded diagnostics, audit, surviving wakes and recovery on restored valid evidence. Recover after repeated pre-write timeouts with intact ownership and no receipt. Keep contradictions blocked. Restore backups immediately before and after release. Reject old writers, late old-store receipts and substituted incarnations on each relational provider. [DR-082, MG-083, OB-092, PR-082]
+
+## Continuation scheduling and DAG projection recovery
+
+- **AC-676** Exercise the same delayed retry and zero-delay admission through ordinary and recovered paths with a blocked sibling and a free slot. Assert entry before sibling release when eligible, one winning result, exact physical attempt sequence and identity, and no entry after an expired deadline or winning cancellation.
+- **AC-677** Saturate and release the worker budget with duplicate keys, a hot key, recovery and unrelated work. Assert bounded prefetch, fairness, no unresolved unowned claims, unchanged business failure budgets for scheduling and serviceable controls through stop and shutdown.
+- **AC-678** With a healthy owner, lose, duplicate and flood local signals. Assert no extra entry or delivery acknowledgement due solely to a wake. Separately crash before and after possible physical entry. Require compatible takeover without peer connectivity. For permitted recovery redispatch preserve the operation, ordinal, deadline and failure budget, require a fresh physical identity and CR-081 protection, reject stale commits and permit at most one winning outcome. Keep independent-instance progress and the existing Ephemeral and DAG controls.
+- **AC-679** Compare a fold of complete v1 run histories against canonical checkpoint bytes and all node fields. Include multiple records per operation, missing middle and suffix, operation mismatch, unsupported records, nullable outputs, cancellation and integrity faults. Reject unverifiable inputs without business calls or writes.
+- **AC-680** Damage the materialization while retaining trusted independent anchors. Compare verification and explicit isolated apply. Race an old plan with a newer head and a live turn. Interrupt replacement and lose an acknowledgement. Require whole old or verified new state, idempotent retry, unchanged operational evidence and no new work.
+- **AC-681** Resume waiting, joining, cancelling and terminal runs after reconstruction. Preserve exact prior operation receipts, reject stale writes and compare all child identities and effect counts. Certify SQL restarts on each relational provider and process-local equivalence for InMemory.
+
+## Durable continuation grouping and operating policy
+
+- **AC-682** Verify public option declarations, default and custom effective limits, immediate rejection with no partial registration, immutable copy, repeated registration, arithmetic extremes, documented examples and package compatibility.
+- **AC-683** Verify both budgets under competing hosted and one-shot calls, source rotation, seven blocked workers, a blocked two-row fallback with a free peer, a hot key, sparse peers, no extras, one worker, one record per read, failed handoff, malformed and oversize returns, controls and drain.
+- **AC-684** Certify eligible head selection, fair extra rounds, clock and binding filters, older requests, matching, missing and conflicting targets, mixed-version cutover, wrapper fallback, partial settlement, conditional reclaim, concurrent callers, mixed-host contention and other outbox lanes in each provider at its supported tier.
+- **AC-685** Verify the shared outcome under segment yield, poison, retry, timeout, cancellation, terminal cleanup, stale completion, lost replies and host loss. Require a durable successor or recoverable attempt, preserved protected obligations and at most one winning result. Include relational restart and equivalent same-store InMemory contention.
+- **AC-686** Compare identical workloads with and without grouping. Confirm actual path selection, bounds, correctness and fairness before interpreting per-provider SQL, CPU, allocation, lease and entry-delay measurements. Keep local comparisons separate from release qualification.
+- **AC-687** Compile public defaults and overrides. Verify bounds, immutable equality, conflicts, no partial registration, role isolation, startup, package ownership and XML.
+- **AC-688** Verify independent scheduling, competing sources, smaller caller bounds, failure backoff, stop, drain, cleanup and preserved recovery with a controlled clock.
+- **AC-689** Verify actual inline, resumed, shared and single-command follow-up limits. Verify exhaustion before first admission, safe paced retry and progress once admission fits. Cover cooperative overrun, cancellation and protected obligations.
+- **AC-690** Verify provider-authoritative failure dates and due checks with opposite host clock skew, retained signals and recovered visits, durable failure counts, cap, replacement with conflicting settings, grouped outcomes, poison, resets and independent retry domains.
+- **AC-691** Verify every claim lane, provider time and precision, loss, replacement, stale settlement, defaults and mixed hosts on all three providers at their supported tiers.
+- **AC-692** Verify periodic observations, maintenance cadence, explicit query override, threshold diagnostics and absence of threshold-driven state changes.

@@ -57,42 +57,48 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "AC-104")]
     public async Task CorrelationEventAcceptedBeforeStart_IsAppliedWhenPostgreSqlWaitRegisters()
     {
         var definitionId = DefinitionId.New();
         var eventContract = WorkflowEventContract.Create(
             EventName.Create("postgres-before-wait"),
             new EventContractVersion(2));
-        await using var host = await DurableTestHosts.StartPostgreSqlAsync(
-            container.GetConnectionString(),
-            TestContext.Current.CancellationToken,
-            eventContract);
         var correlation = CorrelationId.Create("postgres-before-wait");
         var definition = Workflow.Durable<JourneyState>(definitionId, DefinitionVersion.Initial)
             .Init<JourneyInput>(input => new JourneyState(input.Value))
             .Wait(eventContract, _ => correlation)
             .End(WorkflowOutcomeName.Create("finished"))
             .Build();
+        var eventId = EventId.Create("postgres-before-wait");
+
+        await using (var ingressOnly = await DurableTestHosts.StartPostgreSqlAsync(
+            container.GetConnectionString(), TestContext.Current.CancellationToken, eventContract))
+        {
+            var accepted = await ingressOnly.Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(
+                WorkflowInboundEvent.Create(
+                    eventContract,
+                    eventId,
+                    correlation,
+                    causationEventId: null,
+                    DateTimeOffset.Parse("2026-08-06T12:00:00Z"),
+                    new WorkflowEventRoute.Correlation(definitionId)),
+                TestContext.Current.CancellationToken);
+            accepted.Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
+        }
+
+        await using var host = await DurableTestHosts.StartPostgreSqlAsync(
+            container.GetConnectionString(),
+            TestContext.Current.CancellationToken,
+            eventContract);
         var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>()
             .Register(definition)
             .GetHandleOrThrow();
-        var eventId = EventId.Create("postgres-before-wait");
-
-        var accepted = await host.Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(
-            WorkflowInboundEvent.Create(
-                eventContract,
-                eventId,
-                correlation,
-                causationEventId: null,
-                DateTimeOffset.Parse("2026-08-06T12:00:00Z"),
-                new WorkflowEventRoute.Correlation(definitionId)),
-            TestContext.Current.CancellationToken);
         var started = await handle.StartOrGetAsync(
             new JourneyInput(1),
             StartIdempotencyKey.Create("postgres-before-wait"),
             TestContext.Current.CancellationToken);
 
-        accepted.Should().BeOfType<WorkflowEventAcceptanceResult.Accepted>();
         (await started.GetHandleOrThrow().GetSnapshotAsync(TestContext.Current.CancellationToken))
             .Status.Should().Be(WorkflowInstanceStatus.Completed);
         var inbox = await host.Services.GetRequiredService<IWorkflowInboxStore>()
@@ -112,6 +118,7 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-030")]
     public async Task ReplacementHost_ReopensAndCompletesPersistedWorkflow()
     {
         var continueEvent = EventName.Create("continue");

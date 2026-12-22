@@ -12,8 +12,6 @@ internal sealed partial class PostgreSqlWorkflowStore
         select
             (select count(*) from orcacore_instance_projections
                 where status = any(@active_statuses)) as active_instances,
-            (select count(*) from orcacore_instance_projections
-                where is_stuck) as stuck_instances,
             (select count(*) from orcacore_active_wait_projections) as active_waits,
             storage.stream_events,
             storage.checkpoints,
@@ -61,7 +59,15 @@ internal sealed partial class PostgreSqlWorkflowStore
         await DagStore.RefreshStuckAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken)
+    public Task<WorkflowOperatorStatistics> GetOperatorStatisticsAsync(CancellationToken cancellationToken) =>
+        ReadStatisticsAsync(null, cancellationToken);
+
+    Task<WorkflowOperatorStatistics> IHostedOperatorStatistics.ObserveAsync(
+        WorkflowOperatorStatisticsRequest request, CancellationToken cancellationToken) =>
+        ReadStatisticsAsync(request, cancellationToken);
+
+    private async Task<WorkflowOperatorStatistics> ReadStatisticsAsync(
+        WorkflowOperatorStatisticsRequest? observation, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection
@@ -91,18 +97,20 @@ internal sealed partial class PostgreSqlWorkflowStore
         }
 
         var stuckGroups = new List<WorkflowOperatorStuckGroup>();
+        var predicate = observation is null ? "is_stuck" : InactivePredicate;
         await using (var stuckCommand = new NpgsqlCommand(
-            """
+            $"""
             select definition_id, count(*)
             from orcacore_instance_projections
-            where is_stuck
+            where {predicate}
             group by definition_id
             order by definition_id;
             """,
             connection,
             transaction))
-        await using (var reader = await stuckCommand.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
+            if (observation is not null) BindInactivity(stuckCommand, observation);
+            await using var reader = await stuckCommand.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 stuckGroups.Add(new WorkflowOperatorStuckGroup(
@@ -163,22 +171,22 @@ internal sealed partial class PostgreSqlWorkflowStore
         var pressure = new WorkflowOperationalPressure
         {
             ActiveInstanceCount = pressureReader.GetInt64(0),
-            StuckInstanceCount = pressureReader.GetInt64(1),
-            ActiveWaitCount = pressureReader.GetInt64(2),
-            StreamEventCount = pressureReader.GetInt64(3),
-            CheckpointCount = pressureReader.GetInt64(4),
-            CheckpointLag = pressureReader.GetInt64(5),
-            ContinuationPendingCount = pressureReader.GetInt64(6),
-            ContinuationRetryableCount = pressureReader.GetInt64(7),
-            ContinuationClaimedCount = pressureReader.GetInt64(8),
-            ContinuationPoisonedCount = pressureReader.GetInt64(9),
-            ExternalOutboxPendingCount = pressureReader.GetInt64(10),
-            ExternalOutboxRetryableCount = pressureReader.GetInt64(11),
-            ExternalOutboxClaimedCount = pressureReader.GetInt64(12),
-            ExternalOutboxPoisonedCount = pressureReader.GetInt64(13)
+            StuckInstanceCount = stuckGroups.Sum(group => group.Count),
+            ActiveWaitCount = pressureReader.GetInt64(1),
+            StreamEventCount = pressureReader.GetInt64(2),
+            CheckpointCount = pressureReader.GetInt64(3),
+            CheckpointLag = pressureReader.GetInt64(4),
+            ContinuationPendingCount = pressureReader.GetInt64(5),
+            ContinuationRetryableCount = pressureReader.GetInt64(6),
+            ContinuationClaimedCount = pressureReader.GetInt64(7),
+            ContinuationPoisonedCount = pressureReader.GetInt64(8),
+            ExternalOutboxPendingCount = pressureReader.GetInt64(9),
+            ExternalOutboxRetryableCount = pressureReader.GetInt64(10),
+            ExternalOutboxClaimedCount = pressureReader.GetInt64(11),
+            ExternalOutboxPoisonedCount = pressureReader.GetInt64(12)
         };
         await pressureReader.DisposeAsync().ConfigureAwait(false);
-        pressure = await DagStore.ReadPressureAsync(connection, transaction, pressure, cancellationToken).ConfigureAwait(false);
+        pressure = await DagStore.ReadPressureAsync(connection, transaction, pressure, cancellationToken, observation).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return new WorkflowOperatorStatistics
         {
@@ -190,24 +198,11 @@ internal sealed partial class PostgreSqlWorkflowStore
         };
     }
 
-    private static async Task MarkStuckInstancesAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        WorkflowOperatorStatisticsRequest request,
-        CancellationToken cancellationToken)
+    private const string InactivePredicate =
+        "status = any(@stuck_candidate_statuses) and coalesce(last_active_at, updated_at) <= @cutoff";
+
+    private static void BindInactivity(NpgsqlCommand command, WorkflowOperatorStatisticsRequest request)
     {
-        await using var command = new NpgsqlCommand(
-            """
-            update orcacore_instance_projections
-            set
-                is_stuck = true,
-                stuck_detected_at = coalesce(stuck_detected_at, @observed_at)
-            where status = any(@stuck_candidate_statuses)
-              and coalesce(last_active_at, updated_at) <= @cutoff
-              and not is_stuck;
-            """,
-            connection,
-            transaction);
         command.Parameters.AddWithValue(
             "stuck_candidate_statuses",
             new[]
@@ -216,8 +211,28 @@ internal sealed partial class PostgreSqlWorkflowStore
                 global::OrcaCore.WorkflowInstanceStatus.Running.ToString(),
                 global::OrcaCore.WorkflowInstanceStatus.CancellationRequested.ToString()
             });
-        command.Parameters.AddWithValue("observed_at", request.ObservedAt);
         command.Parameters.AddWithValue("cutoff", request.ObservedAt.Subtract(request.StuckThreshold));
+    }
+
+    private static async Task MarkStuckInstancesAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        WorkflowOperatorStatisticsRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            $"""
+            update orcacore_instance_projections
+            set
+                is_stuck = true,
+                stuck_detected_at = coalesce(stuck_detected_at, @observed_at)
+            where {InactivePredicate}
+              and not is_stuck;
+            """,
+            connection,
+            transaction);
+        BindInactivity(command, request);
+        command.Parameters.AddWithValue("observed_at", request.ObservedAt);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }

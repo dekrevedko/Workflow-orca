@@ -327,17 +327,19 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 var entryConfirmed = false;
                 async ValueTask<bool> ConfirmEntryAsync()
                 {
-                    if (!context.CanEnter(owner)) return false;
+                    if (context.AdmissionToken.IsCancellationRequested || !context.CanEnter(owner)) return false;
                     if (insideLease && context.Processor.Definitions?.Contracts?.Effects is { } effects &&
                         effects.Rule(plan, instruction) is { } rule && effects.Source(rule.Issuer) is null)
                         return false;
                     if (authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(
                             owner, () => authorizeEntry().AsTask()).ConfigureAwait(false)) return false;
+                    if (context.AdmissionToken.IsCancellationRequested) return false;
                     if (owner is not null)
                     {
                         dispatch = await owner.BeginAsync(checked((long)execution.ContinueAsNewGeneration),
                             fiber.LogicalOperationKey ?? LogicalOperationKey(execution, fiber, instruction),
-                            Math.Max(1, fiber.RetryAttempt), insideLease, fiber.TimeoutDeadline, cancellationToken).ConfigureAwait(false);
+                            Math.Max(1, fiber.RetryAttempt), insideLease, fiber.TimeoutDeadline, cancellationToken,
+                            context.AdmissionToken).ConfigureAwait(false);
                         stepCancellation.Dispatch = dispatch;
                         if (dispatch is null) return false;
                         supervision = new CancellationTokenSource();

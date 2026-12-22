@@ -233,6 +233,7 @@ public sealed class PublicDefinitionCompilerContractTests
     }
 
     [Fact]
+    [Trait("AC", "AC-206")]
     public void NestedFanoutAndLeaseRecursion_AreUnrepresentableThroughPublicBuilders()
     {
         Type[] nestedAndFiberBuilders =
@@ -252,7 +253,9 @@ public sealed class PublicDefinitionCompilerContractTests
             typeof(DurableLeaseItemBuilder<BranchState, string>)
         ];
 
-        nestedAndFiberBuilders.Should().OnlyContain(type =>
+        nestedAndFiberBuilders.Concat(leaseBuilders).Should().OnlyContain(type =>
+            DeclaredMethods(type).Contains("If", StringComparer.Ordinal) &&
+            !DeclaredMethods(type).Contains("While", StringComparer.Ordinal) &&
             !DeclaredMethods(type).Contains("Parallel", StringComparer.Ordinal) &&
             !DeclaredMethods(type).Contains("ForEach", StringComparer.Ordinal));
         leaseBuilders.Should().OnlyContain(type =>

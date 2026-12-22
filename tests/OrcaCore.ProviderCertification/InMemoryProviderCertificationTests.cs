@@ -21,6 +21,7 @@ public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificat
 
     [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
+    [Trait("AC", "DR-AC-015")]
     public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)
     {
         using var provider = InMemoryProviderPorts.Create();
@@ -37,6 +38,7 @@ public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificat
 
     [Theory]
     [ClassData<DurableEventTimeoutCertification.Schedules>]
+    [Trait("AC", "DR-AC-020")]
     public async Task DurableEventTimeout_ReusedKey(DurableEventTimeoutCertification.Schedule schedule)
     {
         using var provider = InMemoryProviderPorts.Create();
@@ -287,6 +289,7 @@ public sealed class InMemoryProviderCertificationTests : ContinueAsNewCertificat
         StartOrDeliverInboxCertification.RunAsync(CreateFixture());
 
     [Fact]
+    [Trait("AC", "AC-312")]
     public async Task OperationalStatisticsAndMaintenance_AreProviderAuthoritativeAndReferenceSafe()
     {
         using var provider = InMemoryProviderPorts.Create();

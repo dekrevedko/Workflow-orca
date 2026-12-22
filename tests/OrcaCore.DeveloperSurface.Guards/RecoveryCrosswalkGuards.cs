@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AwesomeAssertions;
+using OrcaCore.Verification;
 
 namespace OrcaCore.DeveloperSurface.Guards;
 
@@ -32,9 +33,10 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
     private const string SourceBaseline = "d76192f089dd07f68e310c21fe4e5a38dd93cf7f";
     private const string TargetBase = "287fbde74681c015235d76f6498c031addfd9ac1";
     private const string ApprovedDispositionRecordSha256 =
-        "29ec81bb9725a49a73c4b76091411925d2d6acf8b82a756e7c47d3a0079dfeee";
+        "f549a91c6726731001b8194c14a448ce340f9570e8f80b449762e062fc2cc187";
 
     private const string ActiveStatus = "active";
+    private const string MaintenanceStatus = "maintenance-only";
     private const string CompileExcludedStatus = "compile-excluded";
     private const string OutOfBandFixtureStatus = "out-of-band-fixture";
     private const string InactiveProjectStatus = "inactive-project";
@@ -47,7 +49,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
     private static readonly string[] CrosswalkProperties =
     {
         "schemaVersion", "sourceBaseline", "targetBase", "accounting", "classificationPolicy", "rule",
-        "sourceInventory", "historicalSourceInventory", "relocations", "retiredDeclarations"
+        "sourceInventory", "linkedSources", "historicalSourceInventory", "relocations", "retiredDeclarations"
     };
 
     private static readonly string[] SourceInventoryProperties =
@@ -222,7 +224,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
         var crosswalk = document.RootElement;
 
         crosswalk.EnumerateObject().Select(property => property.Name).Should().Equal(CrosswalkProperties);
-        crosswalk.GetProperty("schemaVersion").GetInt32().Should().Be(6);
+        crosswalk.GetProperty("schemaVersion").GetInt32().Should().Be(7);
         crosswalk.GetProperty("sourceBaseline").GetString().Should().Be(SourceBaseline);
         crosswalk.GetProperty("targetBase").GetString().Should().Be(TargetBase);
         crosswalk.GetProperty("classificationPolicy").GetString().Should().Be(
@@ -232,7 +234,27 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
         GitObjectExists(root, SourceBaseline).Should().BeTrue("the recovery checkpoint must remain readable");
         GitObjectExists(root, TargetBase).Should().BeTrue("the task-7.20 base must remain readable");
 
-        var discoveredSources = DiscoverSourceInventory(root);
+        var memberships = TestSourceOwnership.Evaluate(root).ToLookup(item => item.Source, StringComparer.Ordinal);
+        var discoveredSources = DiscoverSourceInventory(root, memberships);
+        // Count each physical source once. Pin every evaluated owner for linked or
+        // conditional sources so a lost provider or a change of mode fails independently.
+        var exceptional = discoveredSources
+            .SelectMany(source =>
+            {
+                var owners = memberships[source.Source].ToArray();
+                return owners.Length == 2 && owners.All(item => item.Project == source.OwnerProject)
+                    ? Array.Empty<TestSourceOwnership.Membership>()
+                    : owners;
+            }).ToArray();
+        var linked = crosswalk.GetProperty("linkedSources").EnumerateArray().Select(item =>
+        {
+            item.EnumerateObject().Select(property => property.Name).Should().Equal("source", "project", "maintenance");
+            return new TestSourceOwnership.Membership(
+                item.GetProperty("source").GetString()!,
+                item.GetProperty("project").GetString()!,
+                item.GetProperty("maintenance").GetBoolean());
+        });
+        linked.Should().Equal(exceptional.Select(item => item with { Symbols = "" }));
         var recordedSources = crosswalk.GetProperty("sourceInventory").EnumerateArray().ToArray();
         recordedSources.Should().HaveCount(discoveredSources.Length);
 
@@ -241,7 +263,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
         recordedSourceRows.Select(row => row.Source).Should().OnlyHaveUniqueItems();
         var allowedStatuses = new[]
         {
-            ActiveStatus, CompileExcludedStatus, OutOfBandFixtureStatus, InactiveProjectStatus
+            ActiveStatus, MaintenanceStatus, CompileExcludedStatus, OutOfBandFixtureStatus, InactiveProjectStatus
         };
         recordedSourceRows.Select(row => row.Status).Should().OnlyContain(status => allowedStatuses.Contains(status));
 
@@ -393,6 +415,8 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
             ["physicalDeclarations"] = sources.Sum(source => source.Declarations),
             ["activeFiles"] = sources.Count(source => source.Status == ActiveStatus),
             ["activeDeclarations"] = sources.Where(source => source.Status == ActiveStatus).Sum(source => source.Declarations),
+            ["maintenanceOnlyFiles"] = sources.Count(source => source.Status == MaintenanceStatus),
+            ["maintenanceOnlyDeclarations"] = sources.Where(source => source.Status == MaintenanceStatus).Sum(source => source.Declarations),
             ["compileExcludedFiles"] = sources.Count(source => source.Status == CompileExcludedStatus),
             ["compileExcludedDeclarations"] = sources.Where(source => source.Status == CompileExcludedStatus).Sum(source => source.Declarations),
             ["outOfBandFixtureFiles"] = sources.Count(source => source.Status == OutOfBandFixtureStatus),
@@ -426,8 +450,10 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
             accounting.GetProperty(pair.Key).GetInt32().Should().Be(pair.Value, pair.Key);
         }
 
-        expected["activeFiles"].Should().Be(588);
-        expected["activeDeclarations"].Should().Be(1857);
+        expected["activeFiles"].Should().Be(620);
+        expected["activeDeclarations"].Should().Be(1973);
+        expected["maintenanceOnlyFiles"].Should().Be(2);
+        expected["maintenanceOnlyDeclarations"].Should().Be(13);
         expected["compileExcludedFiles"].Should().Be(131);
         expected["compileExcludedDeclarations"].Should().Be(688);
         expected["outOfBandFixtureFiles"].Should().Be(25);
@@ -437,7 +463,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
         expected["physicallyDeletedFiles"].Should().Be(9);
         expected["physicallyDeletedDeclarations"].Should().Be(28);
         expected["inPlaceRemovedFiles"].Should().Be(53);
-        expected["inPlaceRemovedDeclarations"].Should().Be(150);
+        expected["inPlaceRemovedDeclarations"].Should().Be(151);
         expected["relocatedFiles"].Should().Be(2);
         expected["relocatedDeclarations"].Should().Be(6);
 
@@ -487,7 +513,8 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
             .Should().Equal(expectedExcluded);
     }
 
-    private static SourceInventoryRow[] DiscoverSourceInventory(string root)
+    private static SourceInventoryRow[] DiscoverSourceInventory(
+        string root, ILookup<string, TestSourceOwnership.Membership> memberships)
     {
         var testsRoot = Path.Combine(root, "tests");
         var solutionProjects = XDocument.Load(Path.Combine(root, "OrcaCore.slnx"))
@@ -508,16 +535,24 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
             .Where(path => !IsBuildOutput(path))
             .Select(path =>
             {
-                var owner = projects.FirstOrDefault(project => IsUnderDirectory(path, project.Directory))
-                    ?? throw new InvalidOperationException($"Test source '{path}' has no owning project.");
                 var source = NormalizePath(Path.GetRelativePath(root, path));
-                var projectRelativeSource = NormalizePath(Path.GetRelativePath(owner.Directory, path));
+                var owner = projects.FirstOrDefault(project => IsUnderDirectory(path, project.Directory));
+                var compiled = memberships[source];
                 string status;
-                if (solutionProjects.Contains(owner.Project))
+                if (compiled.Any())
                 {
-                    status = owner.CompileRemoves.Any(pattern => GlobMatches(pattern, projectRelativeSource))
-                        ? CompileExcludedStatus
-                        : ActiveStatus;
+                    status = compiled.Any(item => !item.Maintenance) ? ActiveStatus : MaintenanceStatus;
+                }
+                else if (owner is null)
+                {
+                    throw new InvalidOperationException($"Test source '{path}' has no owning project.");
+                }
+                else if (solutionProjects.Contains(owner.Project))
+                {
+                    var projectRelativeSource = NormalizePath(Path.GetRelativePath(owner.Directory, path));
+                    if (!owner.CompileRemoves.Any(pattern => GlobMatches(pattern, projectRelativeSource)))
+                        throw new InvalidDataException($"Unexplained compile exclusion for {source}.");
+                    status = CompileExcludedStatus;
                 }
                 else if (source.Contains("/CompileFixtures/", StringComparison.Ordinal) ||
                          source.Contains("/PackageFixtures/", StringComparison.Ordinal))
@@ -531,7 +566,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
 
                 return new SourceInventoryRow(
                     source,
-                    owner.Project,
+                    owner?.Project,
                     status,
                     ReadTestDeclarations(File.ReadAllText(path)).Length);
             })
@@ -649,7 +684,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
         item.EnumerateObject().Select(property => property.Name).Should().Equal(SourceInventoryProperties);
         return new SourceInventoryRow(
             item.GetProperty("source").GetString()!,
-            item.GetProperty("ownerProject").GetString()!,
+            item.GetProperty("ownerProject").GetString(),
             item.GetProperty("status").GetString()!,
             item.GetProperty("declarations").GetInt32());
     }
@@ -809,7 +844,7 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
 
     private sealed record ProjectOwner(string Directory, string Project, string[] CompileRemoves);
 
-    private sealed record SourceInventoryRow(string Source, string OwnerProject, string Status, int Declarations);
+    private sealed record SourceInventoryRow(string Source, string? OwnerProject, string Status, int Declarations);
 
     private sealed record HistoricalSourceRow(
         string Source,

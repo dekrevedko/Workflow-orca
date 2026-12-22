@@ -97,6 +97,7 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-019")]
     public async Task DelayedApprovedOrderRetainsEnvelopeAfterWorkerReplacement()
     {
         using var budget = Budget();
@@ -150,6 +151,7 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
 
     [Fact]
     [Trait("KnownIssue", "101")]
+    [Trait("AC", "DR-AC-033")]
     public async Task RollingBillingGenerationKeepsOriginalAbsoluteDeadline()
     {
         using var budget = Budget();
@@ -227,6 +229,7 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-020")]
     public async Task SupplierWaitTimeoutProducesOwnedFailureWhileOtherSupplierSettles()
     {
         using var budget = Budget();

@@ -121,11 +121,17 @@ public sealed class ColdRecoveryTests
     [Fact]
     [Trait("Scenario", "INT-MN-001")]
     [Trait("AC", "AC-315")]
+    [Trait("AC", "AC-304")]
+    [Trait("AC", "DR-AC-001")]
     public Task TwoHosts_RacingDeliveriesMatchTheWaitOnce() => DeliverAcrossHostsAsync(replace: false);
 
     [Fact]
     [Trait("Scenario", "INT-MN-015")]
     [Trait("AC", "AC-504")]
+    [Trait("AC", "AC-304")]
+    [Trait("AC", "AC-306")]
+    [Trait("AC", "AC-308")]
+    [Trait("AC", "DR-AC-002")]
     public Task ColdWait_ReplacementHostCompletesTheOriginalWait() => DeliverAcrossHostsAsync(replace: true);
 
     private static async Task DeliverAcrossHostsAsync(bool replace)
@@ -138,10 +144,10 @@ public sealed class ColdRecoveryTests
         var signal = WorkflowEventContract.Create(EventName.Create("resume"), EventContractVersion.Initial);
         var key = CorrelationId.Create("one-wait");
         var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
-            .Init<int>(n => n).Wait(signal, _ => key).End(s => s.Value).Build();
+            .Init<int>(n => n).Then<Increment>().Wait(signal, _ => key).Then<Increment>().End(s => s.Value).Build();
         using var first = Worker(db, flow);
         await first.StartAsync(ct);
-        var started = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("shared"), ct)).GetHandleOrThrow();
+        var started = (await Handle(first, flow).StartOrGetAsync(40, StartIdempotencyKey.Create("shared"), ct)).GetHandleOrThrow();
         var id = started.InstanceId;
         var original = first.Services.GetRequiredService<IWorkflowEventStore>();
         var history = await original.LoadTailAsync(new(id), StreamVersion.Empty, ct);
@@ -151,6 +157,18 @@ public sealed class ColdRecoveryTests
         if (replace) await first.StopAsync(ct);
         using var second = Worker(db, flow);
         await second.StartAsync(ct);
+        // The replacement may admit a new version while the first is parked.
+        var updated = Workflow.Durable<int>(flow.DefinitionId, new DefinitionVersion(2))
+            .Init<int>(n => n).End(s => -s.Value).Build();
+        second.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(updated).GetHandleOrThrow();
+        var projections = second.Services.GetRequiredService<IWorkflowProjectionStore>();
+        var waiting = Assert.Single(await projections.FindActiveWaitsAsync(
+            flow.DefinitionId, signal.EventName, signal.Version, key, ct));
+        Assert.Equal(id, waiting.InstanceId);
+        Assert.Equal(flow.DefinitionId, waiting.DefinitionId);
+        Assert.Equal(flow.DefinitionVersion, waiting.DefinitionVersion);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, waiting.Status);
+        Assert.Equal(registration.WaitId, Assert.Single(waiting.ActiveWaits).WaitId);
         var restored = await Handle(second, flow).GetInstanceAsync(id, ct);
         Assert.Single((await restored.GetSnapshotAsync(ct)).ActiveWaits);
         var send = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -169,7 +187,16 @@ public sealed class ColdRecoveryTests
         Assert.Equal(42, await restored.WaitForOutputAsync(ct));
         var events = second.Services.GetRequiredService<IWorkflowEventStore>();
         var facts = await events.LoadTailAsync(new(id), StreamVersion.Empty, ct);
-        Assert.Single(facts.OfType<WorkflowStartedEvent>());
+        var binding = Assert.Single(facts.OfType<WorkflowStartedEvent>());
+        Assert.Equal(flow.DefinitionVersion, binding.DefinitionVersion);
+        Assert.Equal(flow.DefinitionFingerprint.Value, binding.DefinitionFingerprint);
+        Assert.Equal("orcacore-json-v1", binding.InputContentType);
+        var checkpoint = DurableExecutionEnvelopeV2.Deserialize((await events.LoadCheckpointAsync(id, ct)).Value.Payload);
+        Assert.Equal(binding.DefinitionVersion, checkpoint.PlanBinding.DefinitionVersion);
+        Assert.Equal(binding.DefinitionFingerprint, checkpoint.PlanBinding.PlanFingerprint);
+        Assert.Equal(2, facts.OfType<WorkflowStepCompletedEvent>().Select(e => e.StepPath).Distinct().Count());
+        Assert.Equal(2, facts.OfType<WorkflowStepCompletedEvent>().Count());
+        Assert.Empty(await projections.FindActiveWaitsAsync(flow.DefinitionId, signal.EventName, signal.Version, key, ct));
         Assert.Equal(registration.EventId, Assert.Single(facts.OfType<WorkflowWaitRegisteredEvent>()).EventId);
         var match = Assert.Single(facts.OfType<WorkflowWaitMatchedEvent>());
         Assert.Equal(registration.WaitId, match.WaitId);
@@ -186,11 +213,20 @@ public sealed class ColdRecoveryTests
     private static IHost Worker<T>(PostgreSqlContainer db, DurableWorkflowDefinition<T, T> flow)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
-        builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>();
+        builder.Services.AddTransient<Increment>().AddSingleton<IMessageDispatcher, Lifecycle>();
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
         builder.Services.AddOrcaCoreEventReader(WorkflowEventContract.Create(EventName.Create("resume"), EventContractVersion.Initial));
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
         return builder.Build();
+    }
+
+    private sealed class Increment : IStep<int>
+    {
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
+        {
+            context.ReplaceState(context.State + 1);
+            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        }
     }
 
     private sealed class Lifecycle : IMessageDispatcher

@@ -145,9 +145,9 @@ internal sealed class OrcaCoreOperationalSweepHostedService(
         await operations
             .RefreshStuckStateAsync(statisticsRequest, cancellationToken)
             .ConfigureAwait(false);
-        var statistics = await operations
-            .GetOperatorStatisticsAsync(cancellationToken)
-            .ConfigureAwait(false);
+        var statistics = operations is IHostedOperatorStatistics scoped
+            ? await scoped.ObserveAsync(statisticsRequest, cancellationToken).ConfigureAwait(false)
+            : await operations.GetOperatorStatisticsAsync(cancellationToken).ConfigureAwait(false);
         var pools = await resourcePools.ListPoolsAsync(cancellationToken).ConfigureAwait(false);
         OrcaCoreDurableDiagnostics.RefreshOperatorStatistics(statistics, pools);
         return new OperationalSnapshot(statistics, pools);

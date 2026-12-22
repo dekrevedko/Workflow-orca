@@ -256,7 +256,8 @@ output. Unnamed completion is represented by absence, not an empty/default name.
   request plus termination. Workflow output waits subscribe before their first authoritative output read.
   Pending DAG waits at one host and version share a subscription. Admission and renewal follow MG-005. Durable workflow output
   also rechecks a pending result within one second under MG-003. Ephemeral output and DAG terminal waits use notifications without polling.
-  Caller cancellation is local to the wait. Durable `IWorkflowEventIngress` owns the closed four-route event union. Broad fluent
+  Caller cancellation is local to the wait. Durable `IWorkflowEventIngress` owns the closed
+  [five-route event union](../../src/OrcaCore.Abstractions/Events/WorkflowInboundEvent.cs). Broad fluent
   selection, public instance enumeration/bulk retrieval, pause/resume, failed-instance retry,
   archive, and purge remain absent from the application surface; provider/operator maintenance
   owns durable retained statistics and retention policy. The ephemeral host separately owns
@@ -363,6 +364,15 @@ Companions may depend on OrcaCore, `OrcaCore.Dag`, and infrastructure SDKs. No O
 references a Kubernetes, AWS, or scheduler companion. User workflow code references only
 application contracts plus the authoring package it selected.
 
+### Durable DAG implementation status
+
+[DAG handles](../../src/OrcaCore.Dag/DagFacade.cs) identify runs with `DagRunId`.
+The [run store](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagRunStore.cs) reads their typed streams.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -378,6 +388,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Native metadata vocabulary (issue #13; source-qualified, release pending)
 

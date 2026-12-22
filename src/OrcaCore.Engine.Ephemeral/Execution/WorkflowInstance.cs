@@ -16,8 +16,6 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
     private readonly Queue<EventId> consumedEventOrder = [];
     private readonly HashSet<WaitSignature> consumedWaits = [];
     private readonly Dictionary<WaitSignature, DateTimeOffset> timedOutWaits = [];
-    private readonly List<EphemeralCompositionBranchOutcomeSnapshot> compositionOutcomes = [];
-    private readonly List<ForEachGroupRecord> forEachGroups = [];
     private readonly List<EphemeralLifecycleEventSnapshot> lifecycleEvents = [];
     private readonly List<EventEnvelope> pendingEvents = [];
     private readonly List<RuntimeTimerRecord> activeTimers = [];
@@ -581,95 +579,6 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         wait.CancelLoser();
     }
 
-    internal void RecordCompositionBranchOutcome(
-        string compositionId,
-        BranchId branchId,
-        string status,
-        DateTimeOffset recordedAt)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(compositionId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(status);
-
-        compositionOutcomes.RemoveAll(outcome =>
-            string.Equals(outcome.CompositionId, compositionId, StringComparison.Ordinal) &&
-            string.Equals(outcome.BranchId, branchId.ToString(), StringComparison.Ordinal));
-        compositionOutcomes.Add(new EphemeralCompositionBranchOutcomeSnapshot
-        {
-            CompositionId = compositionId,
-            BranchId = branchId.ToString(),
-            Status = status,
-            RecordedAt = recordedAt
-        });
-        UpdatedAt = recordedAt;
-    }
-
-    internal ForEachGroupRecord RecordForEachGroup(
-        string groupId,
-        IReadOnlyList<EphemeralForEachWorkItemSnapshot> workItems,
-        int? maxConcurrency,
-        DateTimeOffset recordedAt)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(groupId);
-        ArgumentNullException.ThrowIfNull(workItems);
-
-        forEachGroups.RemoveAll(group => string.Equals(group.GroupId, groupId, StringComparison.Ordinal));
-        var group = new ForEachGroupRecord(groupId, workItems, maxConcurrency);
-        forEachGroups.Add(group);
-        UpdatedAt = recordedAt;
-        LastActiveAt = recordedAt;
-        return group;
-    }
-
-    internal void StartForEachWorkItem(ForEachGroupRecord group, int index, DateTimeOffset startedAt)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-
-        group.Start(index, startedAt);
-        UpdatedAt = startedAt;
-        LastActiveAt = startedAt;
-    }
-
-    internal void CompleteForEachWorkItem(ForEachGroupRecord group, int index, DateTimeOffset completedAt)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-
-        group.Complete(index, completedAt);
-        UpdatedAt = completedAt;
-        LastActiveAt = completedAt;
-    }
-
-    internal void FailForEachWorkItem(
-        ForEachGroupRecord group,
-        int index,
-        string errorSummary,
-        DateTimeOffset failedAt)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-        ArgumentException.ThrowIfNullOrWhiteSpace(errorSummary);
-
-        group.Fail(index, errorSummary, failedAt);
-        UpdatedAt = failedAt;
-        LastActiveAt = failedAt;
-    }
-
-    internal IReadOnlyList<int> CancelForEachResidualWork(
-        ForEachGroupRecord group,
-        int completedIndex,
-        DateTimeOffset cancelledAt)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-
-        var cancelled = group.CancelResiduals(completedIndex, cancelledAt);
-        if (cancelled.Count > 0)
-        {
-            RecordLifecycleEvent("ForEachCancellationIntentRecorded", group.GroupId, Status, cancelledAt);
-            UpdatedAt = cancelledAt;
-            LastActiveAt = cancelledAt;
-        }
-
-        return cancelled;
-    }
-
     internal void MarkStuckStep(string stepPath, DateTimeOffset detectedAt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stepPath);
@@ -705,27 +614,6 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         stuckDetectedAt = now;
         RecordLifecycleEvent("InstanceStuckDetected", null, Status, now);
         return ToSnapshot();
-    }
-
-    internal void ResolveBranchRuntimeWork(BranchId branchId)
-    {
-        foreach (var wait in activeWaits.Where(wait => wait.BranchId == branchId).ToArray())
-        {
-            activeWaits.Remove(wait);
-            wait.DischargeCorrelation();
-            wait.CancelLoser();
-        }
-
-        foreach (var timer in activeTimers.Where(timer => timer.BranchId == branchId).ToArray())
-        {
-            activeTimers.Remove(timer);
-            timer.Cancel();
-        }
-
-        if (Status == global::OrcaCore.WorkflowInstanceStatus.Waiting && activeWaits.Count == 0 && activeTimers.Count == 0)
-        {
-            Status = global::OrcaCore.WorkflowInstanceStatus.Running;
-        }
     }
 
     internal void RecordLifecycleEvent(
@@ -942,8 +830,6 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
                 EndOutcomeName = EndOutcomeName,
                 ActiveWaits = activeWaits.Select(wait => wait.ToSnapshot()).ToArray(),
                 ActiveStep = activeStep,
-                CompositionOutcomes = compositionOutcomes.ToArray(),
-                ForEachGroups = forEachGroups.Select(group => group.ToSnapshot()).ToArray(),
                 LifecycleEvents = lifecycleEvents.ToArray()
             };
             Volatile.Write(ref publishedSnapshot, snapshot);
@@ -1182,134 +1068,5 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
         internal bool Matches(EventEnvelope envelope) =>
             Subscription is null && EventContract.Equals(envelope.EventContract) &&
             envelope.CorrelationId.Equals(CorrelationId);
-    }
-
-    internal sealed class ForEachGroupRecord
-    {
-        private readonly List<ForEachWorkItemRecord> workItems;
-
-        internal ForEachGroupRecord(
-            string groupId,
-            IReadOnlyList<EphemeralForEachWorkItemSnapshot> workItems,
-            int? maxConcurrency)
-        {
-            GroupId = groupId;
-            MaxConcurrency = maxConcurrency;
-            this.workItems = workItems
-                .Select(workItem => new ForEachWorkItemRecord(workItem))
-                .ToList();
-        }
-
-        internal string GroupId { get; }
-
-        internal int? MaxConcurrency { get; }
-
-        internal int Count => workItems.Count;
-
-        internal int ActiveCount => workItems.Count(workItem => workItem.Status == EphemeralForEachWorkItemStatus.Active);
-
-        internal int CompletedCount => workItems.Count(workItem => workItem.Status == EphemeralForEachWorkItemStatus.Completed);
-
-        internal int FailedCount => workItems.Count(workItem => workItem.Status == EphemeralForEachWorkItemStatus.Failed);
-
-        internal int CancelledCount => workItems.Count(workItem => workItem.Status == EphemeralForEachWorkItemStatus.Cancelled);
-
-        internal void Start(int index, DateTimeOffset startedAt)
-        {
-            var workItem = Get(index);
-            workItem.Status = EphemeralForEachWorkItemStatus.Active;
-            workItem.StartedAt ??= startedAt;
-        }
-
-        internal void Complete(int index, DateTimeOffset completedAt)
-        {
-            var workItem = Get(index);
-            workItem.Status = EphemeralForEachWorkItemStatus.Completed;
-            workItem.CompletedAt = completedAt;
-        }
-
-        internal void Fail(int index, string errorSummary, DateTimeOffset failedAt)
-        {
-            var workItem = Get(index);
-            workItem.Status = EphemeralForEachWorkItemStatus.Failed;
-            workItem.CompletedAt = failedAt;
-            workItem.ErrorSummary = errorSummary;
-        }
-
-        internal IReadOnlyList<int> CancelResiduals(int completedIndex, DateTimeOffset cancelledAt)
-        {
-            var cancelled = new List<int>();
-            foreach (var workItem in workItems.Where(workItem =>
-                         workItem.Index != completedIndex &&
-                         workItem.Status is not EphemeralForEachWorkItemStatus.Completed and not EphemeralForEachWorkItemStatus.Failed))
-            {
-                workItem.Status = EphemeralForEachWorkItemStatus.Cancelled;
-                workItem.CompletedAt = cancelledAt;
-                cancelled.Add(workItem.Index);
-            }
-
-            return cancelled;
-        }
-
-        internal EphemeralForEachGroupSnapshot ToSnapshot()
-        {
-            return new EphemeralForEachGroupSnapshot
-            {
-                GroupId = GroupId,
-                TotalItems = workItems.Sum(workItem => workItem.Items.Count),
-                WorkItemCount = workItems.Count,
-                MaxConcurrency = MaxConcurrency,
-                ActiveCount = ActiveCount,
-                CompletedCount = CompletedCount,
-                FailedCount = FailedCount,
-                CancelledCount = CancelledCount,
-                WorkItems = workItems.Select(workItem => workItem.ToSnapshot()).ToArray()
-            };
-        }
-
-        private ForEachWorkItemRecord Get(int index)
-        {
-            var workItem = workItems.SingleOrDefault(candidate => candidate.Index == index);
-            return workItem ?? throw new InvalidOperationException(
-                $"ForEach group '{GroupId}' does not contain work item '{index}'.");
-        }
-    }
-
-    private sealed class ForEachWorkItemRecord
-    {
-        internal ForEachWorkItemRecord(EphemeralForEachWorkItemSnapshot snapshot)
-        {
-            Index = snapshot.Index;
-            Items = snapshot.Items.ToArray();
-            Status = snapshot.Status;
-            StartedAt = snapshot.StartedAt;
-            CompletedAt = snapshot.CompletedAt;
-            ErrorSummary = snapshot.ErrorSummary;
-        }
-
-        internal int Index { get; }
-
-        internal IReadOnlyList<object?> Items { get; }
-
-        internal EphemeralForEachWorkItemStatus Status { get; set; }
-
-        internal DateTimeOffset? StartedAt { get; set; }
-
-        internal DateTimeOffset? CompletedAt { get; set; }
-
-        internal string? ErrorSummary { get; set; }
-
-        internal EphemeralForEachWorkItemSnapshot ToSnapshot()
-        {
-            return new EphemeralForEachWorkItemSnapshot
-            {
-                Index = Index,
-                Items = Items,
-                Status = Status,
-                StartedAt = StartedAt,
-                CompletedAt = CompletedAt,
-                ErrorSummary = ErrorSummary
-            };
-        }
     }
 }

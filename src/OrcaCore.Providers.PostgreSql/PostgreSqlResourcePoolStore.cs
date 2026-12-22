@@ -764,29 +764,6 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
         return released;
     }
 
-    private static async Task<ResourcePoolTicket?> DeleteTicketAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        Guid ticketId,
-        CancellationToken cancellationToken)
-    {
-        await using var command = new NpgsqlCommand(
-            """
-            delete from orcacore_resource_tickets
-            where ticket_id = @ticket_id
-            returning ticket_id, pool_name, ticket_count, holder_instance_id, holder_key, acquired_at, expires_at,
-                      fiber_id, scope_id;
-            """,
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("ticket_id", ticketId);
-
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? ReadTicket(reader)
-            : null;
-    }
-
     private static async Task<bool> ExpiredTicketExistsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
@@ -823,55 +800,6 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
         command.Parameters.AddWithValue("pool_name", expiredTicket.Ticket.PoolName);
         command.Parameters.Add("ticket", NpgsqlDbType.Jsonb).Value = SerializeTicket(expiredTicket.Ticket);
         command.Parameters.AddWithValue("expired_at", expiredTicket.ExpiredAt);
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task DeleteExpiredTicketAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        Guid ticketId,
-        CancellationToken cancellationToken)
-    {
-        await using var command = new NpgsqlCommand(
-            "delete from orcacore_resource_expired_tickets where ticket_id = @ticket_id;",
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("ticket_id", ticketId);
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task InsertAuditRecordAsync(
-        NpgsqlConnection connection,
-        NpgsqlTransaction transaction,
-        ResourcePoolAuditRecord audit,
-        CancellationToken cancellationToken)
-    {
-        await using var command = new NpgsqlCommand(
-            """
-            insert into orcacore_resource_audit (
-                audit_id,
-                pool_name,
-                action,
-                reason,
-                occurred_at,
-                ticket)
-            values (
-                @audit_id,
-                @pool_name,
-                @action,
-                @reason,
-                @occurred_at,
-                @ticket);
-            """,
-            connection,
-            transaction);
-        command.Parameters.AddWithValue("audit_id", audit.AuditId);
-        command.Parameters.AddWithValue("pool_name", audit.Ticket?.PoolName ?? string.Empty);
-        command.Parameters.AddWithValue("action", audit.Action);
-        command.Parameters.AddWithValue("reason", audit.Reason);
-        command.Parameters.AddWithValue("occurred_at", audit.OccurredAt);
-        command.Parameters.Add("ticket", NpgsqlDbType.Jsonb).Value =
-            audit.Ticket is null ? DBNull.Value : SerializeTicket(audit.Ticket);
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

@@ -1,5 +1,6 @@
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Abstractions.Providers.Dag.Internal;
 
 namespace OrcaCore.Providers.InMemory;
 
@@ -24,13 +25,28 @@ internal sealed partial class InMemoryWorkflowProvider : IWorkerInboxSelection, 
         }
     }
 
-    private bool CanClaim(OutboxWrite row, WorkerCapabilities? worker)
+    // A legacy writer can append without an owner. Reading its proof must not
+    // enroll an unmanaged stream in the execution-authority protocol.
+    private WorkerActivation? Binding(StoredOutboxRecord stored)
     {
-        if (row.WorkerWriterKey is { } writer) return worker?.Writers.Contains(writer) == true;
-        if (row.WorkerInstanceId is not { } instance) return true;
-        return worker is not null && authorities.TryGetValue(instance, out var state) &&
-            state.Activation is { } activation &&
-            (worker.Partition is null || state.Partition is null || worker.Partition == state.Partition) &&
+        var current = authorities.GetValueOrDefault(stored.InstanceId.Value)?.Activation;
+        if (current is not null || stored.Write.WorkerInstanceId.HasValue) return current;
+        if (checkpoints.TryGetValue(stored.InstanceId, out var checkpoint)) return RestoreActivation(checkpoint);
+        return streams.GetValueOrDefault(new(stored.InstanceId))?.FirstOrDefault() is WorkflowStartedEvent start
+            ? WorkerActivation.From(start) : null;
+    }
+
+    private bool CanClaim(StoredOutboxRecord stored, WorkerCapabilities? worker, DateTimeOffset now)
+    {
+        var row = stored.Write;
+        if (row.WorkerWriterKey is { } writer && worker?.Writers.Contains(writer) != true) return false;
+        if (row.Kind != OutboxKinds.Continue) return RecoveryRules.CanClaim(row, worker, now);
+        if (worker is null) return row.WorkerInstanceId is null;
+        var instance = stored.InstanceId.Value;
+        return (row.WorkerInstanceId is null || row.WorkerInstanceId == instance) &&
+            !(row.RetryNotBefore > now) && (row.Destination is null || row.Destination == worker.Destination) &&
+            (worker.Partition is null || authorities.GetValueOrDefault(instance)?.Partition is not { } partition ||
+                worker.Partition == partition) && Binding(stored) is { } activation &&
             worker.CanExecute(activation);
     }
 
@@ -54,7 +70,7 @@ internal sealed partial class InMemoryWorkflowProvider : IWorkerInboxSelection, 
                 : pending.Where(row => row.AcceptanceSequence > after).OrderBy(row => row.AcceptanceSequence);
             return Task.FromResult<IReadOnlyList<InboxRecord>>(selected
                 .ThenBy(row => row.EventId.Value, StringComparer.Ordinal)
-                .Take(limit).Select(CloneInboxRecord).ToArray());
+                .Take(limit).Select(InboxStoreRules.CloneInboxRecord).ToArray());
         }
     }
 
@@ -83,12 +99,16 @@ internal sealed partial class InMemoryWorkflowProvider : IWorkerInboxSelection, 
         lock (gate)
         {
             capabilities.EnsureIncarnation(incarnation);
+            var now = ClaimNow();
             var rows = outbox.Values.Where(r => r.State is OutboxRecordState.Pending or OutboxRecordState.Retryable)
-                .Select(r => r.Write).Where(w => w.WorkerInstanceId.HasValue || w.WorkerWriterKey is not null)
-                .Select(w => new WorkerBacklog(w.WorkerWriterKey is null ? OutboxKinds.Continue : "publish",
-                    w.WorkerWriterKey ?? authorities.GetValueOrDefault(w.WorkerInstanceId!.Value)?.Activation?.Definition ?? "missing",
-                    CanClaim(w, capabilities) && (w.Destination is null || w.Destination == capabilities.Destination),
-                    1, w.WorkerEnqueuedAt));
+                .Where(r => r.Write.Kind == OutboxKinds.Continue || r.Write.WorkerWriterKey is not null)
+                .Select(r => new WorkerBacklog(r.Write.WorkerWriterKey is null ? OutboxKinds.Continue : "publish",
+                    r.Write.WorkerInstanceId is { } target && target != r.InstanceId.Value ? "target-mismatch" :
+                        r.Write.WorkerWriterKey ?? Binding(r)?.Definition ?? "missing",
+                    r.Write.WorkerWriterKey is { } writer
+                        ? capabilities.Writers.Contains(writer) &&
+                            (r.Write.Destination is null || r.Write.Destination == capabilities.Destination)
+                        : CanClaim(r, capabilities, now), 1, r.Write.WorkerEnqueuedAt));
             var starts = DeliveryRecords().Where(row => row.InstanceId is null && row.State == InboxRecordState.Received &&
                 row.Envelope?.Route.Kind == InboxRouteKinds.StartOrDeliver)
                 .Select(row =>

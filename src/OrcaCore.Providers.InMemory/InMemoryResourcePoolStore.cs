@@ -1,6 +1,7 @@
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Provider.Abstractions.ResourceGovernance;
 
 namespace OrcaCore.Providers.InMemory;
 
@@ -25,8 +26,7 @@ internal sealed class InMemoryResourcePoolStore :
     /// <inheritdoc />
     public Task UpsertPoolAsync(ResourcePoolDefinition definition, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(definition);
-        ValidatePool(definition);
+        ResourcePoolDecisions.ValidatePool(definition);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
@@ -53,8 +53,7 @@ internal sealed class InMemoryResourcePoolStore :
         ResourcePoolAcquireRequest request,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ValidateAcquireRequest(request);
+        ResourcePoolDecisions.ValidateAcquireRequest(request);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
@@ -76,7 +75,7 @@ internal sealed class InMemoryResourcePoolStore :
                 .Where(ticket => ticket.HolderInstanceId.Equals(request.HolderInstanceId) &&
                     string.Equals(ticket.HolderKey, request.HolderKey, StringComparison.Ordinal))
                 .ToArray();
-            if (Satisfies(heldByHolder, request.Requirements))
+            if (ResourcePoolDecisions.Satisfies(heldByHolder, request.Requirements))
             {
                 return Task.FromResult(new ResourcePoolAcquireResult(
                     ResourcePoolAcquireStatus.Granted,
@@ -159,49 +158,16 @@ internal sealed class InMemoryResourcePoolStore :
         ResourcePoolStopConfirmationRequest request,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(request.HolderInstanceId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.HolderKey);
-        ArgumentNullException.ThrowIfNull(request.ProtectionToken);
-        ArgumentNullException.ThrowIfNull(request.ConfirmationId);
+        ResourcePoolDecisions.ValidateConfirmationRequest(request);
         cancellationToken.ThrowIfCancellationRequested();
 
         lock (gate)
         {
-            if (confirmationBindings.TryGetValue(
-                    request.ConfirmationId.Value,
-                    out var boundToken))
+            var decision = ResourcePoolDecisions.DecideConfirmation(
+                request, confirmationBindings, releaseEvidence, tickets, protectionTokens);
+            if (decision != ResourcePoolStopConfirmationStatus.Released)
             {
-                return Task.FromResult(string.Equals(
-                    boundToken,
-                    request.ProtectionToken.Value,
-                    StringComparison.Ordinal)
-                    ? ResourcePoolStopConfirmationStatus.AlreadyConfirmed
-                    : ResourcePoolStopConfirmationStatus.ConfirmationConflict);
-            }
-
-            var prior = releaseEvidence.LastOrDefault(candidate =>
-                candidate.ProtectionToken?.Equals(request.ProtectionToken) == true);
-            if (prior?.ConfirmationId is not null)
-            {
-                return Task.FromResult(ResourcePoolStopConfirmationStatus.AlreadyConfirmed);
-            }
-
-            if (prior is not null)
-            {
-                return Task.FromResult(ResourcePoolStopConfirmationStatus.TokenNotFound);
-            }
-
-            var held = tickets.Any(ticket =>
-                ticket.HolderInstanceId.Equals(request.HolderInstanceId) &&
-                string.Equals(ticket.HolderKey, request.HolderKey, StringComparison.Ordinal));
-            if (!held ||
-                !protectionTokens.TryGetValue(
-                    HolderIdentity(request.HolderInstanceId, request.HolderKey),
-                    out var expectedToken) ||
-                !expectedToken.Equals(request.ProtectionToken))
-            {
-                return Task.FromResult(ResourcePoolStopConfirmationStatus.TokenNotFound);
+                return Task.FromResult(decision);
             }
 
             confirmationBindings.Add(
@@ -357,7 +323,7 @@ internal sealed class InMemoryResourcePoolStore :
         if (released.Length != 0)
         {
             protectionTokens.TryGetValue(
-                HolderIdentity(request.HolderInstanceId, request.HolderKey),
+                ResourcePoolDecisions.HolderIdentity(request.HolderInstanceId, request.HolderKey),
                 out var protectionToken);
             releaseEvidence.RemoveAll(candidate =>
                 candidate.HolderInstanceId.Equals(request.HolderInstanceId) &&
@@ -382,7 +348,7 @@ internal sealed class InMemoryResourcePoolStore :
             return;
         }
 
-        var identity = HolderIdentity(request.HolderInstanceId, request.HolderKey);
+        var identity = ResourcePoolDecisions.HolderIdentity(request.HolderInstanceId, request.HolderKey);
         if (protectionTokens.TryGetValue(identity, out var existing) &&
             !existing.Equals(request.ProtectionToken))
         {
@@ -393,9 +359,6 @@ internal sealed class InMemoryResourcePoolStore :
         protectionTokens[identity] = request.ProtectionToken;
     }
 
-    private static string HolderIdentity(InstanceId instanceId, string holderKey) =>
-        $"{instanceId}:{holderKey}";
-
     private static ResourcePoolReleaseEvidence CopyEvidence(ResourcePoolReleaseEvidence evidence) =>
         evidence with { ReleasedTickets = evidence.ReleasedTickets.ToArray() };
 
@@ -404,31 +367,8 @@ internal sealed class InMemoryResourcePoolStore :
         return requirements.All(requirement => pools.ContainsKey(requirement.PoolName));
     }
 
-    private static bool Satisfies(
-        IReadOnlyList<ResourcePoolTicket> heldByHolder,
-        IReadOnlyList<ResourcePoolRequirement> requirements)
-    {
-        return heldByHolder.Count > 0 && requirements.All(requirement =>
-            heldByHolder
-                .Where(ticket => string.Equals(ticket.PoolName, requirement.PoolName, StringComparison.Ordinal))
-                .Sum(ticket => ticket.Count) >= requirement.Count);
-    }
-
-    private bool CanGrant(IEnumerable<ResourcePoolRequirement> requirements)
-    {
-        foreach (var requirement in requirements)
-        {
-            var held = tickets
-                .Where(ticket => string.Equals(ticket.PoolName, requirement.PoolName, StringComparison.Ordinal))
-                .Sum(ticket => ticket.Count);
-            if (pools[requirement.PoolName].CurrentCapacity - held < requirement.Count)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private bool CanGrant(IEnumerable<ResourcePoolRequirement> requirements) =>
+        ResourcePoolDecisions.CanGrant(requirements, tickets, pools, static pool => pool.CurrentCapacity);
 
     private IReadOnlyList<ResourcePoolTicket> Grant(ResourcePoolAcquireRequest request, DateTimeOffset acquiredAt)
     {
@@ -511,27 +451,6 @@ internal sealed class InMemoryResourcePoolStore :
         return waiters.FirstOrDefault(waiter =>
             waiter.HolderInstanceId.Equals(holderInstanceId) &&
             string.Equals(waiter.HolderKey, holderKey, StringComparison.Ordinal));
-    }
-
-    private static void ValidatePool(ResourcePoolDefinition definition)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(definition.Name);
-        ArgumentOutOfRangeException.ThrowIfNegative(definition.Capacity);
-    }
-
-    private static void ValidateAcquireRequest(ResourcePoolAcquireRequest request)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.HolderKey);
-        if (request.Requirements.Count == 0)
-        {
-            throw new ArgumentException("At least one resource requirement is required.", nameof(request));
-        }
-
-        foreach (var requirement in request.Requirements)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(requirement.PoolName);
-            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(requirement.Count, 0);
-        }
     }
 
     private sealed record PoolState(

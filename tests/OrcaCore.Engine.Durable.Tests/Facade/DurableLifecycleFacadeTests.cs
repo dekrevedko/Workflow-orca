@@ -9,6 +9,7 @@ namespace OrcaCore.Engine.Durable.Tests.Facade;
 public sealed class DurableLifecycleFacadeTests
 {
     [Fact]
+    [Trait("AC", "DR-AC-025")]
     public async Task CancellationRequest_IsObservableAndIdempotentWhileStepRemainsInFlight()
     {
         var gate = new CancellationGate();
@@ -83,6 +84,7 @@ public sealed class DurableLifecycleFacadeTests
     }
 
     [Fact]
+    [Trait("AC", "AC-505")]
     public async Task ConcurrentTerminationRequests_AreClassifiedFromTheSerializedWinner()
     {
         var store = new InMemoryWorkflowProvider();

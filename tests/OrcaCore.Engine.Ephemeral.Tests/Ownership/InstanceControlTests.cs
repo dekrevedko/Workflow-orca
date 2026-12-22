@@ -36,6 +36,7 @@ public sealed class InstanceControlTests
 
     [Fact]
     [Trait("AC", "AC-647")]
+    [Trait("AC", "AC-506")]
     public async Task WorkArrivingDuringEvictionBelongsToTheSuccessor()
     {
         var id = InstanceId.Parse(Guid.CreateVersion7().ToString());

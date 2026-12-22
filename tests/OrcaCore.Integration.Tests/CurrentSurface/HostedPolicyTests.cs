@@ -12,7 +12,14 @@ namespace OrcaCore.Integration.Tests.CurrentSurface;
 public sealed class HostedPolicyTests
 {
     [Fact]
-    public async Task Issue126_RegisteredWorkersUseFixedClaimAndRecoveryPolicy()
+    public Task Issue126_RegisteredWorkersUseFixedClaimAndRecoveryPolicy() =>
+        VerifyHostedPolicyAsync(custom: false);
+
+    [Fact]
+    public Task Issue126_CustomWorkerPolicyReachesClaimTimerAndSweep() =>
+        VerifyHostedPolicyAsync(custom: true);
+
+    private static async Task VerifyHostedPolicyAsync(bool custom)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
@@ -41,7 +48,21 @@ public sealed class HostedPolicyTests
             ResourcePools = DurableTestHosts.CreateOptions().ResourcePools
         };
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.Services.AddOrcaCoreDurableEngine(invalid));
-        builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions());
+        var defaults = DurableTestHosts.CreateOptions();
+        builder.Services.AddOrcaCoreDurableEngine(custom ? new DurableEngineHostOptions
+        {
+            StructuredExecution = defaults.StructuredExecution,
+            ResourcePools = defaults.ResourcePools,
+            ContinuationMaxRecordsPerClaim = 6,
+            OperatingPolicy = new()
+            {
+                ContinuationPumpBatchSize = 3,
+                ContinuationClaimLeaseDuration = TimeSpan.FromSeconds(31),
+                TimerSweepBatchSize = 11,
+                TimerClaimLeaseDuration = TimeSpan.FromSeconds(43),
+                StuckDetectionThreshold = TimeSpan.FromMinutes(9)
+            }
+        } : defaults);
         using var host = builder.Build();
         await host.StartAsync(ct);
         try
@@ -49,11 +70,13 @@ public sealed class HostedPolicyTests
             var batch = await continuation.Task.WaitAsync(ct);
             var due = await timer.Task.WaitAsync(ct);
             var statistics = await sweep.Task.WaitAsync(ct);
-            Assert.Equal(100, batch.MaxCount);
-            Assert.Equal(TimeSpan.FromMinutes(5), batch.LeaseDuration);
-            Assert.Equal(100, due.MaxCount);
-            Assert.Equal(TimeSpan.FromMinutes(5), due.LeaseDuration);
-            Assert.Equal(TimeSpan.FromMinutes(5), statistics.StuckThreshold);
+            // AC-677 reserves capacity before a continuation claim. The default
+            // eight workers bound that read independently of the timer batch.
+            Assert.Equal(custom ? 3 : 8, batch.MaxCount);
+            Assert.Equal(custom ? TimeSpan.FromSeconds(31) : TimeSpan.FromMinutes(5), batch.LeaseDuration);
+            Assert.Equal(custom ? 11 : 100, due.MaxCount);
+            Assert.Equal(custom ? TimeSpan.FromSeconds(43) : TimeSpan.FromMinutes(5), due.LeaseDuration);
+            Assert.Equal(TimeSpan.FromMinutes(custom ? 9 : 5), statistics.StuckThreshold);
         }
         finally
         {
@@ -79,7 +102,7 @@ public sealed class HostedPolicyTests
         builder.Services.AddOrcaCoreDurableEngine(options).AddWorkflow(flow);
         using var host = builder.Build();
         var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
-        // Queue all nine resumptions before starting the worker, so one claim contains them all.
+        // Queue nine resumptions before startup so the ninth must wait for a free worker.
         var callback = new ServiceCollection();
         callback.AddSingleton(host.Services.GetRequiredService<IDurableProviderRole>());
         callback.AddSingleton(host.Services.GetRequiredService<IWorkflowEventStore>());
@@ -139,7 +162,7 @@ public sealed class HostedPolicyTests
     }
 
     // Observe the provider requests from actual workers without reaching into internal options.
-    private static void Observe<T>(IServiceCollection services, Action<object?[]> observe) where T : class
+    internal static void Observe<T>(IServiceCollection services, Action<object?[]> observe) where T : class
     {
         var factory = services.Single(d => d.ServiceType == typeof(T)).ImplementationFactory!;
         services.AddSingleton<T>(provider =>

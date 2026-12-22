@@ -268,6 +268,15 @@ provider certification. The exact retention depth remains provider/host policy a
 A public application `GetHistory` member is deferred and SHALL NOT appear in v1; telemetry and
 advanced operator tooling may consume provider projections without enlarging instance handles.
 
+### Durable DAG implementation status
+
+The [run store](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagRunStore.cs) reads checkpoints and
+discovers recoverable runs. Providers share the [run history reducer](../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs).
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Durable DAG run contract: reviewed source slices checkpointed (2026-11-15)
 
@@ -285,6 +294,8 @@ Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-dura
 
 Checkpointed internal slices: typed identity and provider persistence (c93411e, f62b0aaf), pumps (2fd7a7d), bridge/scheduler (e955f3a) and scheduler/schema follow-up (3f6d11bf). The registry remains ApprovedPending: full certification and public Task 8.6 are not complete. See the [Task 2.4/3.1 evidence inventory](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-2-4-3-1-source-evidence-closeout-2026-11-15.md).
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Runtime correctness clarification
 
@@ -324,3 +335,19 @@ This amendment extends DU-056 and DU-060. Bind evidence to the original store in
 Under the current grant, control and expected workflow version, commit the outcome classification and evidence with the retry coordinate or the uniquely identified exit intent before retiring the prior attempt. Persist any outstanding external lifetime with the successful step transition or dynamic wait registration before clearing step policy. Retain earlier unresolved effects for the whole occurrence. Commit the appropriate independent wake in the same transaction. A delayed return under the original identity can settle only that invocation's physical accounting. An unacknowledged outcome requires authoritative tail and receipt reconciliation before retry. Never repeat a body solely for a lost acknowledgement.
 
 Persist the local result or workflow election, outstanding duties, predecessor dependencies and bounded repair schedule. Keep unfinished work discoverable without the original caller, worker, pump claim or a new event. A replacement SHALL revalidate current controls, workflow version, grant, exact occurrence and all required evidence. Preserve original deadlines and suppress prohibited business entry. Completion of one duty cannot discharge another. Retain the evidence while referenced by any live duty, blocked successor or unresolved effect and through the applicable replay, audit and deduplication windows. Refuse premature purge, compaction or rollover.
+
+### DU-085 Local execution and portable continuation
+
+Ephemeral instances SHALL remain process-local. Durable execution SHALL prefer a responsive eligible owner while the current turn permits local progress. A Durable instance SHALL have at most one live business execution authority with cooperative local fibers. A cold wait SHALL release its grant after commit. Resumption MAY occur on another compatible host after a safe handoff under DU-060. Placement SHALL NOT require peer communication, host pinning or a DAG for standalone instances. A DAG MAY distribute independent child instances across hosts. A helper handling controls, events, notifications or cleanup SHALL NOT gain business dispatch authority from that role.
+
+### DU-086 DAG execution history and materialization
+
+For a retained DAG run, the complete committed typed stream through a trusted head SHALL determine the canonical execution snapshot and derived node fields. The provider SHALL retain creation and every subsequent version together for the supported replay lifetime. Preserve compact records, one current checkpoint and the existing atomic append. Ordinary reads SHALL continue to validate the current checkpoint. A verifier SHALL validate the pinned store and run identity, contiguous sequence, typed record coordinates, operation groups, receipt bindings, final closure and canonical digest using the append reducer. A missing or untrusted anchor, incomplete history or incompatible version SHALL preclude repair. Replay SHALL NOT execute business code or recreate independent operational facts. This does not alter workflow envelope recovery, application history APIs or permitted whole-run retention.
+
+### DU-087 Continuation grouping preserves delivery evidence
+
+Every runnable commit SHALL retain its own durable continuation obligation under DR-034. One bounded local visit MAY cover multiple eligible attempts for one trusted workflow instance. Each attempt SHALL retain its identity, lease, retry timing, original worker settlement context and conditional disposition. A grouped claim SHALL NOT authorize execution, alter the committed position, extend a segment, multiply the drive failure count, consume a successor or suppress control, takeover or protected cleanup. Preserve all existing owner, capability, stop, replay and protected-effect checks. Reconcile terminal state under the existing authority before acknowledging a conclusive no-op.
+
+### DU-088 Operating policy follows the worker
+
+The worker SHALL use its frozen local operating policy for new decisions. Host replacement SHALL preserve current execution authority, committed obligations, prior dispositions, active leases, recorded eligibility times, failure counts and external workflow publication limits. A setting change SHALL NOT be a workflow version, a compatibility signal, a source of execution authority or an excuse to replay a completed effect. Apply DR-087–089 and PR-086–087.

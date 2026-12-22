@@ -34,6 +34,10 @@ internal sealed record DurableDriverContext(
     DurableDriverBudget Budget,
     DurableDriveFailureCursor? FailureCursor = null)
 {
+    internal int CommittedCommands { get; private set; }
+    internal bool InitialInline { get; init; }
+    internal bool SingleCommand { get; init; }
+    internal CancellationToken AdmissionToken { get; init; }
     internal WorkerActivation? Activation { get; init; }
 
     // The provider's grant is the final execution fence. A queue claim or a
@@ -60,7 +64,10 @@ internal sealed record DurableDriverContext(
     {
         var result = await operation.ConfigureAwait(false);
         if (result.Outcome == DurableCommandOutcome.Committed)
+        {
+            CommittedCommands++;
             FailureCursor!.Observe(result.StreamVersion);
+        }
         return result;
     }
 
@@ -92,8 +99,7 @@ internal sealed record DurableDriverBudget(int MaxCommandsPerSegment, TimeSpan M
     /// </summary>
     public static DurableDriverBudget Default { get; } = new(64, TimeSpan.FromSeconds(30));
 
-    // A pump waits for its whole batch before claiming newly due work. Return a busy
-    // worker to the pump sooner, preserving any stricter admission limits (DR-051).
+    // Preserve stricter limits when a scheduling turn is shared with other instances.
     internal DurableDriverBudget ForSharedTurn() => new(
         Math.Min(MaxCommandsPerSegment, 32),
         TimeSpan.FromTicks(Math.Min(MaxSegmentDuration.Ticks, TimeSpan.TicksPerSecond)));
@@ -108,8 +114,7 @@ internal enum DurableDriveMode
 {
     Opportunistic,
     Required,
-    RequiredShared,
-    ImmediateDispatch
+    RequiredShared
 }
 
 /// <summary>
@@ -174,6 +179,7 @@ internal sealed record DurableSegmentResult(
     // A scheduling hint only. The next segment must reload and validate the exact
     // admission witness, lease and workflow state before entering user code.
     internal bool ImmediateDispatchPending { get; init; }
+    internal bool RetryReady { get; init; }
 
     internal OrcaCoreException? StartRejection { get; init; }
 

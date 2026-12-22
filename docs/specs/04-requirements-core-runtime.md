@@ -444,6 +444,16 @@ transitions commit through the per-instance serialized path. True concurrent wor
 separate workflow instances, DAG child instances, or external systems governed by explicit
 cross-instance resource limits (see CP and MG requirements).
 
+### Durable DAG implementation status
+
+The [DAG coordinator](../../src/OrcaCore.Dag.Hosting/DagCoordinator.cs) discovers runnable work
+and schedules mapping. The [child bridge](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagChildBridge.cs)
+connects admission to durable execution.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -459,6 +469,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Statically reachable ephemeral native path (issue #13; source-qualified, release pending)
 

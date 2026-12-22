@@ -35,6 +35,18 @@ public sealed class LeaseFailureBoundaryTests
         await first.StartAsync(ct);
         var owner = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var instance = (await owner.StartOrGetAsync(1, StartIdempotencyKey.Create("owner"), ct)).GetHandleOrThrow();
+        // A bounded start can hand off before the protected wait is committed.
+        // Restart only once the workflow is holding the pair at the approval step.
+        var snapshot = await instance.GetSnapshotAsync(ct);
+        while (snapshot.ActiveWaits.Count == 0)
+        {
+            Assert.Null(snapshot.CompletedAt);
+            await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
+            snapshot = await instance.GetSnapshotAsync(ct);
+        }
+        var wait = Assert.Single(snapshot.ActiveWaits);
+        Assert.Equal(signal, wait.EventContract);
+        Assert.Equal(CorrelationId.Create("approve"), wait.CorrelationId);
         var prior = await SingleAsync(first, ct);
         Assert.Equal(instance.InstanceId, prior.InstanceId);
         await first.StopAsync(ct);

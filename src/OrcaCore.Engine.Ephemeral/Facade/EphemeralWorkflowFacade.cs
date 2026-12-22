@@ -682,7 +682,4 @@ internal static class FacadeValueFactory
         CorrelationId correlationId) =>
         new AmbiguousWaitRegistrationException(definitionId, eventContract, correlationId);
 
-    internal static AuthoredLocation RootLocation() =>
-        new AuthoredLocation("workflow:$");
-
 }

@@ -1748,6 +1748,16 @@ Cancellation and final successful terminalization use one serialized winner: suc
 `AlreadyTerminal`; cancellation first makes the eventual run `Cancelled` even if an already-running
 child subsequently reports success.
 
+### Durable DAG implementation status
+
+[Run handles](../../src/OrcaCore.Dag/DagFacade.cs) support terminal waits and cancellation.
+The [DAG coordinator](../../src/OrcaCore.Dag.Hosting/DagCoordinator.cs) limits mapping separately
+from the per-run child limit.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -1763,6 +1773,12 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
+
+#### Verified DAG projection recovery
+
+DU-086 and PR-083 apply only to the existing typed DAG execution projection. The current public contracts, provider tiers, child workflow protocol, terminal observation rules, lease purposes and owner limits remain unchanged. Fenced advancement remains mandatory after reconstruction.
 
 ## 17.3 Shared compiler, fingerprint, and diagnostic contract
 
@@ -1938,6 +1954,34 @@ public sealed class DurableEngineHostOptions
 {
     public StructuredExecutionHostOptions StructuredExecution { get; init; }
     public DurableResourcePoolOptions ResourcePools { get; init; }
+    public int ContinuationWorkerConcurrency { get; init; } = 8;
+    public int ContinuationMaxRecordsPerInstance { get; init; } = 3;
+    public int ContinuationExtraRecordLimit { get; init; } = 4;
+    public int ContinuationMaxRecordsPerClaim { get; init; } = 8;
+    public int WorkflowEventFailureLimit { get; init; } = 5;
+    public DurableHostPolicyOptions OperatingPolicy { get; init; } = new();
+}
+
+public sealed class DurableHostPolicyOptions
+{
+    public TimeSpan OutboxPumpInterval { get; init; } = TimeSpan.FromSeconds(1);
+    public int OutboxPumpBatchSize { get; init; } = 100;
+    public TimeSpan OutboxClaimLeaseDuration { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan ContinuationPumpInterval { get; init; } = TimeSpan.FromSeconds(1);
+    public int ContinuationPumpBatchSize { get; init; } = 100;
+    public TimeSpan ContinuationClaimLeaseDuration { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan ExpiredOwnerScanInterval { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan ContinuationDrainTimeout { get; init; } = TimeSpan.FromSeconds(25);
+    public int ContinuationMaxDriveAttemptsBeforePark { get; init; } = 5;
+    public TimeSpan ContinuationInitialFailureBackoff { get; init; } = TimeSpan.FromSeconds(1);
+    public int MaxCommandsPerSegment { get; init; } = 64;
+    public TimeSpan MaxSegmentDuration { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan TimerSweepInterval { get; init; } = TimeSpan.FromSeconds(1);
+    public int TimerSweepBatchSize { get; init; } = 100;
+    public TimeSpan TimerClaimLeaseDuration { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan OperationalSweepInterval { get; init; } = TimeSpan.FromMinutes(1);
+    public TimeSpan StuckDetectionThreshold { get; init; } = TimeSpan.FromMinutes(5);
+    public TimeSpan TransientFailureBackoff { get; init; } = TimeSpan.FromSeconds(1);
 }
 
 public sealed class DagHostOptions
@@ -2166,15 +2210,55 @@ may only tighten that ceiling for its node. Hitting a concurrency ceiling parks 
 does not fail the workflow or change authored ordering.
 V1 has no independent host-wide workflow-instance/advancement ceiling, untyped general-body
 ceiling, fail-fast/capacity-wait-timeout policy, or provider-defined transient-governance SPI.
+ContinuationWorkerConcurrency bounds only this pump's ordinary and expired-owner workers. It imposes no general limit on inline advancement or business step concurrency.
 Driver segment budgets are a separate fairness mechanism and never end a capacity wait.
 `StepExecutionThrottle.For<TStep>` is keyed solely by the exact named step type authored through
 `Then<TStep>()`; it does not match assignable/base types or infer a type for an ephemeral lambda.
 Several transient pools may be configured, but the single per-step `WithTransientPool` decorator
 selects at most one. Host options are programmatically constructed typed objects, copied and
 validated immediately. V1 makes no configuration-binder compatibility claim and publishes no
-binder DTO/converter/section overload. Null/default collections, zero values, duplicate entries,
+binder DTO/converter/section overload. Null/default collections, zero values other than an explicitly disabled supplemental allowance (ContinuationExtraRecordLimit = 0), duplicate entries,
 or missing nested options fail registration/startup and are never silently defaulted or normalized.
+Omission of the initialized `OperatingPolicy` property SHALL supply its documented defaults. Explicit null remains invalid. Required structured and resource options remain required. Validate all declared values before any service collection mutation. Own a snapshot of all values and collections. Equivalent repeats including explicit defaults SHALL be idempotent. A different declared value, including a masked limit or `WorkflowEventFailureLimit`, SHALL reject the duplicate without altering the accepted profile. Existing set and keyed collection comparison rules continue to apply. The only zero allowance is grouping's supplemental record limit. No public hosted-service options type, binder or reload path is introduced.
 Factory-only authoring values retain their stronger construction-time invariants.
+
+**Durable worker settings**
+
+W (workers), K (records per instance per visit) and B (records per ordinary read) SHALL be positive. E (additional records shared by a pump) SHALL be nonnegative and W + E SHALL fit in Int32. Invalid values SHALL throw `ArgumentOutOfRangeException` with the property name, naming `ContinuationExtraRecordLimit` for sum overflow. Use bounded arithmetic and allocate incrementally with actual work. K = 1 or E = 0 disables supplemental records. B = 1 restricts every ordinary continuation read to one record. Smaller values SHALL cap work without invalidating otherwise valid combinations. The settings apply to one registration until restart. Provide XML remarks, documented ranges, interactions, examples, tuning and rollback guidance. Preserve the existing typed options pattern and no public binder, hosted-service switch, new package or public provider extension.
+
+`Count` means 1 through `Int32.MaxValue`. `Duration` means 1 through 4,294,967,294 whole milliseconds. Use the common finite .NET timer range for this new surface so timeouts never silently round, become infinite or require timer slicing. Narrower ranges below take precedence. Other existing options retain their own rules. These are representability limits. Production choices need workload evidence.
+
+| Property | Default | Range | Consumer and tuning effect |
+|---|---:|---|---|
+| `OutboxPumpInterval` | 1 s | Duration | Lifecycle, workflow-event and hosted DAG child and ready loops. Lower for less idle dispatch delay at higher query load. |
+| `OutboxPumpBatchSize` | 100 | Count | Per outbox request, independently for each loop. Larger batches may leave later deliveries waiting under lease. |
+| `OutboxClaimLeaseDuration` | 5 min | Duration | Each new claim on those lanes. Allow for queueing and the slowest dispatch before expiry. |
+| `ContinuationPumpInterval` | 1 s | Duration | Periodic ordinary discovery, promotion, inbox and backlog sweep. Wakeups and refill can act sooner. |
+| `ContinuationPumpBatchSize` | 100 | Count | Base caller bound for ordinary discovery, recovery, promotion and inbox individually. Smaller batches can increase reads. |
+| `ContinuationClaimLeaseDuration` | 5 min | Duration | New ordinary continuation claims including grouped and compatible fallback reads. Short values may cause overlapping attempts. |
+| `ExpiredOwnerScanInterval` | 5 s | 1–5,000 ms | Independent scan tick. Keep the document 11 upper bound. Faster discovery costs database work and never overrides an owner. |
+| `ContinuationDrainTimeout` | 25 s | 1–4,294,963,294 ms | From first stop signal to cancellation of remaining entered work. Leave four more seconds for conditional cleanup and additional host margin. |
+| `ContinuationMaxDriveAttemptsBeforePark` | 5 | Count | Consecutive attributable failures at one unresolved position. One quarantines on the first such failure. |
+| `ContinuationInitialFailureBackoff` | 1 s | 1–60,000 ms | First delay, doubles up to 60 s. Higher values slow repeated attempts and reduce churn. |
+| `MaxCommandsPerSegment` | 64 | 1–64 | Hard command-admission ceiling. Smaller values increase yields and checkpoint work. Independent decision ceiling retained. |
+| `MaxSegmentDuration` | 30 s | Duration | Admission deadline between commands or steps. Longer values permit longer normal visits. Running code can overrun. Allow time for mandatory provider checks before the first command. |
+| `TimerSweepInterval` | 1 s | Duration | Lower to reduce idle detection delay for due timers. No change to due time. |
+| `TimerSweepBatchSize` | 100 | Count | Per fenced due-timer read. Smaller values can increase lag during bursts. |
+| `TimerClaimLeaseDuration` | 5 min | Duration | Per new timer attempt. Include time spent behind other timers in a batch. |
+| `OperationalSweepInterval` | 1 min | Duration | Operational observations and scoped reservation recovery sweep. Increasing it can delay maintenance. |
+| `StuckDetectionThreshold` | 5 min | Duration | Inactivity for hosted statistics and associated diagnostics. Lower values may flag healthy long-running work. Explicit requests remain independent. |
+| `TransientFailureBackoff` | 1 s | Duration | Cancellable pause after a failed guarded service cycle, including hosted DAG loops using that boundary. Unrelated to persisted attempt eligibility. |
+
+Reject a null policy with `ArgumentNullException` naming `OperatingPolicy`. Reject invalid values with `ArgumentOutOfRangeException` naming the member. Reject conflicting worker profiles with `InvalidOperationException` even if their effective limits coincide. Validate before changing registrations. At runtime, compute with checked or saturating arithmetic and allocate in proportion to actual work. Guard clock arithmetic at use. If a timestamp is unrepresentable, fail the operation before persisting an invalid date, report via the existing failure path and preserve recovery.
+
+**Related settings**
+
+- Grouping owns worker concurrency W (8), per-visit record cap K (3), pump-wide supplemental allowance E (4) and per-read cap B (8). W, K and B are positive Int32 values. E is nonnegative and W + E must fit in Int32. E = 0 or K = 1 disables extras. See DR-085–086 and PR-084 for negotiation, fallback and arithmetic.
+- The hosted caller ceiling of 100 is the default `ContinuationPumpBatchSize`. B alone cannot raise it. Ordinary reads still use the smaller of B and the current caller allowance, including any smaller fair share. W and E remain aggregate limits. B never constrains timers, recovery, inbox, promotion or external dispatch.
+- Required shared work uses min(configured, 32) commands and min(configured, 1 s). Follow-ups use the same time limit and additionally admit at most one command each. A visit allows up to three follow-ups, two dispatch opportunities and one immediate retry admission, subject to earlier yields. Keep required settlement intact. Path and exact step-type limits, resource pool review times and DAG node concurrency remain separate.
+- `WorkflowEventFailureLimit` is a positive Int32, default 5. It is saved with new external workflow publications. A changed continuation threshold never changes this limit or inbox retry state.
+- Measure time to the first admission, including provider round trips. A valid but undersized deadline can expire before any command on every visit. Watch for repeated budget exhaustion without a committed advance. Raise the budget and restart or use another eligible worker with enough time. If the shared cap binds, reduce decision latency. A retryable wake survives exhaustion.
+- Execution grants, physical settlement and workflow timeouts remain independent. Provider time governs durable retry dates and eligibility. Polling and admission settings cannot promise a completion deadline.
 
 The execution-path ceiling has one countable token model. A runnable root, root-`Parallel` branch,
 or root-`ForEach` item owns one token. It releases that token when it parks on a wait, delay,
@@ -2242,7 +2326,7 @@ ticket from that pool's policy; marking one ticket does not release it or rewrit
 deadlines. The baseline has no holder renewal and never
 reclaims live or ambiguous ownership from elapsed time alone.
 
-`StepExecutionThrottle`, `TransientPoolDefinition`, and every host ceiling require positive
+`StepExecutionThrottle`, `TransientPoolDefinition`, and every host ceiling except the optional supplemental allowance `ContinuationExtraRecordLimit` (which permits zero) require positive
 capacity and reject duplicate names/types at startup. Transient pools are ephemeral host-local
 configuration and have no restart claim. Durable pool definitions are durable-host configuration;
 `ReviewAfter` is positive and controls when ownership is marked for reconciliation, never when it
@@ -2422,7 +2506,7 @@ different namespace from an unqualified signature sketch:
 | `StructuredExecutionHostOptions`, `StepExecutionThrottle` | `OrcaCore.Hosting` | `OrcaCore` |
 | `EphemeralEngineHostOptions`, `EphemeralTerminalRetentionPolicy`, `TransientPoolDefinition`, ephemeral registration extension | `OrcaCore.Hosting` | `OrcaCore.Engine.Ephemeral` |
 | Ephemeral lifetime, shutdown result (including nested Completed/Incomplete), incomplete-reason enum and two shutdown exceptions | `OrcaCore.Hosting` | `OrcaCore.Engine.Ephemeral` |
-| `DurableEngineHostOptions`, `DurableResourcePoolOptions`, `DurableResourcePoolDefinition`, durable engine/ingress registration extension | `OrcaCore.Hosting` | `OrcaCore.Durable.Hosting` |
+| `DurableEngineHostOptions`, `DurableHostPolicyOptions`, `DurableResourcePoolOptions`, `DurableResourcePoolDefinition`, durable engine/ingress registration extension | `OrcaCore.Hosting` | `OrcaCore.Durable.Hosting` |
 | `DagHostOptions`, DAG registration extension | `OrcaCore.Dag.Hosting` | `OrcaCore.Dag.Hosting` |
 | Lease/pool statuses, snapshots, closed resize result, governance records/head/stream/append result | `OrcaCore.Runtime.Protocol.ResourceGovernance` | `OrcaCore.Runtime.Protocol` |
 | `IDurableResourcePoolManagement`, `IDurableResourceLeaseRecovery`, `IDurableResourceLeaseDiagnostics` | `OrcaCore.Hosting.ResourceLeases` | `OrcaCore.Durable.Hosting` |
@@ -3542,6 +3626,8 @@ declaration and package topology are unchanged. Internal grant, receipt and clai
 never reach authored code. Legacy advanced unfenced timer operations fail explicitly on
 the new schema (document 10). This is a behavioral compatibility break for consumers
 using those ports. Use fenced hosting after draining the old deployment.
+
+Execution locality follows DU-085 and DR-083–084. The unit of Durable placement is the instance. Separate DAG children MAY run simultaneously on different eligible hosts. Local Parallel and ForEach SHALL retain cooperative scheduling and existing ordering. No new application message kind, configuration or host-affinity promise is introduced.
 
 ## Versioned contract, capability and typed subscription amendment
 

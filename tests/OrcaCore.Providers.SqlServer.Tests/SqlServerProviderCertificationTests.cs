@@ -74,8 +74,19 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
             typeof(SqlServerDurableProviderOptions));
     }
 
+    [Fact]
+    [Trait("AC", "AC-690")]
+    public Task ReplacementUsesTheRecordedDueTime()
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        return ContinuationPolicyCertification.VerifyAsync(() =>
+            new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
+            5, TestContext.Current.CancellationToken);
+    }
+
     [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
+    [Trait("AC", "DR-AC-015")]
     public Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule) =>
         DurableContinuationCertification.RunAsync(() => new SqlServerProviderCertificationFixture(
             new SqlServerWorkflowStore(new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema), TimeProvider.System)), schedule);
@@ -412,6 +423,7 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
         StartOrDeliverInboxCertification.RunAsync(CreateFixture());
 
     [Fact]
+    [Trait("AC", "AC-312")]
     public Task OperationalStatisticsAndMaintenance_AreProviderAuthoritativeAndReferenceSafe()
     {
         var store = certificationStore

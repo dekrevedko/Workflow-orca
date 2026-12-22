@@ -14,6 +14,7 @@ public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCert
 {
     [Theory]
     [MemberData(nameof(Cases))]
+    [Trait("AC", "DR-AC-024")]
     public Task WorkerLoss(OwnerProcessCertification.Cut cut) =>
         OwnerProcessCertification.RunAsync(cut, database.ConnectionString,
             typeof(PostgreSqlOwnerProcessWorker), PostgreSqlOwnerProcessWorker.Services, typeof(PostgreSqlDurableProviderOptions), async (schema, token) =>

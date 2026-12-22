@@ -22,6 +22,7 @@ public sealed class PostgreSqlCompanionReplayTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    [Trait("AC", "DR-AC-021")]
     public Task CompanionReplay_AdoptsJobAndConsumesStableWatcherReport(bool early) =>
         CompanionReplayCertification.RunAsync(
             () => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(container.GetConnectionString(), "public")),

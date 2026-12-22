@@ -26,7 +26,6 @@ public sealed class NormalReleaseHostedWakeTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         var ct = deadline.Token;
-        var clock = new StartupClock();
         var observed = new Observed();
         var pool = ResourcePoolName.Create("normal-release-wake");
         var status = WorkflowEventContract<Report>.Create(EventName.Create("status"), EventContractVersion.Initial);
@@ -36,7 +35,6 @@ public sealed class NormalReleaseHostedWakeTests
                 .Then<Submit>().Wait(status, state => CorrelationId.Create(state.Value.Key), TimeSpan.FromHours(1)).Then<Validate>())
             .End(state => state.Value).Build();
         var registrations = new ServiceCollection();
-        registrations.AddSingleton<TimeProvider>(clock);
         registrations.AddSingleton(observed);
         RegisterJob(registrations, new FakeJob());
         registrations.AddTransient<Submit>();
@@ -124,7 +122,14 @@ public sealed class NormalReleaseHostedWakeTests
         Assert.NotEqual(original.TicketId, promoted.TicketId);
         var service = services.GetServices<IHostedService>().Single(s => s.GetType().Name == "OrcaCoreContinuationPumpHostedService");
         await service.StartAsync(ct);
-        try { await clock.StartupComplete.Task.WaitAsync(ct); }
+        try
+        {
+            // Timer creation no longer means the first batch has completed. Wait for
+            // the promoted child's committed business wait before stopping this host.
+            while (!(await second.GetSnapshotAsync(ct)).ActiveWaits.Any(wait =>
+                wait.CorrelationId?.Value == "second"))
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
+        }
         finally { await service.StopAsync(ct); }
         var successorWait = Assert.Single((await second.GetSnapshotAsync(ct)).ActiveWaits);
         Assert.Equal(CorrelationId.Create("second"), successorWait.CorrelationId);
@@ -145,17 +150,5 @@ public sealed class NormalReleaseHostedWakeTests
         Assert.Equal(secondOperation, output.Operation);
         Assert.Equal("job-1", output.JobUid);
         Assert.True(output.Validated);
-    }
-
-    private sealed class StartupClock : TimeProvider
-    {
-        public TaskCompletionSource StartupComplete { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public override DateTimeOffset GetUtcNow() => TimeProvider.System.GetUtcNow();
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            var timer = TimeProvider.System.CreateTimer(callback, state, dueTime, period);
-            if (period == TimeSpan.FromSeconds(1)) StartupComplete.TrySetResult();
-            return timer;
-        }
     }
 }

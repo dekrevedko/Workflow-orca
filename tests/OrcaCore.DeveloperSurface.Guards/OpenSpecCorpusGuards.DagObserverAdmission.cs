@@ -56,8 +56,8 @@ public sealed partial class OpenSpecCorpusGuards
 
     internal static string BeforeDagObserverSynchronization(string root, string path, string current)
     {
-        // Some historical callers supply live numbered text, others supply an earlier projection.
-        if (path.StartsWith("docs/specs/", StringComparison.Ordinal) &&
+        // Some historical callers supply live numbered text or the current source map, others supply an earlier projection.
+        if ((path.StartsWith("docs/specs/", StringComparison.Ordinal) || path == "docs/normative-source-map.md") &&
             current == NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))))
             current = OpenSpec24History.BeforeOwnership(path, current);
         current = BeforeDagCancellationSynchronization(root, path, current);

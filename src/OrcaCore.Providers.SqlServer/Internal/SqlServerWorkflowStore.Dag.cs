@@ -77,7 +77,8 @@ internal sealed partial class SqlServerWorkflowStore
 
     private sealed class DagAggregateCollisionException : Exception;
 
-    private async Task<WorkflowOperatorStatistics> ReadDagAndWorkflowStatisticsAsync(CancellationToken token)
+    private async Task<WorkflowOperatorStatistics> ReadDagAndWorkflowStatisticsAsync(
+        WorkflowOperatorStatisticsRequest? observation, CancellationToken token)
     {
         await documents.InitializeAsync(token).ConfigureAwait(false);
         await using var connection = new SqlConnection(documents.ConnectionString);
@@ -89,8 +90,8 @@ internal sealed partial class SqlServerWorkflowStore
         var engine = Restore(await documents
             .LoadPayloadAsync(connection, transaction, SqlServerStateDocumentStore.WorkflowStateKey, token)
             .ConfigureAwait(false));
-        var statistics = await engine.GetOperatorStatisticsAsync(token).ConfigureAwait(false);
-        var pressure = await DagStore.ReadPressureAsync(connection, transaction, statistics.Pressure, token)
+        var statistics = await engine.ReadStatisticsAsync(observation, token).ConfigureAwait(false);
+        var pressure = await DagStore.ReadPressureAsync(connection, transaction, statistics.Pressure, token, observation)
             .ConfigureAwait(false);
         await transaction.CommitAsync(token).ConfigureAwait(false);
         return statistics with { Pressure = pressure };

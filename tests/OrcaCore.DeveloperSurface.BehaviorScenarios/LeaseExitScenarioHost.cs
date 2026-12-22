@@ -90,6 +90,7 @@ public static partial class LeaseExitScenarioHost
         var instance = await definitionHandle.GetInstanceAsync(
             started.InstanceId,
             CancellationToken.None);
+        await runtime.CompleteScheduledVisitsAsync(store, instance);
         var state = await context.ObserveAsync(
             _ => instance.GetStateAsync<LeaseState>(CancellationToken.None));
         Phase0Assert.Satisfies(
@@ -261,6 +262,7 @@ public static partial class LeaseExitScenarioHost
             instance,
             "The successful retry workflow completed without starting its second attempt.");
         await running;
+        await runtime.CompleteScheduledVisitsAsync(store, instance);
         var diagnostics = runtime.LeaseDiagnostics;
         var quarantined = await context.ObserveAsync(
             _ => diagnostics.GetAsync(token, CancellationToken.None));
@@ -390,6 +392,7 @@ public static partial class LeaseExitScenarioHost
             instance,
             "The timed-out retry fixture completed without starting its second attempt.");
         await running;
+        await runtime.CompleteScheduledVisitsAsync(store, instance);
         return new TimedOutRetryFixture(
             store,
             runtime,
