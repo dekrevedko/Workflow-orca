@@ -38,4 +38,7 @@
     <Compile Include="..\OrcaCore.Engine.Durable\Execution\DurableCancellationIdentity.cs" Link="Internal\DurableCancellationIdentity.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlMaintenance.cs" Link="Internal\DagRunSqlMaintenance.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(DagMaintenance)' != 'true'">
+    <Compile Remove="Internal/Conversion/**/*.cs" />
+  </ItemGroup>
 </Project>

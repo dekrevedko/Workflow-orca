@@ -3,12 +3,12 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 787,
-    "physicalDeclarations": 2722,
-    "activeFiles": 629,
+    "physicalFiles": 794,
+    "physicalDeclarations": 2741,
+    "activeFiles": 630,
     "activeDeclarations": 2012,
-    "maintenanceOnlyFiles": 2,
-    "maintenanceOnlyDeclarations": 22,
+    "maintenanceOnlyFiles": 8,
+    "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -4034,6 +4034,12 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/SqlServerConversionAuthorityProbe.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/StartOrDeliverInboxCertification.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -4404,6 +4410,42 @@
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
       "declarations": 2
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionAuthorityLeaseTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "maintenance-only",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionAuthorityTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "maintenance-only",
+      "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionCoordinatorTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "maintenance-only",
+      "declarations": 7
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionDagTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "maintenance-only",
+      "declarations": 3
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionFixture.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "maintenance-only",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionWorkflowTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "maintenance-only",
+      "declarations": 5
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerCreationTimeTests.cs",
@@ -4799,6 +4841,36 @@
     {
       "source": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
       "project": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "maintenance": true
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionAuthorityLeaseTests.cs",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "maintenance": true
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionAuthorityTests.cs",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "maintenance": true
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionCoordinatorTests.cs",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "maintenance": true
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionDagTests.cs",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "maintenance": true
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionFixture.cs",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "maintenance": true
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConversionWorkflowTests.cs",
+      "project": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "maintenance": true
     }
   ],

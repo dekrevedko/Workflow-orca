@@ -4,7 +4,7 @@ using OrcaCore.Abstractions.Providers;
 
 namespace OrcaCore.Providers.SqlServer.Internal;
 
-internal sealed class SqlServerSchema(string connectionString, string schema)
+internal sealed partial class SqlServerSchema(string connectionString, string schema)
 {
     private const int ApplicationLockTimeoutMilliseconds = 5_000;
     private const int ApplicationLockResourceMaxLength = 255;
@@ -135,8 +135,12 @@ internal sealed class SqlServerSchema(string connectionString, string schema)
     // Bind ordered catalog structure independently of user data, schema names, generated
     // constraint names, current sequence positions and physical object IDs. The pinned digest
     // comes from a clean SQL Server 2022 installation. P03 also compares a separate inventory.
-    internal static async Task VerifyShapeAsync(SqlConnection connection, SqlTransaction transaction,
-        string schemaName, CancellationToken token)
+    internal static Task VerifyShapeAsync(SqlConnection connection, SqlTransaction transaction,
+        string schemaName, CancellationToken token) =>
+        CheckShapeAsync(connection, transaction, schemaName, SqlServerActivation.ShapeDigest, token);
+
+    private static async Task CheckShapeAsync(SqlConnection connection, SqlTransaction transaction,
+        string schemaName, string expectedDigest, CancellationToken token)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -204,7 +208,7 @@ internal sealed class SqlServerSchema(string connectionString, string schema)
                      from sys.sequences s where s.schema_id=@id order by s.name collate Latin1_General_100_BIN2 for json path) as sequences
                 for json path,without_array_wrapper
             ));
-            if @actual is null or @actual<>0x{SqlServerActivation.ShapeDigest}
+            if @actual is null or @actual<>0x{expectedDigest}
                 throw 51000, 'Incompatible SQL Server workflow schema.', 1;
             """;
         await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);

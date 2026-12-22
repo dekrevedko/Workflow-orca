@@ -23,9 +23,9 @@
 
 ## 4. Preserve existing data
 
-- [ ] 4.1 Define supported source fingerprints, backup and restore proof, writer inventory, exclusion mechanism and fail-closed atomic activation manifest and checks on every opening or writing path. Exercise unsupported, damaged and incomplete stores.
-- [ ] 4.2 Build the offline importer for an empty target with restartable copy, independent replay and exact data, order, evidence and capacity reconciliation. Validate raw shape, counts, independent DAG heads, sequence high-water marks, original bytes and fresh authority before activation. Exercise interruption at every durable boundary.
-- [ ] 4.3 Rehearse a populated cutover under fresh authority, including lost replies, outstanding protected work, deduplication, stale callbacks, owner replacement, missing proof, stale handles on either side of reclaim, clock rollback and pre- and post-acceptance recovery. Review and checkpoint the operator procedure.
+- [x] 4.1 Define supported source fingerprints, backup and restore proof, writer inventory, exclusion mechanism and fail-closed atomic activation manifest and checks on every opening or writing path. Exercise unsupported, damaged and incomplete stores.
+- [x] 4.2 Build the offline importer for an empty target with restartable copy, independent replay and exact data, order, evidence and capacity reconciliation. Validate raw shape, counts, independent DAG heads, sequence high-water marks, original bytes and fresh authority before activation. Exercise interruption at every durable boundary.
+- [x] 4.3 Rehearse a populated cutover under fresh authority, including lost replies, outstanding protected work, deduplication, stale callbacks, owner replacement, missing proof, stale handles on either side of reclaim, clock rollback and pre- and post-acceptance recovery. Review and checkpoint the operator procedure.
 
 ## 5. Qualify and activate
 

@@ -15,6 +15,11 @@ internal static class DagRunSqlMaintenance
 {
     private static async Task<int> Main(string[] args)
     {
+#if !ORCACORE_POSTGRESQL_DAG_STORE
+        if (args is ["--cutover", ..])
+            return await OrcaCore.Providers.SqlServer.Internal.Conversion.CutoverCommand.RunAsync(args[1..])
+                .ConfigureAwait(false);
+#endif
         var connectionString = Environment.GetEnvironmentVariable("ORCACORE_DAG_CONNECTION_STRING");
         var backupConnection = Environment.GetEnvironmentVariable("ORCACORE_DAG_BACKUP_CONNECTION_STRING");
         var diagnostic = args is ["--dry-run", _, _, _, _, _];

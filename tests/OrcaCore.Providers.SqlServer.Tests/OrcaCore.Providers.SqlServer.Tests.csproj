@@ -24,7 +24,12 @@
     <ProjectReference Include="..\OrcaCore.TestSupport\OrcaCore.TestSupport.csproj" />
     <ProjectReference Include="..\OrcaCore.Dag.ProcessProbe\OrcaCore.Dag.ProcessProbe.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="SqlServerConversion*.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(DagMaintenance)' == 'true'">
+    <Compile Include="SqlServerConversion*.cs" />
+    <EmbeddedResource Include="Legacy045.sql" LogicalName="OrcaCore.Providers.SqlServer.Tests.Legacy045.sql" />
     <Compile Include="..\DagRunSqlRepairTests.cs" Link="DagRunSqlRepairTests.cs" />
     <Compile Include="..\DagRunSqlVerificationTests.cs" Link="DagRunSqlVerificationTests.cs" />
   </ItemGroup>
