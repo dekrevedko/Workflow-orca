@@ -4,6 +4,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Aggregates;
+using OrcaCore.Engine.Durable.Diagnostics;
 using OrcaCore.Engine.Durable.ResourceGovernance;
 
 namespace OrcaCore.Engine.Durable.Execution;
@@ -99,6 +100,9 @@ internal static class DurableScopedReservationRecovery
                 if (current.StreamVersion != version) return current.StreamVersion;
                 throw new InvalidOperationException(result.Error.Message);
             }
+            if (receipt.ReleasedTickets.Count != 0)
+                OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                    obligation, LeaseReconciliationResult.RecoveredRelease);
             version = result.Value.NewVersion;
             envelope = updated;
         }

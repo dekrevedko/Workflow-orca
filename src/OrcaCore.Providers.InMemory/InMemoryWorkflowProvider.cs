@@ -35,7 +35,6 @@ internal sealed partial class InMemoryWorkflowProvider :
     private readonly Dictionary<string, StartedWorkflowIdempotencyRecord> startIdempotency = new(StringComparer.Ordinal);
     private readonly Dictionary<string, InboxStartIntentRecord> startIntents = new(StringComparer.Ordinal);
     private readonly Dictionary<OutboxRecordId, StoredOutboxRecord> outbox = [];
-    private readonly List<OutboxWrite> dispatched = [];
     private readonly List<ProjectionWrite> projections = [];
     private readonly List<ProjectionHistoryWrite> history = [];
     private readonly Dictionary<InstanceId, WorkflowProjectionSnapshot> summaries = [];
@@ -1171,13 +1170,13 @@ internal sealed partial class InMemoryWorkflowProvider :
         ArgumentNullException.ThrowIfNull(record);
         cancellationToken.ThrowIfCancellationRequested();
 
-        lock (gate)
-        {
-            dispatched.Add(CloneOutboxWrite(record));
-        }
-
+        ArgumentNullException.ThrowIfNull(record.Payload);
+        RecordDispatchEvidence(record);
         return Task.FromResult(DispatchResult.Success);
     }
+
+    // Only the opt-in DAG repair build needs an independent copy of delivered messages.
+    partial void RecordDispatchEvidence(OutboxWrite record);
 
     public Task RefreshStuckStateAsync(
         WorkflowOperatorStatisticsRequest request,

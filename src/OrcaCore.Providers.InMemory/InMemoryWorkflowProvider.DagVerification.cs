@@ -83,7 +83,8 @@ internal sealed partial class InMemoryWorkflowProvider
 
         // This development store has no per-run outbox or start-key index. Bound the total
         // scan under its gate as well as the retained state of the particular run.
-        if (dagRuns.Count > maxRows || outbox.Count > maxRows || run.NewRecords.Count > maxRows ||
+        if (dispatchEvidenceIncomplete || dagRuns.Count > maxRows || outbox.Count > maxRows ||
+            run.NewRecords.Count > maxRows ||
             run.Operations.Count > maxRows || run.Requests.Count > maxRows || run.Observers.Count > maxRows ||
             snapshot.Nodes.Count > maxRows)
             return new(runId, DagVerificationStatus.UnverifiableHistory, "verification-limit");

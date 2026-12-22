@@ -67,7 +67,10 @@ internal sealed class DurableCommitPipeline(
         // a worker on the strength of the timer claim alone.
         if (wake is not null && decision.Events.Any(row => row is WorkflowTimerFiredEvent) &&
             batch.OutboxRecords.Any(row => row.Kind == OutboxKinds.Continue))
-            wake.Signal();
+        {
+            if (DurableInstanceOwner.For(instanceId) is { } owner) owner.WakeOnRelease(wake);
+            else wake.Signal();
+        }
 
         if (decision.Events.Any(row => row is WorkflowCompletedEvent || row is WorkflowTerminalEvent))
             onTerminalCommitted?.Invoke(instanceId);

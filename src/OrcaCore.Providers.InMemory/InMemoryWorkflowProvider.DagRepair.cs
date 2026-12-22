@@ -37,6 +37,29 @@ internal enum DagRepairFault { None, BeforeSwap, AfterSwap, AfterCommit }
 
 internal sealed partial class InMemoryWorkflowProvider
 {
+    private readonly List<OutboxWrite> dispatched = [];
+    private long remainingDispatchBytes = DagRunHistoryVerifier.MaximumHistoryBytes;
+    private bool dispatchEvidenceIncomplete;
+
+    partial void RecordDispatchEvidence(OutboxWrite record)
+    {
+        lock (gate)
+        {
+            if (dispatchEvidenceIncomplete) return;
+
+            // A lower bound on the serialized image. Its exact size is checked at verification.
+            // Once the append-only inventory cannot fit, no later capture can certify its prefix.
+            var bytes = 4L * ((record.Payload.LongLength + 2) / 3) + (record.Kind?.Length ?? 0);
+            if (dispatched.Count >= DagRunHistoryVerifier.MaximumEvents || bytes > remainingDispatchBytes)
+            {
+                dispatchEvidenceIncomplete = true;
+                return;
+            }
+            dispatched.Add(CloneOutboxWrite(record));
+            remainingDispatchBytes -= bytes;
+        }
+    }
+
     // Retry knowledge belongs to this in-process exercise, never to the run or a provider receipt.
     // An unrelated stale plan must not be accepted just because the projection is now healthy.
     private sealed record AppliedDagPlan(string Before, string After);

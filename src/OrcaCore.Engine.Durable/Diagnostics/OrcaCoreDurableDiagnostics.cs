@@ -10,6 +10,11 @@ using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Engine.Durable.Diagnostics;
 
+internal enum LeaseReconciliationResult
+{
+    OwnerActive, RecoveredRelease, HeldAmbiguous, LeaseLost, ConfirmationRelease, NotConfirmable
+}
+
 /// <summary>Owns durable engine BCL diagnostics sources and immutable gauge snapshots.</summary>
 internal static class OrcaCoreDurableDiagnostics
 {
@@ -269,12 +274,35 @@ internal static class OrcaCoreDurableDiagnostics
             new KeyValuePair<string, object?>(OrcaCoreDiagnostics.DriverOutcomeKey, observation.Outcome));
     }
 
-    internal static void RecordResourcePoolReconciliation(string poolName, string outcome)
+    internal static void RecordResourcePoolReconciliation(
+        DurableOwnedObligationState obligation, LeaseReconciliationResult result)
     {
-        ResourcePoolReconciliations.Add(
-            1,
-            new KeyValuePair<string, object?>(OrcaCoreDiagnostics.ResourcePoolNameKey, poolName),
-            new KeyValuePair<string, object?>(OrcaCoreDiagnostics.CommandOutcomeKey, outcome));
+        if (!ResourcePoolReconciliations.Enabled) return;
+        var label = result switch
+        {
+            LeaseReconciliationResult.OwnerActive => "owner_active",
+            LeaseReconciliationResult.RecoveredRelease => "recovered_release",
+            LeaseReconciliationResult.HeldAmbiguous => "held_ambiguous",
+            LeaseReconciliationResult.LeaseLost => "lease_lost",
+            LeaseReconciliationResult.ConfirmationRelease => "confirmation_release",
+            LeaseReconciliationResult.NotConfirmable => "not_confirmable",
+            _ => throw new ArgumentOutOfRangeException(nameof(result))
+        };
+        // One outcome per pool in the atomic request. The ticket cache can be partial
+        // after recovery and the observed provider group can contain foreign tickets.
+        foreach (var requirement in obligation.LeaseRequirements)
+        {
+            try
+            {
+                ResourcePoolReconciliations.Add(1,
+                    new KeyValuePair<string, object?>(OrcaCoreDiagnostics.ResourcePoolNameKey, requirement.PoolName),
+                    new KeyValuePair<string, object?>("result", label));
+            }
+            catch (Exception)
+            {
+                // An in-process listener cannot veto recovery or interrupt publication of a receipt.
+            }
+        }
     }
 
     internal static void RefreshLeaseObligations(IEnumerable<DurableResourceLeaseObligationSnapshot> obligations)

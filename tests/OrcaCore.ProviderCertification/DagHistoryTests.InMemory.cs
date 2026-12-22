@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable.Dag;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Providers.Dag.Internal;
 using OrcaCore.Providers.InMemory;
@@ -24,11 +25,76 @@ public static partial class DagRunCertification
             Assert.Null(type.GetMethod("VerifyDagHistory", Private));
             Assert.Null(type.GetMethod("CaptureDagVerificationImage", Private));
             Assert.Null(type.GetMethod("ApplyDagRepair", Private));
+            Assert.Null(type.GetMethod("RecordDispatchEvidence", Private));
+            Assert.DoesNotContain(type.GetFields(Private), field => field.FieldType == typeof(List<OutboxWrite>));
             Assert.Null(assembly.GetType("OrcaCore.Abstractions.Providers.Dag.Internal.DagRunRepairRules"));
             Assert.Null(assembly.GetType(typeof(DagRunHistoryVerifier).FullName!));
             Assert.Null(assembly.EntryPoint);
         }
+
+        [Fact]
+        public async Task OrdinaryDispatcherAcknowledgesWithoutCopyingPayloads()
+        {
+            var token = TestContext.Current.CancellationToken;
+            await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+            var dispatcher = storage.GetRequiredService<IMessageDispatcher>();
+            var write = new OutboxWrite(OutboxRecordId.New(), "workflow.completed", new byte[4096]);
+            Assert.Equal(DispatchResult.Success, await dispatcher.DispatchAsync(write, token));
+
+            // Sample only synchronous dispatch. Awaiting here would make per-thread accounting unreliable.
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 1024; i++)
+                Assert.True(dispatcher.DispatchAsync(write, token).IsCompletedSuccessfully);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.True(allocated < 1024L * write.Payload.Length, $"Dispatcher allocated {allocated} bytes.");
+        }
 #else
+        [Fact]
+        public async Task DispatchEvidenceIsDetachedAndInterveningDispatchInvalidatesRepair()
+        {
+            var token = TestContext.Current.CancellationToken;
+            await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+            var dispatcher = storage.GetRequiredService<IMessageDispatcher>();
+            var store = storage.GetRequiredService<IWorkflowEventStore>();
+            var create = Creation(Initial());
+            var id = create.StreamId.DagRunId!.Value;
+            await Commit(store, create, token);
+            var write = new OutboxWrite(OutboxRecordId.New(), "workflow.completed", [7]);
+            Assert.Equal(DispatchResult.Success, await dispatcher.DispatchAsync(write, token));
+            var image = Capture(store, id);
+            write.Payload[0] = 8;
+            Assert.Equal(DagVerificationStatus.Verified, Inspect(store, id, image).Status);
+
+            Damage(Run(store, id));
+            var dry = Inspect(store, id, image);
+            Assert.Equal(DagVerificationStatus.ProjectionMismatch, dry.Status);
+            Assert.Equal(DispatchResult.Success, await dispatcher.DispatchAsync(write, token));
+            Assert.Equal("image-mismatch", Apply(store, id, image, dry.Plan).Reason);
+            Assert.Empty(Get<DagRunCheckpointV1>(Run(store, id), "Checkpoint").Payload);
+        }
+
+        [Fact]
+        public async Task ExhaustedDispatchEvidenceNeverCertifiesATruncatedImage()
+        {
+            var token = TestContext.Current.CancellationToken;
+            await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
+            var dispatcher = storage.GetRequiredService<IMessageDispatcher>();
+            var store = storage.GetRequiredService<IWorkflowEventStore>();
+            var create = Creation(Initial());
+            var id = create.StreamId.DagRunId!.Value;
+            await Commit(store, create, token);
+            var image = Capture(store, id);
+            // Put the development store at its verification bound without allocating the whole budget.
+            store.GetType().GetField("remainingDispatchBytes", Private)!.SetValue(store, 0L);
+            var write = new OutboxWrite(OutboxRecordId.New(), "workflow.completed", [7]);
+            Assert.Equal(DispatchResult.Success, await dispatcher.DispatchAsync(write, token));
+            Assert.Equal(DispatchResult.Success, await dispatcher.DispatchAsync(write, token));
+            Assert.Empty((List<OutboxWrite>)store.GetType().GetField("dispatched", Private)!.GetValue(store)!);
+            Assert.Equal("verification-limit", Inspect(store, id, image).Reason);
+            var failure = Assert.Throws<TargetInvocationException>(() => Capture(store, id));
+            Assert.Contains("verification-limit", Assert.IsType<InvalidDataException>(failure.InnerException).Message);
+        }
+
         [Theory]
         [InlineData(true, false, "checkpoint")]
         [InlineData(false, true, "nodes")]

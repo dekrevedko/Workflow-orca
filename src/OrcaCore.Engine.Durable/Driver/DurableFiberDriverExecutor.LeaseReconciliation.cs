@@ -3,6 +3,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Execution;
 using OrcaCore.Engine.Durable.Aggregates;
+using OrcaCore.Engine.Durable.Diagnostics;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Internal;
 
@@ -20,6 +21,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         bool commitProjectionChanges = true)
     {
         var changed = false;
+        List<DurableOwnedObligationState>? recovered = null;
         for (var index = 0; index < ownedObligations.Count; index++)
         {
             var obligation = ownedObligations[index];
@@ -79,9 +81,12 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                             AcceptedConfirmationId = released.Value.ConfirmationId?.Value,
                             LeaseTickets = DurableLeaseGrantAuthority.Retain(released.Value.ReleasedTickets)
                         };
+                        (recovered ??= []).Add(obligation);
                         changed = true;
                         continue;
                     }
+                    OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                        obligation, LeaseReconciliationResult.HeldAmbiguous);
                     // A missing or rejected confirmation cannot turn a detached
                     // obligation into a new active-owner loss.
                     continue;
@@ -107,10 +112,18 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         PreserveOwnership = true
                     },
                     cancellationToken)).ConfigureAwait(false);
-                return committed.Outcome == DurableCommandOutcome.Committed
-                    ? DurableSegmentResult.Terminal
-                    : Conflict(committed);
+                if (committed.Outcome != DurableCommandOutcome.Committed) return Conflict(committed);
+                RecordRecovered();
+                OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                    obligation, LeaseReconciliationResult.LeaseLost);
+                return DurableSegmentResult.Terminal;
             }
+
+            OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(obligation,
+                obligation.LeasePhase is nameof(DurableLeaseObligationPhase.AmbiguousHeld) or
+                    nameof(DurableLeaseObligationPhase.Quarantined)
+                    ? LeaseReconciliationResult.HeldAmbiguous
+                    : LeaseReconciliationResult.OwnerActive);
 
             // Governance can update review metadata. The workflow grant defines which
             // ticket identities belong in this occurrence, including on an old empty checkpoint.
@@ -153,9 +166,16 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 ExpectedStreamVersion = currentVersion
             },
             cancellationToken)).ConfigureAwait(false);
-        return checkpoint.Outcome == DurableCommandOutcome.Committed
-            ? DurableSegmentResult.PolicyBoundary
-            : Conflict(checkpoint);
+        if (checkpoint.Outcome != DurableCommandOutcome.Committed) return Conflict(checkpoint);
+        RecordRecovered();
+        return DurableSegmentResult.PolicyBoundary;
+
+        void RecordRecovered()
+        {
+            if (recovered is null) return;
+            foreach (var lease in recovered)
+                OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(lease, LeaseReconciliationResult.RecoveredRelease);
+        }
     }
 
     private static ResourcePoolTicket[] CommittedLeaseTickets(DurableWorkflowAggregate aggregate, string holderKey) =>

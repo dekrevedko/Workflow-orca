@@ -16,6 +16,8 @@ public sealed class DurableContinuationWakeTests
     [Theory]
     [Trait("AC", "AC-678")]
     [InlineData("local")]
+    [InlineData("held")]
+    [InlineData("contended")]
     [InlineData("disabled")]
     [InlineData("lost")]
     [InlineData("wrong-worker")]
@@ -74,13 +76,38 @@ public sealed class DurableContinuationWakeTests
         try
         {
             clock.Advance(TimeSpan.FromSeconds(1));
-            Assert.Equal(DurableCommandOutcome.Committed,
-                (await processor.ProcessAsync(fire with { CommandId = CommandId.New() }, token)).Outcome);
+            Task<DurableCommandResult> FireAsync() =>
+                processor.ProcessAsync(fire with { CommandId = CommandId.New() }, token);
+
+            if (delivery == "held")
+            {
+                // A nested command commits under an existing owner. Even a fast reader
+                // must not receive the hint while that owner still holds authority.
+                await using var held = await DurableInstanceOwner.TryTakeAsync(
+                    processor.Runtime, id, InstanceControl.None, token);
+                Assert.NotNull(held);
+                var fired = await DurableInstanceOwner.WithinAsync(held, FireAsync);
+                Assert.Equal(DurableCommandOutcome.Committed, fired.Outcome);
+                Assert.False(wake.TryConsume());
+            }
+            else
+            {
+                Assert.Equal(DurableCommandOutcome.Committed, (await FireAsync()).Outcome);
+            }
             Assert.Single((await store.LoadTailAsync(stream, StreamVersion.Empty, token)).OfType<WorkflowTimerFiredEvent>());
             if (delivery != "local")
             {
                 Assert.Equal(delivery != "disabled", wake.TryConsume());
                 Assert.False(wake.TryConsume());
+                if (delivery == "contended")
+                {
+                    // Another eligible owner may win even after a correct release.
+                    // The normal poll must recover the original reminder.
+                    await using var competitor = await DurableInstanceOwner.TryTakeAsync(
+                        processor.Runtime, id, InstanceControl.None, token);
+                    Assert.NotNull(competitor);
+                    Assert.Equal(0, await pump.PumpOnceAsync(startRequest, token));
+                }
                 if (delivery == "wrong-worker")
                 {
                     var (_, _, wrong) = Host(false);
