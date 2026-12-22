@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "438cf43db445e4ac8920e95d1b0dfa87929d85554a1e6b6787dc82a58b75ba7a";
+        "974344601e1fd386aade8289ab645ddeea850b69c004af34e2d6c09910328055";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 82;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 83;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "55b7ba1955603a7c78cb1863793b84af6a2491b05ff05249b4a4ae7016bd3307";
+        "7b5ffb483af1be6daa74453a2957e4c39216938b818d76c3857288a436abcaa0";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -550,6 +550,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "6f3312b3bc71feb8c5a7b642cf1deb61b1af5513a4e46d3eab6e7d52a5b8e718"),
             ("openspec/changes/configure-durable-host-policies/artifacts/sync-openspec-provenance-2026-12-21.md",
                 "becc29cf43761271c34bfa54cf983991ea62ec44aed8e54277422e48c1c239bf"),
+            ("openspec/changes/configure-durable-host-policies/artifacts/pre-rc-openspec-provenance-2026-12-21.md",
+                "438cf43db445e4ac8920e95d1b0dfa87929d85554a1e6b6787dc82a58b75ba7a"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1686,8 +1688,10 @@ public sealed partial class OpenSpecCorpusGuards
         var beforeObservation = PriorAmendmentCanonical(root, beforeRecovery, observation, ObservationSynchronized);
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
-        var typedSuccessors = ValidateTypedEventOwners(root, activeDeltaRequirements);
-        var beforeTypedEvents = activeDeltaRequirements.Where(item => !IsTypedEventChange(item.Change)).ToList();
+        ValidateStorageSuccessor(root, activeDeltaRequirements);
+        var beforeStorage = activeDeltaRequirements.Where(item => item.Change != StorageChange).ToList();
+        var typedSuccessors = ValidateTypedEventOwners(root, beforeStorage);
+        var beforeTypedEvents = beforeStorage.Where(item => !IsTypedEventChange(item.Change)).ToList();
         var beforeDagObserverOwners = beforeTypedEvents.Where(item => item.Change != DagObserverChange).ToList();
         var earlierOwners = beforeDagObserverOwners.Where(item => item.Change != SqlSupportChange).ToList();
         var predecessors = earlierOwners.Where(item => item.Change != ValueFidelityChange && item.Change != ObservationChange && item.Change != RecoveryChange).ToArray();
@@ -1703,6 +1707,8 @@ public sealed partial class OpenSpecCorpusGuards
         registeredSuccessorKeys.UnionWith(ValidateSqlSupport(root, beforeDagObserverOwners, support));
         registeredSuccessorKeys.UnionWith(ValidateDagObserverOwners(root, beforeTypedEvents));
         registeredSuccessorKeys.UnionWith(typedSuccessors);
+        registeredSuccessorKeys.Should().Contain($"{StorageCapability}\0{StorageHeading}",
+            "the keyed storage successor extends an existing SQL Server support chain");
 
         var duplicateOwners = activeRequirementOwners
             .GroupBy(
@@ -5196,6 +5202,28 @@ public sealed partial class OpenSpecCorpusGuards
         return requirements.ToArray();
     }
 
+    private const string StorageChange = "isolate-workflow-storage-contention";
+    private const string StorageCapability = "durable-persistence-and-outbox";
+    private const string StorageHeading = "First-release provider ownership and schemas are exact";
+
+    private static void ValidateStorageSuccessor(string root, IReadOnlyCollection<DeltaRequirement> active)
+    {
+        ValidateResolvedPostGateOwnerChain(root, active, StorageCapability, StorageHeading,
+            ["reshape-developer-facing-interfaces", DagRunChange, SqlSupportChange, StorageChange]);
+        var successor = active.Single(item => item.Change == StorageChange &&
+            item.Operation == RequirementOperation.Modified);
+        successor.Capability.Should().Be(StorageCapability);
+        successor.Requirement.Should().Be(StorageHeading);
+        Sha256(successor.Block).Should().Be("94950359e0f89085f96947fc482e7cb3d12f270079f01231883bde0483154e10");
+        var predecessor = ReadResolvedPostGateOwner(root, SqlSupportChange, StorageCapability, StorageHeading);
+        // Both pre-2.4 provenance and the current wording of the SQL support predecessor are binding.
+        Sha256(predecessor.Block).Should().Be("6b20fa2d5ceb7f73f3f199e737c44eb437951943578dc4894141f1e95fe69368");
+        var path = $"openspec/changes/{SqlSupportChange}/specs/{StorageCapability}/spec.md";
+        var live = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
+        var prior = ReadRequirementBlocks(live.Split('\n'), path, true).Single(item => item.Requirement == StorageHeading);
+        Sha256(prior.Block).Should().Be("be3a3e7fa4fb425daede75a9903d9ca4feff0ad8d0dfa50cb9e2af3c01dc1523");
+    }
+
     private static ProvenanceRow ClassifyLiveAmendment(string root, DeltaRequirement requirement)
     {
         var relative = $"openspec/specs/{requirement.Capability}/spec.md";
@@ -5236,7 +5264,7 @@ public sealed partial class OpenSpecCorpusGuards
                                    "bound-durable-continuation-grouping" or "configure-durable-host-policies" ||
                                    IsTypedEventChange(requirement.Change)
                 ? ClassifyLiveAmendment(root, requirement)
-                : requirement.Change is DagObserverChange or DurableStateQueryChange
+                : requirement.Change is DagObserverChange or DurableStateQueryChange or StorageChange
                 ? ClassifyProvenance(canonicalRequirements, requirement)
                 : AfterAmendment(canonicalRequirements, beforeDagObserver, requirement,
                     requirement.Change == SqlSupportChange

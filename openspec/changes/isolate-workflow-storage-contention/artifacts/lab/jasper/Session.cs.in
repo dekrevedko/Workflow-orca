@@ -1,0 +1,128 @@
+// Is the combination of a workflow fact, a checkpoint and pending work portable across the JasperFx stores?
+#define @DEF@
+using System.Diagnostics;
+using System.Text.Json;
+using @DB@;
+@USING@
+var provider="@DB@";
+@BOOT@
+using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(4));var ct=cts.Token;
+using var store=DocumentStore.For(o=>{
+    o.Connection(cs);
+    @EXTRA@
+    @INDEX@
+});
+var stream=Guid.NewGuid();
+var keep=Guid.NewGuid();
+await using(var start=store.LightweightSession()){
+    start.Events.StartStream(stream,new Fact(1,new byte[]{0,128,255}));
+    start.Insert(new Head(stream,1));
+    start.Insert(new Work(keep,stream,1,1,9));
+    await start.SaveChangesAsync(ct);
+}
+async Task<bool> Write(Guid id,long version,int v)
+{
+    try{
+        await using var s=store.LightweightSession();
+        s.Events.Append(stream,version,new Fact(v,new byte[]{0,128,255}));
+        s.Store(new Head(stream,v));
+        s.Insert(new Work(id,stream,v,1,9));
+        await s.SaveChangesAsync(ct);
+        return true;
+    }catch(Exception ex){Console.WriteLine("REJECT "+v+" "+ex.GetType().FullName+" "+ex.Message.Split('\n')[0].Substring(0,Math.Min(164,ex.Message.Split('\n')[0].Length)));return false;}
+}
+var a=Guid.NewGuid();var b=Guid.NewGuid();
+var race=await Task.WhenAll(Write(a,2,2),Write(b,2,3));
+var stale=Guid.NewGuid();var bad=await Write(stale,2,9);
+var dup=await Write(keep,3,4);
+await using(var s=store.QuerySession()){
+    var tail=await s.Events.FetchStreamAsync(stream,token:ct);
+    var head=await s.LoadAsync<Head>(stream,ct);
+    var rows=await s.Query<Work>().Where(w=>w.Stream==stream).ToListAsync(ct);
+    var valid=tail.Count==2&&race.Count(r=>r)==1&&!bad&&!dup&&
+        head!.Current==(race[0]?2:3)&&tail.Last().Data is Fact fact&&fact.Number==head.Current&&fact.Bytes.SequenceEqual(new byte[]{0,128,255})&&
+        rows.Count==2&&rows.Any(x=>x.Id==keep&&x.Number==1)&&rows.Any(x=>x.Id==(race[0]?a:b)&&x.Number==head.Current);
+    Console.WriteLine("ATOMIC "+JsonSerializer.Serialize(new{provider,race,bad,dup,count=tail.Count,head,work=rows.Count,valid}));
+    if(!valid)throw new Exception("atomicity check");
+}
+const int count=96;
+await using(var seed=store.LightweightSession()){
+    for(int i=0;i<4096;i++)seed.Insert(new Work(Guid.NewGuid(),Guid.NewGuid(),i,i%64,i));
+    await seed.SaveChangesAsync(ct);
+}
+await using(var s=store.QuerySession()){
+    var hot=await s.Query<Work>().Where(w=>w.Lane==11&&w.Due<1024).OrderBy(w=>w.Due).Take(8).ToListAsync(ct);
+    if(!hot.Select(w=>w.Due).SequenceEqual(Enumerable.Range(0,8).Select(i=>11+64*i)))throw new Exception("ordering");
+    Console.WriteLine("FILTER verified");
+}
+for(int trial=0;trial<3;trial++){
+    var ids=Enumerable.Range(0,count).Select(i=>Guid.NewGuid()).ToArray();var timer=Stopwatch.StartNew();
+    await Task.WhenAll(ids.Select(async id=>{
+        await using var s=store.LightweightSession();
+        s.Events.StartStream(id,new Fact(1,new byte[]{1,2,3}));
+        s.Insert(new Head(id,1));s.Insert(new Work(id,id,1,4,22));
+        await s.SaveChangesAsync(ct);
+    }));
+    timer.Stop();
+    await using var query=store.QuerySession();
+    foreach(var id in ids){
+        if((await query.LoadAsync<Work>(id,ct))?.Stream!=id || (await query.LoadAsync<Head>(id,ct))?.Current!=1 ||
+            (await query.Events.FetchStreamAsync(id,token:ct)).Count!=1)throw new Exception("record missing");
+    }
+    Console.WriteLine("BURST "+provider+" "+trial+" "+timer.ElapsedMilliseconds+" verified="+ids.Length);
+}
+
+#if pg
+await using(var native=new Npgsql.NpgsqlConnection(cs)){
+    await native.OpenAsync(ct);
+    await using(var cmd=new Npgsql.NpgsqlCommand("select indexdef from pg_indexes where tablename='mt_doc_work' order by indexname",native)){
+        await using var r=await cmd.ExecuteReaderAsync(ct);
+        while(await r.ReadAsync(ct))Console.WriteLine("INDEX "+r.GetString(0));
+    }
+    await using(var cmd=new Npgsql.NpgsqlCommand("analyze mt_doc_work; explain (analyze, buffers) select data from mt_doc_work where lane=11 and (data->>'Due')::int<1024 order by (data->>'Due')::int limit 8",native)){
+        await using var r=await cmd.ExecuteReaderAsync(ct);
+        while(await r.ReadAsync(ct))Console.WriteLine("PLAN "+r.GetString(0));
+    }
+    await using(var cmd=new Npgsql.NpgsqlCommand("create index lab_work_lane_due_id on mt_doc_work(lane,((data->>'Due')::int),id); analyze mt_doc_work; explain (analyze, buffers) select data from mt_doc_work where lane=11 and (data->>'Due')::int<1024 order by (data->>'Due')::int limit 8",native)){
+        await using var r=await cmd.ExecuteReaderAsync(ct);
+        while(await r.ReadAsync(ct))Console.WriteLine("TUNED "+r.GetString(0));
+    }
+    var probeId=Guid.NewGuid();
+    await using(var tx=await native.BeginTransactionAsync(ct)){
+        await using var session=store.OpenSession(Marten.Services.SessionOptions.ForTransaction(tx,false));
+        session.Events.StartStream(probeId,new Fact(5,[1]));
+        session.Insert(new Work(probeId,probeId,5,8,42));
+        await session.SaveChangesAsync(ct);
+        await tx.RollbackAsync(ct);
+    }
+    await using var q=store.QuerySession();
+    if(await q.LoadAsync<Work>(probeId,ct)!=null || (await q.Events.FetchStreamAsync(probeId,token:ct)).Count!=0)throw new Exception("Rollback failed");
+    Console.WriteLine("CALLER ROLLBACK verified");
+}
+#endif
+#if ms
+Console.WriteLine("TX API "+string.Join(",",typeof(Polecat.SessionOptions).GetMembers().Where(m=>m.Name.Contains("Transaction")||m.Name.Contains("Connection")).Select(m=>m.Name)));
+await using(var native=new Microsoft.Data.SqlClient.SqlConnection(cs)){
+    await native.OpenAsync(ct);
+    await using var cmd=new Microsoft.Data.SqlClient.SqlCommand("""
+        select t.name,i.name,c.name,cc.definition from sys.indexes i join sys.tables t on i.object_id=t.object_id
+        join sys.index_columns x on i.index_id=x.index_id and i.object_id=x.object_id
+        join sys.columns c on x.object_id=c.object_id and x.column_id=c.column_id
+        left join sys.computed_columns cc on cc.object_id=c.object_id and cc.column_id=c.column_id
+        where t.name like '%doc%work%' order by i.name,x.key_ordinal
+        """,native);
+    await using var r=await cmd.ExecuteReaderAsync(ct);
+    while(await r.ReadAsync(ct))Console.WriteLine($"INDEX {r[0]} {r[1]} {r[2]} {r[3]}");
+}
+#endif
+#if lite
+await using (var db2=DocumentStore.For(cs)){
+    await using var other=db2.LightweightSession();
+    other.Insert(new Work(Guid.NewGuid(),Guid.NewGuid(),7,0,0));
+    await other.SaveChangesAsync(ct);
+    Console.WriteLine("SECOND STORE write succeeded");
+}
+#endif
+public record Head(Guid Id,int Current);
+public record Work(Guid Id,Guid Stream,int Number,int Lane,int Due);
+public record Fact(int Number,byte[] Bytes);
