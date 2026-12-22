@@ -23,13 +23,13 @@ internal sealed partial class SqlServerWorkflowStore
         var admitted = false;
         try
         {
-            return await documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
+            return await ChangeAsync(
                 engine =>
                 {
                     engine.ClaimTime = observed;
                     return admitted ? engine.AppendAsync(batch, cancellationToken) : Task.FromResult(InstanceAuthority.Conflict());
                 },
-                Capture, cancellationToken,
+                cancellationToken,
                 async (connection, transaction) =>
                 {
                     await using var command = connection.CreateCommand();
@@ -50,9 +50,14 @@ internal sealed partial class SqlServerWorkflowStore
                     if (batch.WaitContract is { } entry)
                         waitKey = await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken)
                             .ConfigureAwait(false);
-                    _ = await Authority.LockAsync(connection, transaction,
-                        batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
                 },
+                exclusive: false,
+                shouldSave: result => result.IsSuccess,
+                load: (records, ct) => records.LoadAppendAsync(batch, async (connection, transaction) =>
+                {
+                    _ = await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, ct)
+                        .ConfigureAwait(false);
+                }, ct),
                 beforeCommit: async (connection, transaction, result) =>
                 {
                     if (result.IsSuccess)
@@ -80,21 +85,15 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<WorkflowOperatorStatistics> ReadDagAndWorkflowStatisticsAsync(
         WorkflowOperatorStatisticsRequest? observation, CancellationToken token)
     {
-        await documents.InitializeAsync(token).ConfigureAwait(false);
-        await using var connection = new SqlConnection(documents.ConnectionString);
-        await connection.OpenAsync(token).ConfigureAwait(false);
-        await using var transaction = (SqlTransaction)await connection
-            .BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token).ConfigureAwait(false);
-        await SqlServerSchema.AcquireTransactionLockAsync(connection, transaction,
-            "orcacore:state:" + documents.Schema + ":workflow", token).ConfigureAwait(false);
-        var engine = Restore(await documents
-            .LoadPayloadAsync(connection, transaction, SqlServerStateDocumentStore.WorkflowStateKey, token)
-            .ConfigureAwait(false));
-        var statistics = await engine.ReadStatisticsAsync(observation, token).ConfigureAwait(false);
-        var pressure = await DagStore.ReadPressureAsync(connection, transaction, statistics.Pressure, token, observation)
-            .ConfigureAwait(false);
-        await transaction.CommitAsync(token).ConfigureAwait(false);
-        return statistics with { Pressure = pressure };
+        return await TransactionAsync(async (connection, transaction, records, ct) =>
+        {
+            await records.LoadAsync("family in ('summary','checkpoint','outbox')", ct).ConfigureAwait(false);
+            await records.LoadHeadsAsync(ct).ConfigureAwait(false);
+            var statistics = await records.Open(timeProvider).ReadStatisticsAsync(observation, ct).ConfigureAwait(false);
+            var pressure = await DagStore.ReadPressureAsync(connection, transaction, statistics.Pressure, ct, observation)
+                .ConfigureAwait(false);
+            return statistics with { Pressure = pressure };
+        }, token, exclusive: true).ConfigureAwait(false);
     }
 
     private DagRunSqlStore? dagStore;
@@ -103,13 +102,13 @@ internal sealed partial class SqlServerWorkflowStore
     private DagRunSqlStore CreateDagStore() => new(() => new SqlConnection(documents.ConnectionString), true,
         SqlServerSchema.QuoteSchema(documents.Schema) + ".", DagTransactionClock,
         exception => exception is SqlException { Number: 2601 or 2627 }, documents.InitializeAsync,
-        async (connection, transaction, token) =>
+        async (connection, transaction, runId, token) =>
         {
-            await SqlServerSchema.AcquireTransactionLockAsync((SqlConnection)connection, (SqlTransaction)transaction,
-                "orcacore:state:" + documents.Schema + ":workflow", token).ConfigureAwait(false);
-            return new DagWorkflowTransaction(documents, (SqlConnection)connection, (SqlTransaction)transaction,
-                Restore);
-        });
+            await documents.PinAsync((SqlConnection)connection, (SqlTransaction)transaction, false, token).ConfigureAwait(false);
+            await SqlServerTransactionLocks.ReserveAsync(connection, transaction, Prefix + "orcacore_execution_store",
+                "aggregate", runId.ToString("D"), token).ConfigureAwait(false);
+            return new DagWorkflowTransaction((SqlConnection)connection, (SqlTransaction)transaction, Prefix, timeProvider);
+        }, IncarnationGuard);
 
     public Task<Option<DagRunCheckpointV1>> LoadDagRunCheckpointAsync(
         WorkflowStreamId streamId, CancellationToken cancellationToken) =>
@@ -155,42 +154,39 @@ internal sealed partial class SqlServerWorkflowStore
         int maxCount, CancellationToken cancellationToken) =>
         DagStore.PruneObserversAsync(maxCount, cancellationToken);
 
-    private sealed class DagWorkflowTransaction(
-        SqlServerStateDocumentStore owner,
-        SqlConnection connection,
-        SqlTransaction transaction,
-        Func<string?, SqlServerWorkflowStateEngine> restore) : IDagRunWorkflowTransaction
+    private sealed class DagWorkflowTransaction(SqlConnection connection, SqlTransaction transaction,
+        string prefix, TimeProvider time) : IDagRunWorkflowTransaction
     {
-        private SqlServerWorkflowStateEngine? state;
-
-        private async Task<SqlServerWorkflowStateEngine> ReadAsync(CancellationToken cancellationToken)
+        public async Task<bool> WorkflowExistsAsync(Guid id, CancellationToken cancellationToken)
         {
-            if (state is not null) return state;
-            state = restore(await owner.LoadPayloadAsync(connection, transaction,
-                SqlServerStateDocumentStore.WorkflowStateKey, cancellationToken).ConfigureAwait(false));
-            return state;
+            await using var command = new SqlCommand(
+                $"select 1 from {prefix}orcacore_stream_heads where instance_id=@id", connection, transaction);
+            command.Parameters.AddWithValue("@id", id);
+            return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null;
         }
 
-        public async Task<bool> WorkflowExistsAsync(Guid id, CancellationToken cancellationToken) =>
-            (await ReadAsync(cancellationToken).ConfigureAwait(false)).ContainsWorkflow(id);
-
-        public async Task AddOutboxAsync(DagRunStoredState run,
-            CancellationToken cancellationToken)
+        public async Task AddOutboxAsync(DagRunStoredState run, CancellationToken cancellationToken)
         {
-            var engine = await ReadAsync(cancellationToken).ConfigureAwait(false);
-            if (!engine.AddDagOutbox(run)) return;
-            await owner.SavePayloadAsync(connection, transaction, SqlServerStateDocumentStore.WorkflowStateKey,
-                Capture(engine), cancellationToken).ConfigureAwait(false);
+            if (run.NewOutbox.Count == 0) return;
+            var records = new SqlServerWorkflowRecords(connection, transaction, prefix);
+            var keys = run.NewOutbox.Select(intent => ("outbox", intent.Write.OutboxRecordId.Value.ToString("D")));
+            await records.KeysAsync(keys, cancellationToken).ConfigureAwait(false);
+            if (run.NewOutbox.Any(i => i.ObserverCursor.HasValue))
+                await records.LoadObserversAsync(run.Snapshot.RunId, cancellationToken).ConfigureAwait(false);
+            var engine = records.Open(time);
+            if (engine.AddDagOutbox(run))
+                await records.SaveAsync(engine.Capture(), cancellationToken).ConfigureAwait(false);
         }
 
         public async Task<bool> PruneObserverAsync(DagRunObserverRow observer, DateTimeOffset now,
             CancellationToken cancellationToken)
         {
-            var engine = await ReadAsync(cancellationToken).ConfigureAwait(false);
-            if (!engine.PruneDagObserver(observer.Subscription.RunId, observer.Subscription.SubscriptionId,
-                    observer.Subscription.RecipientHostId, now)) return false;
-            await owner.SavePayloadAsync(connection, transaction, SqlServerStateDocumentStore.WorkflowStateKey,
-                Capture(engine), cancellationToken).ConfigureAwait(false);
+            var records = new SqlServerWorkflowRecords(connection, transaction, prefix);
+            var key = observer.Subscription;
+            await records.LoadObserversAsync(key.RunId, cancellationToken, key.SubscriptionId).ConfigureAwait(false);
+            var engine = records.Open(time);
+            if (!engine.PruneDagObserver(key.RunId, key.SubscriptionId, key.RecipientHostId, now)) return false;
+            await records.SaveAsync(engine.Capture(), cancellationToken).ConfigureAwait(false);
             return true;
         }
     }

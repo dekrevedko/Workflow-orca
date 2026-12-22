@@ -142,47 +142,137 @@ def validate_response_output(text, protocol, schedule, provider):
     return data
 
 
-def validate_positive_frames(before, after, domain, provider):
+def validate_sql_native_frames(before, after, domain, stage, sessions):
+    from provider_initialization_validation import DIGESTS, validate_sql_activation, utf16_digest
+    def rows(frame, component): return [json.loads(row) for row in frame[component]]
+    def single(frame, component):
+        values = rows(frame, component)
+        require(len(values) == 1, 'Positive missing/duplicate SQL singleton: ' + component)
+        return values[0]
+    def added(component):
+        require(set(before[component]) <= set(after[component]), 'Positive SQL canary modified: ' + component)
+        return [json.loads(row) for row in after[component] if row not in before[component]]
+    families = {'workflow': ['checkpoint', 'inbox', 'outbox', 'projection', 'route', 'start', 'summary', 'timer'],
+                'dag': ['outbox', 'outbox'], 'governance': []}[domain]
+    allowed = {'workflow': {'orcacore_stream_heads', 'orcacore_stream_events', 'orcacore_instance_authority',
+                            'orcacore_acceptance', 'orcacore_worker_turn', 'orcacore_workflow_records'},
+               'dag': {'dag_runs', 'dag_run_operations', 'dag_run_events', 'dag_run_nodes', 'dag_run_lease_requests',
+                       'orcacore_worker_turn', 'orcacore_workflow_records'},
+               'governance': {'orcacore_instance_authority', 'orcacore_provider_state', 'doc:resource-governance:streams'}}[domain]
+    require(all(before[k] == after[k] for k in before.keys() - allowed), 'Positive unrelated SQL component changed')
+    store = single(after, 'orcacore_execution_store')
+    journal = single(after, 'orcacore_migrations')
+    require(store['singleton'] is True and store['protocol'] == 2 and uuid.UUID(store['incarnation']).int and
+            journal['migration_id'] == '001_initial' and journal['content_digest'] == DIGESTS['SqlServer'],
+            'Positive SQL execution store or journal mismatch')
+    validate_sql_activation(rows(after, 'orcacore_activation'), store, require, 'P01')
+    schema = single(after, 'orcacore_activation')['target_schema']
+    records = added('orcacore_workflow_records')
+    require(sorted(r['family'] for r in records) == families, 'Positive SQL native family delta')
+    require(all(base64.b64decode(r['key_digest']) == utf16_digest(r['key_text']) for r in records),
+            'Positive SQL key digest mismatch')
+    outbox = [r for r in records if r['family'] == 'outbox']
+    previous_turn = single(before, 'orcacore_worker_turn')['high_water']
+    turn = single(after, 'orcacore_worker_turn')['high_water']
+    require(type(turn) is type(previous_turn) is int and turn == previous_turn + len(outbox) and
+            sorted(r['worker_turn'] for r in outbox) == list(range(previous_turn + 1, turn + 1)),
+            'Positive SQL worker turn mismatch')
+    for row in outbox:
+        payload = json.loads(row['payload_json'])
+        write = payload['write']
+        require(row['record_id'] == row['key_text'] == write['outboxRecordId'] and row['lane'] == write['kind'] and
+                base64.b64decode(row['lane_digest']) == utf16_digest(row['lane']) and
+                row['recipient_id'] == write['recipientHostId'] and row['subscription_id'] == write['dagRunSubscriptionId'] and
+                row['state'] == payload['state'] == 0 and row['claimed_until'] is payload['claimedUntil'] is None and
+                row['attempt'] == write['dispatchAttempt'] == 0 and row['worker_turn'] == payload['workerTurn'],
+                'Positive SQL typed outbox mismatch')
+    if domain == 'workflow':
+        table, previous = 'orcacore_stream_events', 0
+        facts = sorted(added(table), key=lambda r: r['stream_version'])
+        require([r['stream_version'] for r in facts] == [1, 2, 3] and [r['event_type'] for r in facts] ==
+                ['WorkflowStartedEvent', 'WorkflowWaitRegisteredEvent', 'WorkflowTimerScheduledEvent'], 'Positive SQL workflow facts')
+        identity = facts[0]['instance_id']
+        require(added('orcacore_stream_heads') == [{'instance_id': identity, 'stream_version': 3}] and
+                all(r['instance_id'] == json.loads(r['payload'])['instanceId'] == identity for r in facts) and
+                len({json.loads(r['payload'])['eventId'] for r in facts}) == 3 and
+                all(r['instance_id'] == identity for r in records), 'Positive SQL workflow W/identity mismatch')
+        authorities = added('orcacore_instance_authority')
+        require(len(authorities) == 1 and authorities[0]['instance_id'] == identity and
+                json.loads(authorities[0]['payload'])['Store'] == store['incarnation'] and
+                json.loads(authorities[0]['payload'])['Instance'] == identity, 'Positive SQL authority mismatch')
+        values = {r['family']: json.loads(r['payload_json']) for r in records}
+        require(values['checkpoint']['streamVersion'] == values['summary']['streamVersion'] == 3 and
+                values['timer']['request']['timerId'] == json.loads(facts[-1]['payload'])['timerId'] and
+                values['route']['route']['instanceId'] == identity and
+                all(values[k]['instanceId'] == identity for k in values.keys() - {'route', 'timer'}),
+                'Positive SQL workflow payload mismatch')
+        delivery = next(r for r in records if r['family'] == 'inbox')
+        old, new = (single(frame, 'orcacore_acceptance') for frame in (before, after))
+        require(old['singleton'] is new['singleton'] is True and
+                type(old['high_water']) is type(new['high_water']) is type(delivery['acceptance']) is int and
+                old['high_water'] + 1 == new['high_water'] == delivery['acceptance'],
+                'Positive workflow inbox acceptance sequence mismatch')
+        require(type(values['inbox']['acceptanceSequence']) is int and
+                values['inbox']['acceptanceSequence'] == delivery['acceptance'] and
+                values['inbox']['eventId'] == delivery['key_text'], 'Positive workflow native inbox differs from payload')
+    elif domain == 'dag':
+        table, previous = 'dag_run_operations', 1
+        operations = added(table)
+        require(len(operations) == 1 and operations[0]['result_version'] == 2, 'Positive SQL DAG receipt missing')
+        identity = operations[0]['operation_id']
+        receipt = json.loads(base64.b64decode(operations[0]['receipt_payload']))
+        require(receipt['operationId'] == identity and receipt['resultVersion'] == 2 and receipt['outcome'] == 'Committed' and
+                receipt['operationFingerprint'] == operations[0]['operation_fingerprint'] and
+                all(r['instance_id'] == operations[0]['run_id'] for r in records), 'Positive SQL DAG receipt mismatch')
+    else:
+        table, identity = 'orcacore_provider_state', 'resource-governance'
+        previous = single(before, table)['state_revision']
+        for frame, revision in [(before, previous), (after, previous + 1)]:
+            row = single(frame, table)
+            by_partition = lambda r: r['partitionId']
+            require(row['state_key'] == identity and row['state_revision'] == revision and
+                    sorted(json.loads(row['payload_json'])['streams'], key=by_partition) ==
+                    sorted(rows(frame, 'doc:resource-governance:streams'), key=by_partition),
+                    'Positive SQL governance native document mismatch')
+        old, new = (json.loads(single(frame, 'orcacore_instance_authority')['payload']) for frame in (before, after))
+        require(old['Floor'] <= new['Floor'] and dict(old, Floor=new['Floor']) == new, 'Positive SQL canary authority changed')
+    require((stage['spid'], stage['transaction'], stage['controller']) == sessions and
+            (stage['table'], stage['identity'], stage['previous']) == (table, identity, previous) and
+            all(re.fullmatch('p01-[a-f0-9]{32}', stage[k]) for k in ['tag', 'key']) and
+            '[' + stage['key'][:32] + ']' in stage['resource'], 'P01 staged lock or identity mismatch')
+    statement = ' '.join(stage['statement'].replace('[', '').replace(']', '').lower().split())
+    write = {'workflow': 'insert', 'dag': 'insert into', 'governance': 'update'}[domain]
+    require(f'{write} {schema}.{table}' in statement, 'P01 staged native write mismatch')
+    return [json.loads(r['payload_json']) for r in outbox]
+
+
+def validate_positive_frames(before, after, domain, provider, stage, sessions):
     def rows(frame, key): return [json.loads(r) for r in frame[key]]
     def selected(frame, key, field, value):
         found = [r for r in rows(frame, key) if r[field] == value]
         require(len(found) == 1, 'Positive selected identity missing/duplicate: ' + key)
         return found[0]
     sql = provider == 'SqlServer'
+    if sql:
+        added_outbox = validate_sql_native_frames(before, after, domain, stage, sessions)
+        if domain == 'workflow': return
     if domain == 'workflow':
-        key, id_field = ('doc:workflow:streams', 'instanceId') if sql else ('orcacore_stream_heads', 'instance_id')
+        key, id_field = 'orcacore_stream_heads', 'instance_id'
         old_ids = {r[id_field] for r in rows(before, key)}
         new = [r for r in rows(after, key) if r[id_field] not in old_ids]
         require(len(new) == 1, 'Positive workflow creation missing')
         instance = new[0][id_field]
-        require(len(new[0]['events']) == 3 if sql else new[0]['stream_version'] == 3, 'Positive workflow W/facts mismatch')
-        checkpoint = selected(after, 'doc:workflow:checkpoints' if sql else 'orcacore_checkpoints', id_field, instance)
-        require(checkpoint['streamVersion' if sql else 'stream_version'] == 3, 'Positive checkpoint W mismatch')
-        expected_deltas = ({'doc:workflow:streams': 1, 'doc:workflow:checkpoints': 1, 'doc:workflow:inbox': 1,
-                            'doc:workflow:inboxRouteRevisions': 1, 'doc:workflow:startIdempotency': 1, 'doc:workflow:outbox': 1,
-                            'doc:workflow:projections': 1, 'doc:workflow:summaries': 1, 'doc:workflow:timers': 1} if sql else
-                           {'orcacore_stream_heads': 1, 'orcacore_events': 3, 'orcacore_checkpoints': 1, 'orcacore_inbox': 1,
-                            'orcacore_inbox_routes': 1, 'orcacore_start_idempotency': 1, 'orcacore_outbox': 1,
-                            'orcacore_instance_projections': 1, 'orcacore_active_wait_projections': 1, 'orcacore_timers': 1})
+        require(new[0]['stream_version'] == 3, 'Positive workflow W/facts mismatch')
+        checkpoint = selected(after, 'orcacore_checkpoints', id_field, instance)
+        require(checkpoint['stream_version'] == 3, 'Positive checkpoint W mismatch')
+        expected_deltas = {'orcacore_stream_heads': 1, 'orcacore_events': 3, 'orcacore_checkpoints': 1, 'orcacore_inbox': 1,
+                           'orcacore_inbox_routes': 1, 'orcacore_start_idempotency': 1, 'orcacore_outbox': 1,
+                           'orcacore_instance_projections': 1, 'orcacore_active_wait_projections': 1, 'orcacore_timers': 1}
         for component, delta in expected_deltas.items():
             require(len(after[component]) == len(before[component]) + delta, 'Positive workflow component delta: ' + component)
             require(set(before[component]) <= set(after[component]), 'Workflow canary modified: ' + component)
-        for component in ['doc:workflow:inbox', 'doc:workflow:startIdempotency', 'doc:workflow:outbox', 'doc:workflow:summaries'] if sql else ['orcacore_inbox', 'orcacore_start_idempotency', 'orcacore_outbox', 'orcacore_instance_projections', 'orcacore_timers']:
+        for component in ['orcacore_inbox', 'orcacore_start_idempotency', 'orcacore_outbox', 'orcacore_instance_projections', 'orcacore_timers']:
             selected(after, component, id_field, instance)
-        if sql:
-            counter = 'doc:workflow:nextInboxAcceptanceSequence'
-            delivery = selected(after, 'doc:workflow:inbox', id_field, instance)
-            require(type(delivery['acceptanceSequence']) is int and
-                    rows(after, counter) == [rows(before, counter)[0] + 1] == [delivery['acceptanceSequence']],
-                    'Positive workflow inbox acceptance sequence mismatch')
-            for frame in (before, after):
-                document = selected(frame, 'orcacore_provider_state', 'state_key', 'workflow')
-                payload = json.loads(document['payload_json'])
-                def canonical(records): return sorted(json.dumps(row, sort_keys=True) for row in records)
-                require(type(payload['nextInboxAcceptanceSequence']) is int and
-                        [payload['nextInboxAcceptanceSequence']] == rows(frame, counter) and
-                        canonical(payload['inbox']) == canonical(rows(frame, 'doc:workflow:inbox')),
-                        'Positive workflow native inbox differs from logical slices')
     elif domain == 'dag':
         head = rows(after, 'dag_runs')
         require(len(head) == 1 and head[0]['version'] == 2, 'Positive DAG head mismatch')
@@ -195,11 +285,11 @@ def validate_positive_frames(before, after, domain, provider):
             require(set(before[component]) <= set(after[component]), 'Prior DAG fact/receipt changed')
         operations = [r for r in rows(after, 'dag_run_operations') if r['result_version'] == 2 and r['run_id'] == run]
         require(len(operations) == 1, 'Positive DAG receipt missing')
-        outbox = rows(after, 'doc:workflow:outbox' if sql else 'orcacore_outbox')
+        outbox = added_outbox if sql else rows(after, 'orcacore_outbox')
         notices = [r for r in outbox if (r['write']['dagRunOwner'] if sql else r['dag_run_owner']) == run and
                    (r['write']['dagRunSubscriptionId'] if sql else r['dag_run_subscription_id']) is not None]
         require(len(notices) == 1 and notices[0]['observerVersion' if sql else 'observer_version'] == 2, 'Positive addressed DAG notice missing')
-        require(len(after['doc:workflow:outbox' if sql else 'orcacore_outbox']) == len(before['doc:workflow:outbox' if sql else 'orcacore_outbox']) + 2, 'Positive DAG outbox delta')
+        if not sql: require(len(outbox) == len(before['orcacore_outbox']) + 2, 'Positive DAG outbox delta')
     else:
         key = 'doc:resource-governance:streams' if sql else 'orcacore_resource_governance_streams'
         field = 'partitionId' if sql else 'partition_id'
@@ -225,11 +315,9 @@ def validate_output(text, domain, provider):
         frame = json.loads(found[0])
         require(isinstance(frame, dict) and len(frame) >= 8, "Malformed/truncated cold frame")
         for key, rows in frame.items():
-            scalar = key == 'doc:workflow:nextInboxAcceptanceSequence'
-            require(isinstance(key, str) and isinstance(rows, list) and all(isinstance(r, str) and
-                    ((type(json.loads(r)) is int and json.loads(r) >= 0) if scalar else isinstance(json.loads(r), dict)) for r in rows),
+            require(isinstance(key, str) and isinstance(rows, list) and
+                    all(isinstance(r, str) and isinstance(json.loads(r), dict) for r in rows),
                     "Malformed component rows: " + str(key))
-            if scalar: require(len(rows) == 1, 'Missing/duplicate scalar metadata')
         frames[label], frame_hashes[label] = frame, hashlib.sha256(found[0].encode()).hexdigest()
     require(frames['FRAME_BEFORE'] == frames['FRAME_ABORT'], "Independent sampled abort frame differs")
     require(frame_hashes['FRAME_BEFORE'] == cuts[0][3], "Cut hash does not bind the before frame")
@@ -240,12 +328,21 @@ def validate_output(text, domain, provider):
     mandatory = ({'orcacore_events', 'orcacore_checkpoints', 'orcacore_instance_projections', 'orcacore_inbox', 'orcacore_outbox',
                   'orcacore_start_idempotency', 'orcacore_timers', 'orcacore_inbox_routes', 'orcacore_resource_governance_records'}
                  if provider == 'PostgreSql' else
-                 {'orcacore_provider_state', 'doc:workflow:streams', 'doc:workflow:checkpoints', 'doc:workflow:summaries',
-                  'doc:workflow:inbox', 'doc:workflow:outbox', 'doc:workflow:timers', 'doc:workflow:startIdempotency'})
+                 {'orcacore_provider_state', 'orcacore_workflow_records', 'orcacore_subscription_members', 'orcacore_activation',
+                  'orcacore_execution_store', 'orcacore_instance_authority', 'orcacore_contract_bindings', 'orcacore_migrations',
+                  'orcacore_stream_heads', 'orcacore_stream_events', 'orcacore_acceptance', 'orcacore_worker_turn'})
     mandatory |= {'dag_runs', 'dag_run_events', 'dag_run_operations', 'dag_run_nodes', 'dag_run_lease_requests', 'dag_run_subscriptions'}
-    require(mandatory <= set(frames['FRAME_RETRY']), "Required provider components omitted")
-    try: validate_positive_frames(frames['FRAME_BEFORE'], frames['FRAME_RETRY'], domain, provider)
-    except (KeyError, TypeError, ValueError) as error: raise RuntimeError('Malformed positive frame') from error
+    stage = None
+    if provider == 'SqlServer':
+        if domain == 'governance': mandatory.add('doc:resource-governance:streams')
+        require(mandatory == set(frames['FRAME_RETRY']), 'Unexpected SQL component set')
+        stages = [json.loads(line.split('=', 1)[1]) for line in text.splitlines() if line.startswith('P01_STAGE=')]
+        require(len(stages) == 1, 'Missing/duplicate P01 staged lock')
+        stage = stages[0]
+    else:
+        require(mandatory <= set(frames['FRAME_RETRY']), "Required provider components omitted")
+    try: validate_positive_frames(frames['FRAME_BEFORE'], frames['FRAME_RETRY'], domain, provider, stage, (writer, transaction, controller))
+    except (KeyError, TypeError, ValueError, AttributeError) as error: raise RuntimeError('Malformed positive frame') from error
     native = re.findall(rf'^NATIVE_ABORT={provider}; exception=([^;]+); state=([^;]+); cause=([^;]+); rollbackComplete=true; sampledAbort=([a-f0-9]{{64}})$', text, re.M)
     require(len(native) == 1, 'Missing/duplicate native failure')
     exception, state, cause, sampled = native[0]
@@ -254,11 +351,11 @@ def validate_output(text, domain, provider):
         allowed |= {('Npgsql.NpgsqlException', 'connection-loss', c) for c in ['System.IO.IOException', 'System.IO.EndOfStreamException', 'System.Net.Sockets.SocketException']}
     require((exception, state, cause) in allowed, "Wrong native failure discriminator")
     require(sampled == frame_hashes['FRAME_ABORT'], "Native failure does not bind sampled abort")
-    components = ({'workflow': {'orcacore_instance_projections': 'ErrorSummary', 'orcacore_outbox': 'Payload'},
-                   'dag': {'dag_run_operations': 'resultVersion'}, 'governance': {'orcacore_resource_governance_records': 'checksum'}}
+    components = ({'workflow': {('orcacore_instance_projections', 'ErrorSummary'), ('orcacore_outbox', 'Payload')},
+                   'dag': {('dag_run_operations', 'resultVersion')}, 'governance': {('orcacore_resource_governance_records', 'checksum')}}
                   if provider == 'PostgreSql' else
-                  {'workflow': {'doc:workflow:summaries': 'ErrorSummary', 'doc:workflow:outbox': 'Payload'},
-                   'dag': {'dag_run_operations': 'resultVersion'}, 'governance': {'doc:resource-governance:streams': 'checksum'}})[domain]
+                  {'workflow': {('orcacore_workflow_records', 'ErrorSummary'), ('orcacore_workflow_records', 'Payload')},
+                   'dag': {('dag_run_operations', 'resultVersion')}, 'governance': {('doc:resource-governance:streams', 'checksum')}})[domain]
     controls = [line for line in text.splitlines() if line.startswith('COMMITTED_CONTROL=')]
     require(len(controls) == len(components), "Missing/duplicate committed controls")
     seen = set()
@@ -266,9 +363,9 @@ def validate_output(text, domain, provider):
         match = re.fullmatch(r'COMMITTED_CONTROL=([^;]+); original=([a-f0-9]{64}); altered=([a-f0-9]{64}); named=Committed component changed: ([^;]+); positive=([^;]+); positiveMember=([^;]+)', line)
         require(match is not None, 'Malformed committed control')
         component, original, altered, named, failure, member = match.groups()
-        require(component in components and component not in seen and named == component and member == components[component], 'Wrong/duplicate control identity')
+        require((component, member) in components - seen and named == component, 'Wrong/duplicate control identity')
         require(original == frame_hashes['FRAME_RETRY'] and altered != original and failure in {'TrueException', 'EqualException', 'XunitException'}, 'Wrong control assertion or frame binding')
-        seen.add(component)
+        seen.add((component, member))
     retries = re.findall(r'^retry=([a-f0-9]{64}); tables=(.+)$', text, re.M)
     require(len(retries) == 1 and retries[0][0] == frame_hashes['FRAME_RETRY'], 'Missing/wrong retry observation')
     table_rows = [entry.rsplit(':', 1) for entry in retries[0][1].split(',')]

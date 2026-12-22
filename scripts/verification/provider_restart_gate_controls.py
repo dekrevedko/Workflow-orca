@@ -94,25 +94,24 @@ def challenge_restart(original, provider, reject):
         frame = data['recovered']['terminal']
         instance = data['recovered']['publicRecovery']['instance']
         if field == 'checkpoint':
-            records = frame['doc:workflow:checkpoints' if sql else 'orcacore_checkpoints']
+            records = frame['orcacore_workflow_records' if sql else 'orcacore_checkpoints']
         else:
-            records = frame['doc:workflow:streams' if sql else 'orcacore_events']
+            records = frame['orcacore_stream_events' if sql else 'orcacore_events']
         for index, raw in enumerate(records):
             record = json.loads(raw)
             if field == 'checkpoint':
-                if record['instanceId' if sql else 'instance_id'] != instance: continue
-                envelope = json.loads(base64.b64decode(record['payload']))
+                if record['instance_id'] != instance or (sql and record['family'] != 'checkpoint'): continue
+                check = json.loads(record['payload_json']) if sql else record
+                envelope = json.loads(base64.b64decode(check['payload']))
                 envelope['planBinding']['contractDigest'] = '0' * 64
-                record['payload'] = base64.b64encode(json.dumps(envelope).encode()).decode()
+                check['payload'] = base64.b64encode(json.dumps(envelope).encode()).decode()
+                if sql: record['payload_json'] = json.dumps(check)
             else:
-                if sql and record['instanceId'] != instance: continue
-                if not sql and (record['stream_id'] != instance or record['version'] != 1): continue
-                event = record['events'][0] if sql else record
-                origin = json.loads(event['payload'])
+                if record['instance_id' if sql else 'stream_id'] != instance or record['stream_version' if sql else 'version'] != 1: continue
+                origin = json.loads(record['payload'])
                 origin[field] = '0' * 64
-                event['payload'] = json.dumps(origin)
+                record['payload'] = json.dumps(origin)
             records[index] = json.dumps(record)
-            physical(frame)
             return
         raise RuntimeError('Missing original restart workload')
     for field in ('inputSchemaDigest', 'contractDigest'):
@@ -121,11 +120,9 @@ def challenge_restart(original, provider, reject):
     def extra_record(data, subscription):
         frame = data['recovered']['terminal']
         if sql and not subscription:
-            frame['doc:workflow:recovery'] = [json.dumps({'episodes': {'unexpected': {}}, 'receipts': {}, 'audit': []})]
+            frame['orcacore_workflow_records'].append(json.dumps({'family': 'episode'}))
         else:
-            key = 'doc:workflow:subscriptions' if sql else ('orcacore_subscription_members' if subscription else 'orcacore_failure_episodes')
-            frame[key].append('{}')
-        physical(frame)
+            frame['orcacore_subscription_members' if subscription else 'orcacore_failure_episodes'].append('{}')
     for subscription in (True, False):
         case('extra terminal ' + ('subscription' if subscription else 'failure episode'),
              lambda d, sub=subscription: extra_record(d, sub), 'P04 unexpected subscription or recovery record')
@@ -185,19 +182,19 @@ def challenge_restart(original, provider, reject):
     def missing_component(d):
         for frame in all_frames(d): frame.pop('dag_run_subscriptions')
     case('same native table omitted everywhere', missing_component, 'P04 component set changed')
-    def missing_canary_inbox(d):
-        for frame in all_frames(d): frame['doc:workflow:inbox' if sql else 'orcacore_inbox'] = []; physical(frame)
-    case('canary inbox omitted everywhere', missing_canary_inbox, 'P04 native canary component missing:')
-    def missing_canary_timer(d):
-        for frame in all_frames(d): frame['doc:workflow:timers' if sql else 'orcacore_timers'] = []; physical(frame)
-    case('canary timers omitted everywhere', missing_canary_timer, 'P04 native canary timer missing')
+    def omit_canary_record(d, family, table):
+        for frame in all_frames(d):
+            if sql:
+                records = frame['orcacore_workflow_records']
+                records[:] = [raw for raw in records if json.loads(raw)['family'] != family]
+            else:
+                frame[table] = []
+    case('canary inbox omitted everywhere', lambda d: omit_canary_record(d, 'inbox', 'orcacore_inbox'), 'P04 native canary component missing:')
+    case('canary timers omitted everywhere', lambda d: omit_canary_record(d, 'timer', 'orcacore_timers'), 'P04 native canary timer missing')
     def candidate_committed(d):
         ident = d['recovered']['candidate']['streamId']['instanceId']
-        frames = [d['before'], d['after']] + [d['recovered'][k] for k in ['early', 'owned', 'afterRelease', 'afterMark', 'terminal']]
-        for frame in frames:
-            if sql:
-                frame['doc:workflow:streams'].append(json.dumps({'instanceId': ident, 'events': []})); physical(frame)
-            else: frame['orcacore_stream_heads'].append(json.dumps({'instance_id': ident, 'stream_version': 3}))
+        for frame in all_frames(d):
+            frame['orcacore_stream_heads'].append(json.dumps({'instance_id': ident, 'stream_version': 3}))
     case('staged candidate committed', candidate_committed, 'P04 staged candidate committed')
     gov = 'doc:resource-governance:streams' if sql else 'orcacore_resource_governance_streams'
     def changed_authority(frame):
@@ -207,12 +204,16 @@ def challenge_restart(original, provider, reject):
         for k in ['owned', 'afterRelease', 'afterMark']: changed_authority(d['recovered'][k])
     case('reclaim changes unrelated authority', reclaim_changes_other, 'P04 reclaim changed unrelated authority')
     def stale_changed(d):
-        frame = d['recovered']['afterMark']; key = 'doc:workflow:outbox' if sql else 'orcacore_outbox'; ident = d['recovered']['claimA']['outboxRecordId']
+        frame = d['recovered']['afterMark']; key = 'orcacore_workflow_records' if sql else 'orcacore_outbox'; ident = d['recovered']['claimA']['outboxRecordId']
         for i, value in enumerate(frame[key]):
             row = json.loads(value)
-            if (row['write']['outboxRecordId'] if sql else row['outbox_record_id']) == ident:
-                row['state'] = 1 if sql else 'Dispatched'; frame[key][i] = json.dumps(row)
-        physical(frame)
+            if (row['record_id'] if sql else row['outbox_record_id']) == ident:
+                if sql:
+                    item = json.loads(row['payload_json'])
+                    item['state'] = 1
+                    row['payload_json'] = json.dumps(item)
+                row['state'] = 1 if sql else 'Dispatched'
+                frame[key][i] = json.dumps(row)
     case('stale A marks current B', stale_changed, 'P04 stale disposition changed live authority')
     if sql:
         # These two distinct messages were measured in five hosted native pairs at 781e98eb.
@@ -269,15 +270,38 @@ def challenge_restart(original, provider, reject):
             d['writerErrors'].insert(0, {'number': 2627, 'class': 14, 'state': 1, 'message': 'Violation of PRIMARY KEY constraint.'})
             d['nativeFailure'] = 'Microsoft.Data.SqlClient.SqlException: Violation of PRIMARY KEY constraint.\nError Number:2627,State:1,Class:14'
         case('unattested secondary transport hides constraint failure', secondary_transport_forgery, 'P04 SQL native error attribution mismatch')
-        def wrong_revision(d): d['stage'].update(priorRevision=9000, requiredStagedRevision=9001)
-        case('staging revision not original native row', wrong_revision, 'P04 SQL staging cut mismatch')
+        case('staging position not on the candidate', lambda d: d['stage'].update(expectedVersion=9000, stagedVersion=9001),
+             'P04 SQL staging cut mismatch')
+        case('staged candidate event swapped', lambda d: d['stage'].update(firstEvent='wrong-event'),
+             'P04 SQL staging cut mismatch')
+        case('wrong submitted native command', lambda d: d['writerCommandDiagnostics']['observations'][0].update(payloadSha256='0' * 64),
+             'P04 SQL observed command mismatch')
+        def changed_turn(d):
+            for key in ['owned', 'afterRelease', 'afterMark']:
+                d['recovered'][key]['orcacore_worker_turn'] = [json.dumps({'high_water': 9000})]
+        case('reclaim coherently changes turn allocation', changed_turn, 'P04 reclaim sequence mismatch')
+        def wrong_attempt(d):
+            for key in ['owned', 'afterRelease', 'afterMark']:
+                records = d['recovered'][key]['orcacore_workflow_records']
+                for index, raw in enumerate(records):
+                    row = json.loads(raw)
+                    if row['family'] == 'outbox' and row['record_id'] == d['recovered']['claimA']['outboxRecordId']:
+                        row['attempt'] = 1
+                        records[index] = json.dumps(row)
+        case('claim payload disagrees with typed attempt', wrong_attempt, 'P04 typed claim metadata mismatch')
+        def damaged_activation(d):
+            for frame in all_frames(d):
+                marker = json.loads(frame['orcacore_activation'][0])
+                marker['target_schema'] = 'wrong'
+                frame['orcacore_activation'] = [json.dumps(marker)]
+        case('all frames carry a foreign marker', damaged_activation, 'P04 activation seal mismatch')
         def empty_doc(d):
-            for frame in [d['before'], d['after']] + [d['recovered'][k] for k in ['early', 'owned', 'afterRelease', 'afterMark', 'terminal']]:
+            for frame in all_frames(d):
                 docs = [json.loads(r) for r in frame['orcacore_provider_state']]
                 for doc in docs:
-                    if doc['state_key'] == 'workflow': doc['payload_json'] = '{}'
+                    if doc['state_key'] == 'resource-governance': doc['payload_json'] = '{}'
                 frame['orcacore_provider_state'] = [json.dumps(r) for r in docs]
-        case('empty native document retains logical slices', empty_doc, 'P04 native document member set mismatch')
+        case('empty governance document retains logical slices', empty_doc, 'P04 native document member set mismatch')
     def skipped(tree): tree.find('.//t:Counters', NS).set('notExecuted', '1')
     if sql:
         def write_cleanup_record(tree, alter=None, mode=None):

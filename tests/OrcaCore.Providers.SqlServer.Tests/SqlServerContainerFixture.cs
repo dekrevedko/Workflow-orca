@@ -37,5 +37,18 @@ public sealed class SqlServerContainerFixture : IAsyncLifetime
         return documents;
     }
 
+    // Simulate a separately verified restore in the certificate fixtures. A bare execution_store
+    // update must fail activation, so rotate the marker and execution rows in one transaction.
+    internal static string RotateRestoredStore(string schema) => $"""
+        begin transaction;
+        declare @store uniqueidentifier = newid();
+        update [{schema}].orcacore_execution_store set incarnation = @store;
+        update [{schema}].orcacore_instance_authority
+        set payload = json_modify(json_modify(payload, '$.Store', convert(nvarchar(36), @store)), '$.Current', null);
+        update [{schema}].orcacore_activation set incarnation = @store;
+        update a set seal = {SqlServerSchema.ActivationSeal} from [{schema}].orcacore_activation a;
+        commit transaction;
+        """;
+
     internal static string CreateSchemaName() => "orcacore_" + Guid.NewGuid().ToString("N");
 }

@@ -17,10 +17,8 @@ orcacore_resource_pools orcacore_resource_tickets orcacore_resource_waiters orca
 orcacore_subscription_members orcacore_failure_episodes orcacore_recovery_receipts orcacore_recovery_audit
 orcacore_stream_heads orcacore_timers orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
 SQL_COMPONENTS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
-doc:resource-governance:streams doc:workflow:checkpoints doc:workflow:definitionFanoutTargets doc:workflow:dispatched
-doc:workflow:history doc:workflow:inbox doc:workflow:inboxRouteRevisions doc:workflow:nextInboxAcceptanceSequence
-doc:workflow:outbox doc:workflow:projections doc:workflow:startIdempotency doc:workflow:startIntents doc:workflow:streams
-doc:workflow:summaries doc:workflow:timers doc:workflow:subscriptions doc:workflow:recovery
+doc:resource-governance:streams orcacore_activation orcacore_workflow_records orcacore_subscription_members
+orcacore_stream_heads orcacore_stream_events orcacore_acceptance orcacore_worker_turn
 orcacore_contract_bindings orcacore_migrations orcacore_provider_state orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
 
 SQL_ZERO_MESSAGES = {
@@ -182,10 +180,27 @@ def validate_restart_output(text, provider, require):
         cleanup = validate_sql_cleanup_output(text, require, stage['tag'], 'complete')
         require(cleanup.get('primaryErrorType') is None, 'P04 SQL cleanup not complete')
         require(d['diagnosticMode'] == {'connectTimeout': 30, 'connectRetryCount': 0, 'pooling': False}, 'P04 diagnostic login mode mismatch')
-        workflow_docs = [json.loads(r) for r in d['before']['orcacore_provider_state'] if json.loads(r)['state_key'] == 'workflow']
-        require(len(workflow_docs) == 1 and stage['priorRevision'] == workflow_docs[0]['state_revision'] and
-                stage['holder'] > 0 and stage['holder'] != stage['spid'] and stage['requiredStagedRevision'] == stage['priorRevision'] + 1 and
-                'p04-cut-' in stage['resource'] and 'orcacore_provider_state' in stage['statement'], 'P04 SQL staging cut mismatch')
+        intent = stage['intended']
+        stage_sql = 'insert [p04].orcacore_stream_events'
+        require(stage['holder'] > 0 and stage['holder'] != stage['spid'] and
+                stage['expectedVersion'] == intent['expectedVersion'] == 0 and stage['stagedVersion'] == 1 and
+                stage['firstEvent'] == intent['events'][0]['eventId'] and 'p04-cut-' in stage['resource'] and
+                stage_sql in stage['statement'], 'P04 SQL staging cut mismatch')
+        command = d['writerCommandDiagnostics']
+        events = json.loads(command['submittedEvents'])
+        require(command['tag'] == stage['tag'] and command['instance'] == intent['streamId']['instanceId'] and
+                [e['eventType'] for e in events] == ['WorkflowStartedEvent', 'WorkflowWaitRegisteredEvent', 'WorkflowTimerScheduledEvent'] and
+                [json.loads(e['payload'])['eventId'] for e in events] == [e['eventId'] for e in intent['events']] and
+                all(json.loads(e['payload'])['instanceId'] == command['instance'] for e in events),
+                'P04 SQL staged event identity mismatch')
+        observations = command['observations']
+        require(not command['observerErrors'] and [x['stage'] for x in observations] == ['Before', 'Error'] and
+                observations[0]['operationId'] == observations[1]['operationId'] and
+                observations[0]['commandIdentity'] == observations[1]['commandIdentity'] and
+                all(x['sameCommand'] is True and x['correlated'] is True for x in observations) and
+                observations[1]['sameWriterError'] is True and stage_sql in observations[0]['statement'] and
+                observations[0]['payloadSha256'] == hashlib.sha256(command['submittedEvents'].encode()).hexdigest(),
+                'P04 SQL observed command mismatch')
         require(d['outageType'] == 'Microsoft.Data.SqlClient.SqlException' and d['nativeFailure'].startswith('Microsoft.Data.SqlClient.SqlException') and
                 not any(term in d['nativeFailure'] + d['outageDiagnostic'] for term in ['TimeoutException', 'OperationCanceledException', 'TaskCanceledException', 'Timeout Expired']) and d['recoverySamples'][-1] == 'ONLINE', 'P04 SQL transport/recovery evidence mismatch')
         for field, diagnostic, allowed in [('outageErrors', 'outageDiagnostic', {53, 233, 10054, 10061}),
@@ -274,10 +289,16 @@ def validate_restart_output(text, provider, require):
     require(all(set(f) == (SQL_COMPONENTS if sql else PG_COMPONENTS) for f in frames), 'P04 component set changed')
     def rows(frame, key): return [json.loads(r) for r in frame[key]]
     canonical = lambda value: json.dumps(value, sort_keys=True, separators=(',', ':'))
+    def keyed(frame, family):
+        return [json.loads(r['payload_json']) for r in rows(frame, 'orcacore_workflow_records') if r['family'] == family]
+    def turn_watermark(frame):
+        value = rows(frame, 'orcacore_worker_turn')
+        require(len(value) == 1 and type(value[0]['high_water']) is int and value[0]['high_water'] > 0, 'P04 invalid sequence watermark')
+        return value[0]['high_water']
     for frame in frames:
         if sql:
-            empty = not rows(frame, 'doc:workflow:subscriptions') and rows(frame, 'doc:workflow:recovery') == [
-                {'episodes': {}, 'receipts': {}, 'audit': []}]
+            empty = not frame['orcacore_subscription_members'] and not any(
+                r['family'] in ('subscription', 'episode', 'receipt', 'audit') for r in rows(frame, 'orcacore_workflow_records'))
         else:
             empty = not any(frame[k] for k in ('orcacore_subscription_members', 'orcacore_failure_episodes',
                                                'orcacore_recovery_receipts', 'orcacore_recovery_audit'))
@@ -285,23 +306,45 @@ def validate_restart_output(text, provider, require):
         markers = rows(frame, 'p04_store_identity')
         require(len(markers) == 1 and uuid.UUID(markers[0]['marker']) == uuid.UUID(before_id['marker']), 'P04 retained native marker row missing')
         if sql:
+            from provider_initialization_validation import validate_sql_activation, utf16_digest, DIGESTS
+            stores, journal = rows(frame, 'orcacore_execution_store'), rows(frame, 'orcacore_migrations')
+            require(len(stores) == len(journal) == 1 and stores[0]['protocol'] == 2 and stores[0]['singleton'] is True and
+                    journal[0]['migration_id'] == '001_initial' and journal[0]['content_digest'] == DIGESTS['SqlServer'],
+                    'P04 store or migration journal mismatch')
+            validate_sql_activation(rows(frame, 'orcacore_activation'), stores[0], require, 'P04')
+            records = rows(frame, 'orcacore_workflow_records')
+            require(len({(r['family'], r['key_text']) for r in records}) == len(records) and
+                    all(utf16_digest(r['key_text']) == base64.b64decode(r['key_digest']) for r in records),
+                    'P04 native record key mismatch')
             docs = rows(frame, 'orcacore_provider_state')
-            require({r['state_key'] for r in docs} == {'workflow', 'resource-governance'} and all(r['payload_format'] == 2 for r in docs), 'P04 native document ownership/format mismatch')
+            require(len(docs) == 1 and docs[0]['state_key'] == 'resource-governance' and docs[0]['payload_format'] == 2,
+                    'P04 native document ownership/format mismatch')
             for doc in docs:
                 payload = json.loads(doc['payload_json']); prefix = 'doc:' + doc['state_key'] + ':'
                 require(isinstance(payload, dict) and set(payload) == {k[len(prefix):] for k in frame if k.startswith(prefix)}, 'P04 native document member set mismatch')
                 for key, value in payload.items():
                     require(sorted(map(canonical, rows(frame, prefix + key))) == sorted(map(canonical, value if isinstance(value, list) else [value])), 'P04 native document/slice mismatch')
         require(not any(candidate_id.lower() in row.lower() for values in frame.values() for row in values), 'P04 staged candidate committed')
-    def logical(frame): return {k: v for k, v in frame.items() if not sql or k != 'orcacore_provider_state'}
-    require(logical(d['before']) == logical(rec['early']), 'P04 early claim changed authority')
-    require(logical(rec['owned']) == logical(rec['afterRelease']) == logical(rec['afterMark']), 'P04 stale disposition changed live authority')
-    outbox_key = 'doc:workflow:outbox' if sql else 'orcacore_outbox'
+    require(d['before'] == rec['early'], 'P04 early claim changed authority')
+    require(rec['owned'] == rec['afterRelease'] == rec['afterMark'], 'P04 stale disposition changed live authority')
+    outbox_key = 'orcacore_workflow_records' if sql else 'orcacore_outbox'
+    def is_selected(r):
+        return (r['family'] == 'outbox' and r['record_id'] == a['outboxRecordId']) if sql else r['outbox_record_id'] == a['outboxRecordId']
     def outbox(frame):
-        selected_rows = [r for r in rows(frame, outbox_key) if (r['write']['outboxRecordId'] if sql else r['outbox_record_id']) == a['outboxRecordId']]
-        require(len(selected_rows) == 1, 'P04 original outbox missing/duplicate'); return selected_rows[0]
+        selected_rows = [r for r in rows(frame, outbox_key) if is_selected(r)]
+        require(len(selected_rows) == 1, 'P04 original outbox missing/duplicate')
+        return selected_rows[0]
     def claim(frame, attempt, terminal=False):
-        row = outbox(frame); write = row['write'] if sql else row
+        native = outbox(frame)
+        row = json.loads(native['payload_json']) if sql else native
+        write = row['write'] if sql else row
+        if sql:
+            require(native['record_id'] == native['key_text'] == write['outboxRecordId'] and
+                    native['instance_id'] == native['worker_instance'] == write['workerInstanceId'] == instance and
+                    native['lane'] == write['kind'] and base64.b64decode(native['lane_digest']) == utf16_digest(native['lane']) and
+                    native['generation'] == write['generation'] and native['state'] == row['state'] and
+                    native['attempt'] == attempt and native['worker_turn'] == row['workerTurn'] <= turn_watermark(frame) and
+                    native['claimed_until'] == row['claimedUntil'], 'P04 typed claim metadata mismatch')
         require(row['state'] == (1 if terminal else 2) if sql else row['state'] == ('Dispatched' if terminal else 'Claimed'), 'P04 claim state mismatch')
         require(write['dispatchAttempt' if sql else 'dispatch_attempt'] == attempt and write['payload'] == a['payload'] and
                 write['kind'] == 'continue' and row['instanceId' if sql else 'instance_id'] == instance, 'P04 claim payload/attempt mismatch')
@@ -311,7 +354,19 @@ def validate_restart_output(text, provider, require):
     original_row = claim(d['before'], 1); claim(rec['early'], 1)
     b_row = claim(rec['owned'], 2); claim(rec['afterRelease'], 2); claim(rec['afterMark'], 2); claim(rec['terminal'], 2, True)
     def without_selected(frame):
-        value = copy.deepcopy(logical(frame)); value[outbox_key] = [r for r in value[outbox_key] if a['outboxRecordId'] not in r]; return value
+        value = frame.copy()
+        value[outbox_key] = [r for r in value[outbox_key] if not is_selected(json.loads(r))]
+        if sql: value.pop('orcacore_worker_turn')
+        return value
+    if sql:
+        first, second = d['before'], rec['owned']
+        require(turn_watermark(first) + 1 == turn_watermark(second) == b_row['workerTurn'] and
+                turn_watermark(rec['terminal']) >= turn_watermark(second), 'P04 reclaim sequence mismatch')
+        old, new = outbox(first), outbox(second)
+        require(old.pop('revision') + 1 == new.pop('revision'), 'P04 reclaim revision mismatch')
+        for native in [old, new]:
+            for key in ('attempt', 'claimed_until', 'worker_turn', 'payload_json'): native.pop(key)
+        require(old == new, 'P04 reclaim changed selected metadata')
     require(without_selected(d['before']) == without_selected(rec['owned']), 'P04 reclaim changed unrelated authority')
     left, right = copy.deepcopy(original_row), copy.deepcopy(b_row)
     turn = 'workerTurn' if sql else 'worker_turn'
@@ -322,9 +377,11 @@ def validate_restart_output(text, provider, require):
         (row['write'] if sql else row).pop('dispatchAttempt' if sql else 'dispatch_attempt')
     require(left == right, 'P04 reclaim changed selected intent')
     for key in d['before']:
-        if 'resource-governance:' in key or 'resource_governance_' in key or key == 'p04_store_identity':
+        if 'resource-governance:' in key or 'resource_governance_' in key or key in (
+                'p04_store_identity', 'orcacore_activation', 'orcacore_execution_store', 'orcacore_migrations',
+                'orcacore_provider_state', 'orcacore_acceptance'):
             require(d['before'][key] == rec['terminal'][key], 'P04 governance/marker changed during recovery')
-        elif not sql or key.startswith('doc:workflow:'):
+        else:
             require([r for r in d['before'][key] if canary_id in r] == [r for r in rec['terminal'][key] if canary_id in r], 'P04 canary changed during recovery')
     # Bind actual native START and terminal records to original submitted identity and input.
     binding = seed['startIdempotencyOperations'][0]
@@ -336,11 +393,13 @@ def validate_restart_output(text, provider, require):
             'P04 original registered definition changed during restart')
     def selected_work(frame, ident):
         if sql:
-            streams = [r for r in rows(frame, 'doc:workflow:streams') if r['instanceId'] == ident]
-            require(len(streams) == 1, 'P04 native workflow stream missing'); facts = streams[0]['events']
-            checkpoints = [r for r in rows(frame, 'doc:workflow:checkpoints') if r['instanceId'] == ident]
-            starts = [r for r in rows(frame, 'doc:workflow:startIdempotency') if r['instanceId'] == ident]
-            return [r['eventType'] for r in facts], [json.loads(r['payload']) for r in facts], checkpoints, starts
+            facts = sorted([r for r in rows(frame, 'orcacore_stream_events') if r['instance_id'] == ident], key=lambda r: r['stream_version'])
+            heads = [r for r in rows(frame, 'orcacore_stream_heads') if r['instance_id'] == ident]
+            require(len(heads) == 1 and heads[0]['stream_version'] == len(facts) and
+                    [r['stream_version'] for r in facts] == list(range(1, len(facts) + 1)), 'P04 native workflow W mismatch')
+            checkpoints = [r for r in keyed(frame, 'checkpoint') if r['instanceId'] == ident]
+            starts = [r for r in keyed(frame, 'start') if r['instanceId'] == ident]
+            return [r['event_type'] for r in facts], [json.loads(r['payload']) for r in facts], checkpoints, starts
         facts = sorted([r for r in rows(frame, 'orcacore_events') if r['stream_id'] == ident], key=lambda r: r['version'])
         heads = [r for r in rows(frame, 'orcacore_stream_heads') if r['instance_id'] == ident]
         require(len(heads) == 1 and heads[0]['stream_version'] == len(facts) and [r['version'] for r in facts] == list(range(1, len(facts) + 1)), 'P04 native workflow W mismatch')
@@ -376,22 +435,22 @@ def validate_restart_output(text, provider, require):
     expected_binding = canary['startIdempotencyOperations'][0]
     require(starts == [expected_binding if sql else {native: expected_binding[k] for k, native in fields.items()}], 'P04 native canary key mismatch')
     def exactly(frame, key, field, value):
-        found = [r for r in rows(frame, key) if r[field] == value]
+        found = [r for r in (keyed(frame, key) if sql else rows(frame, key)) if r[field] == value]
         require(len(found) == 1, 'P04 native canary component missing: ' + key); return found[0]
     inbox = canary['inboxOperations'][0]; envelope = inbox['envelope']; timer = canary['timerSchedules'][0]; outbound = canary['outboxRecords'][0]
     for frame in frames:
-        actual_inbox = exactly(frame, 'doc:workflow:inbox' if sql else 'orcacore_inbox', 'eventId' if sql else 'event_id', inbox['eventId'])
-        actual_timer = [r for r in rows(frame, 'doc:workflow:timers') if r['request']['timerId'] == timer['timerId']] if sql else [r for r in rows(frame, 'orcacore_timers') if r['timer_id'] == timer['timerId']]
+        actual_inbox = exactly(frame, 'inbox' if sql else 'orcacore_inbox', 'eventId' if sql else 'event_id', inbox['eventId'])
+        actual_timer = [r for r in keyed(frame, 'timer') if r['request']['timerId'] == timer['timerId']] if sql else [r for r in rows(frame, 'orcacore_timers') if r['timer_id'] == timer['timerId']]
         require(len(actual_timer) == 1, 'P04 native canary timer missing')
-        actual_outbox = [r for r in rows(frame, outbox_key) if (r['write']['outboxRecordId'] if sql else r['outbox_record_id']) == outbound['outboxRecordId']]
+        actual_outbox = [r for r in (keyed(frame, 'outbox') if sql else rows(frame, outbox_key)) if (r['write']['outboxRecordId'] if sql else r['outbox_record_id']) == outbound['outboxRecordId']]
         require(len(actual_outbox) == 1, 'P04 native canary outbox missing')
         if sql:
             require(actual_inbox['state'] == 0 and actual_inbox['instanceId'] == canary_id and actual_inbox['envelopeFingerprint'] == inbox['envelopeFingerprint'] and
                     actual_inbox['envelope'] == envelope, 'P04 native canary inbox mismatch')
             require(actual_timer[0]['request'] == timer and actual_timer[0]['claimedUntil'] is None, 'P04 native canary timer mismatch')
             require(actual_outbox[0]['write'] == outbound and actual_outbox[0]['instanceId'] == canary_id and actual_outbox[0]['state'] == 0 and actual_outbox[0]['claimedUntil'] is None, 'P04 native canary outbox mismatch')
-            projection = exactly(frame, 'doc:workflow:projections', 'instanceId', canary_id)
-            summary = exactly(frame, 'doc:workflow:summaries', 'instanceId', canary_id)
+            projection = exactly(frame, 'projection', 'instanceId', canary_id)
+            summary = exactly(frame, 'summary', 'instanceId', canary_id)
             require(projection == canary['projectionOperations'][0] and summary == canary['projectionOperations'][0]['instanceSnapshot'], 'P04 native canary projection mismatch')
         else:
             require(actual_inbox['state'] == 'Received' and actual_inbox['instance_id'] == canary_id and actual_inbox['envelope_fingerprint'] == inbox['envelopeFingerprint'] and

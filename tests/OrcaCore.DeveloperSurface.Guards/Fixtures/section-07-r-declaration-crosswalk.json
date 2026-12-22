@@ -3,12 +3,12 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 778,
-    "physicalDeclarations": 2674,
-    "activeFiles": 620,
-    "activeDeclarations": 1973,
+    "physicalFiles": 787,
+    "physicalDeclarations": 2722,
+    "activeFiles": 629,
+    "activeDeclarations": 2012,
     "maintenanceOnlyFiles": 2,
-    "maintenanceOnlyDeclarations": 13,
+    "maintenanceOnlyDeclarations": 22,
     "compileExcludedFiles": 131,
     "compileExcludedDeclarations": 688,
     "outOfBandFixtureFiles": 25,
@@ -41,7 +41,7 @@
       "source": "tests/DagRunSqlRepairTests.cs",
       "ownerProject": null,
       "status": "maintenance-only",
-      "declarations": 8
+      "declarations": 17
     },
     {
       "source": "tests/DagRunSqlVerificationTests.cs",
@@ -3863,7 +3863,7 @@
       "source": "tests/OrcaCore.ProviderCertification/ResourcePoolStoreCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 19
+      "declarations": 20
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Confirmation.cs",
@@ -4035,6 +4035,12 @@
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/StartOrDeliverInboxCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/StorageReservationProbe.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 0
@@ -4301,7 +4307,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourcePoolStoreCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceQueueResizeTests.cs",
@@ -4338,6 +4344,12 @@
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
       "declarations": 4
+    },
+    {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlStorageReservationTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlSubscriptionTests.cs",
@@ -4475,7 +4487,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerDeadLetterTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 5
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerGovernanceLiveTests.cs",
@@ -4520,6 +4532,12 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerPoolObservationTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerPromotionRecoveryTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
@@ -4535,7 +4553,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderInfrastructureTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 7
+      "declarations": 9
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderResponseFaultTests.cs",
@@ -4616,10 +4634,46 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerRoutingTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 5
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerSchemaTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 9
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerStartIsolationTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerStorageReservationTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 5
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTestRecords.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTimerSchedulerCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
       "declarations": 4
+    },
+    {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTransactionBarrier.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 0
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTypedSubscriptionTests.cs",
@@ -4631,7 +4685,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerWorkerSelectionTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 9
+      "declarations": 13
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerWriteLifetimeTests.cs",

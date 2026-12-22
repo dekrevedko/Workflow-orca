@@ -21,6 +21,12 @@ internal sealed partial class DagRunSqlStore
         "orcacore_history_projections", "orcacore_resource_governance_streams", "orcacore_resource_governance_records"
     ];
 
+    private static readonly string[] SqlServerTables =
+    [
+        "orcacore_migrations", "orcacore_activation", "orcacore_provider_state", "orcacore_stream_heads",
+        "orcacore_stream_events", "orcacore_workflow_records", "orcacore_subscription_members", "orcacore_acceptance"
+    ];
+
     // PostgreSQL creates these together when resource pools are initialized.
     private static readonly string[] ResourceTables =
     [
@@ -38,15 +44,23 @@ internal sealed partial class DagRunSqlStore
             (backup ? "set transaction read only; " : "") +
             "set local lock_timeout='5s'; set local time zone 'UTC'; set local bytea_output='hex'; set local row_security=off",
             token).ConfigureAwait(false);
+        if (sqlServer)
+        {
+            // A protected restore retains the original location in its seal. Only the isolated
+            // read connection can accept that marker outside its original database and schema.
+            if (backup)
+                await SqlServerActivation.RequireAsync(connection, transaction, tablePrefix, token, backup: true)
+                    .ConfigureAwait(false);
+            else
+                await PinSqlServerAsync(connection, transaction, token, exclusive: true).ConfigureAwait(false);
+        }
         return await ReadStoreScopeAsync(connection, transaction, token).ConfigureAwait(false);
     }
 
     private async Task<MaintenanceStore> ReadStoreScopeAsync(DbConnection connection, DbTransaction transaction,
         CancellationToken token)
     {
-        var required = sqlServer
-            ? CommonTables.Concat(["orcacore_migrations", "orcacore_provider_state"])
-            : CommonTables.Concat(PostgreSqlTables);
+        var required = CommonTables.Concat(sqlServer ? SqlServerTables : PostgreSqlTables);
         var tables = required.ToHashSet(StringComparer.Ordinal);
         var found = new HashSet<string>(StringComparer.Ordinal);
         // Do not follow synonyms, views or redirection rules. Deny filtering policies and write
@@ -146,6 +160,48 @@ internal sealed partial class DagRunSqlStore
         await ExecuteAsync(connection, transaction, locks, token).ConfigureAwait(false);
     }
 
+    // Allocations can survive rolled-back writes and deleted work. Even an unused sequence and
+    // its first allocation can share current_value. Bind last_used_value as well.
+    private async Task BindSqlServerCountersAsync(DbConnection connection, DbTransaction transaction,
+        ProjectionEvidence evidence, CancellationToken token)
+    {
+        await using var command = Command(connection, transaction, """
+            declare @scope int=schema_id(object_schema_name(object_id(@table)));
+            select name, convert(bigint,current_value), convert(bigint,last_used_value),
+                case when system_type_id=type_id('bigint') and convert(bigint,start_value)=1
+                and convert(bigint,increment)=1 and convert(bigint,minimum_value)=1
+                and convert(bigint,maximum_value)=9223372036854775807
+                and is_cycling=0 and is_cached=0 and is_exhausted=0 then 1 else 0 end
+            from sys.sequences
+            where schema_id=@scope and (name like 'orcacore[_]%' or name like 'dag[_]%');
+            select t.name,c.name,convert(bigint,c.last_value),
+                case when c.system_type_id=type_id('bigint') and convert(bigint,c.seed_value)=1
+                and convert(bigint,c.increment_value)=1 then 1 else 0 end
+            from sys.identity_columns c join sys.tables t on t.object_id=c.object_id
+            where t.schema_id=@scope and (t.name like 'orcacore[_]%' or t.name like 'dag[_]%')
+            order by t.name collate Latin1_General_100_BIN2,c.name collate Latin1_General_100_BIN2
+            """, ("table", Table("dag_runs")));
+        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+        if (!await reader.ReadAsync(token).ConfigureAwait(false) ||
+            reader.GetString(0) != "orcacore_worker_turn" || reader.GetInt32(3) != 1)
+            throw new InvalidDataException("Invalid SQL Server worker sequence.");
+        evidence.Read(reader);
+        if (await reader.ReadAsync(token).ConfigureAwait(false) || !await reader.NextResultAsync(token).ConfigureAwait(false))
+            throw new InvalidDataException("Unexpected provider sequence.");
+        var expected = new HashSet<(string, string)>
+        {
+            ("dag_runs", "creation_sequence"), ("dag_run_lease_requests", "queue_sequence"),
+            ("orcacore_workflow_records", "ordinal")
+        };
+        while (await reader.ReadAsync(token).ConfigureAwait(false))
+        {
+            if (reader.GetInt32(3) != 1 || !expected.Remove((reader.GetString(0), reader.GetString(1))))
+                throw new InvalidDataException("Unexpected provider identity.");
+            evidence.Read(reader);
+        }
+        if (expected.Count != 0) throw new InvalidDataException("Missing provider identity.");
+    }
+
     // Bound the complete provider inventory. Hash each typed SQL row on the server, sort fixed-size
     // row digests as a multiset and bind table identity and cardinality. The target header is bound
     // separately by verification with only checkpoint_payload omitted. No child data enters the fold.
@@ -154,6 +210,7 @@ internal sealed partial class DagRunSqlStore
     {
         using var evidence = new ProjectionEvidence();
         evidence.Add(header);
+        if (sqlServer) await BindSqlServerCountersAsync(connection, transaction, evidence, token).ConfigureAwait(false);
         var rowsLeft = DagRunHistoryVerifier.MaximumEvents;
         long bytesLeft = DagRunHistoryVerifier.MaximumHistoryBytes;
         foreach (var name in tables)

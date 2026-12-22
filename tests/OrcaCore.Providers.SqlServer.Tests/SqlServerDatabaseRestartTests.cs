@@ -66,7 +66,16 @@ public sealed class SqlServerDatabaseRestartTests
         var scenario = lifetime.OwnSync("scenario", new Scenario(() => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(connectionString, schema))));
         await scenario.SeedAsync(originalA, governance, token);
         async Task<SortedDictionary<string, string[]>> Frame()
-        { await using var connection = new SqlConnection(connectionString); return await ProviderNativeFaultCertification.FrameAsync(connection, schema, true, token); }
+        {
+            await using var connection = new SqlConnection(connectionString);
+            var frame = await ProviderNativeFaultCertification.FrameAsync(connection, schema, true, token);
+            frame.Add("p04_store_identity", await ProviderInitializationFaultCertification.RowsAsync(
+                connection, "select marker from dbo.p04_store_identity", schema, token));
+            frame.Add("orcacore_worker_turn", await ProviderInitializationFaultCertification.RowsAsync(connection,
+                "select convert(bigint,current_value) high_water from sys.sequences where schema_id=schema_id(@schema) and name='orcacore_worker_turn'",
+                schema, token));
+            return frame;
+        }
         var before = await Frame(); scenario.Claimed(before, true, 1); var clientBefore = scenario.Alive(); scenario.AssertCandidateAbsent(before);
         var commands = new List<DockerCommand>(); var inspectedBefore = await InspectAsync(database.Id, commands, token);
         var routeBefore = await InspectAsync(route.Id, commands, token);
@@ -80,14 +89,16 @@ public sealed class SqlServerDatabaseRestartTests
         { await using var command = new SqlCommand(sql, controller); return await command.ExecuteScalarAsync(cancellation ?? token); }
         var holder = Convert.ToInt32(await Sql("select @@spid"));
         Assert.True(Convert.ToInt32(await Sql($"declare @r int; exec @r=sp_getapplock @Resource='{key}', @LockMode='Exclusive', @LockOwner='Session', @LockTimeout=0; select @r")) >= 0);
-        var prior = before["orcacore_provider_state"].Select(s => JsonSerializer.Deserialize<JsonElement>(s)).Single(d => d.GetProperty("state_key").GetString() == "workflow").GetProperty("state_revision").GetInt64();
+        var prior = scenario.Candidate.ExpectedVersion.Value;
+        var firstEvent = scenario.Candidate.Events[0].EventId.Value;
+        Assert.Equal(0, prior);
         await Sql($"""
-            create trigger [{schema}].[p04_cut] on [{schema}].[orcacore_provider_state] after insert,update as
+            create trigger [{schema}].[p04_cut] on [{schema}].[orcacore_stream_events] after insert as
             begin
               set nocount on;
-              if app_name()='{tag}' and exists(select 1 from inserted i join deleted d on i.state_key=d.state_key
-                where i.state_key='workflow' and d.state_revision={prior} and i.state_revision={prior + 1}
-                  and charindex('{scenario.Candidate.StreamId.InstanceId}',i.payload_json)>0)
+              if app_name()='{tag}' and exists(select 1 from inserted i
+                where i.instance_id='{scenario.Candidate.StreamId.InstanceId}' and i.stream_version={prior + 1}
+                  and i.event_type=N'WorkflowStartedEvent' and json_value(i.payload,'$.eventId')='{firstEvent}')
               begin
                 declare @r int;
                 exec @r=sp_getapplock @Resource='{key}', @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=120000;
@@ -98,7 +109,7 @@ public sealed class SqlServerDatabaseRestartTests
         var writerStop = lifetime.OwnLate("writer-cancellation", CancellationTokenSource.CreateLinkedTokenSource(token));
         Task? pending = null; var killed = false; var crashProved = false; var killAttempted = false; var restarted = false; var userDatabaseReady = false; var trigger = true;
         Task<Exception?>? observedWriter = null;
-        var writerDiagnostics = lifetime.OwnLate("writer-diagnostics", new WriterDiagnostics(tag, schema, scenario.Candidate.StreamId.InstanceId.ToString()));
+        var writerDiagnostics = lifetime.OwnLate("writer-diagnostics", new WriterDiagnostics(tag, schema, scenario.Candidate.StreamId.InstanceId.Value, firstEvent));
         object? stage = null; var normalWriterReceiptPrinted = false;
         async Task JoinWriter(CancellationToken cancellation)
         {
@@ -174,9 +185,9 @@ public sealed class SqlServerDatabaseRestartTests
                     var spid = Convert.ToInt32(reader.GetValue(0)); var transaction = reader.GetInt64(1);
                     var resource = reader.GetString(4); var statement = reader.GetString(5);
                     Assert.Contains(key[..Math.Min(32, key.Length)], resource, StringComparison.Ordinal);
-                    Assert.Contains("orcacore_provider_state", statement, StringComparison.Ordinal);
+                    Assert.Contains($"insert [{schema}].orcacore_stream_events", statement, StringComparison.Ordinal);
                     Assert.True(spid > 0 && spid != holder && transaction > 0); Assert.False(await reader.ReadAsync(token));
-                    stage = new { tag, spid, transaction, holder, resource, statement, priorRevision = prior, requiredStagedRevision = prior + 1, intended = scenario.Candidate }; break;
+                    stage = new { tag, spid, transaction, holder, resource, statement, expectedVersion = prior, stagedVersion = prior + 1, firstEvent, intended = scenario.Candidate }; break;
                 }
                 if (pending.IsCompleted) { await pending; throw new InvalidOperationException("P04 SQL native staged writer was not reached."); }
                 await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token);
@@ -420,15 +431,17 @@ public sealed class SqlServerDatabaseRestartTests
     // Passive native-command telemetry. Never substitutes a command error for the outward append outcome.
     private sealed class WriterDiagnostics : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
     {
-        private readonly string tag, schema, instance;
+        private readonly string tag, schema, firstEvent;
+        private readonly Guid instance;
+        private string? submittedEvents;
         private readonly IDisposable all;
         private readonly ConcurrentQueue<IDisposable> subscriptions = new();
         private readonly ConcurrentDictionary<Guid, SqlCommand> matched = new();
         private readonly ConcurrentQueue<CommandObservation> observations = new();
         private readonly ConcurrentQueue<string> observerErrors = new();
         private int sequence;
-        internal WriterDiagnostics(string tag, string schema, string instance)
-        { this.tag = tag; this.schema = schema; this.instance = instance; all = DiagnosticListener.AllListeners.Subscribe(this); }
+        internal WriterDiagnostics(string tag, string schema, Guid instance, string firstEvent)
+        { this.tag = tag; this.schema = schema; this.instance = instance; this.firstEvent = firstEvent; all = DiagnosticListener.AllListeners.Subscribe(this); }
         void IObserver<DiagnosticListener>.OnNext(DiagnosticListener listener)
         {
             if (listener.Name == "SqlClientDiagnosticListener")
@@ -442,10 +455,15 @@ public sealed class SqlServerDatabaseRestartTests
                 {
                     var command = before.Command;
                     if (command.Connection is null || new SqlConnectionStringBuilder(command.Connection.ConnectionString).ApplicationName != tag ||
-                        !command.CommandText.Contains("[" + schema + "].[orcacore_provider_state]", StringComparison.Ordinal) ||
-                        !command.Parameters.Contains("@key") || !Equals(command.Parameters["@key"].Value, "workflow") ||
-                        !command.Parameters.Contains("@payload") || command.Parameters["@payload"].Value is not string payload ||
-                        !payload.Contains(instance, StringComparison.OrdinalIgnoreCase)) return;
+                        !command.CommandText.Contains($"insert [{schema}].orcacore_stream_events", StringComparison.Ordinal) ||
+                        !command.Parameters.Contains("@id") || !Equals(command.Parameters["@id"].Value, instance) ||
+                        !command.Parameters.Contains("@prior") || !Equals(command.Parameters["@prior"].Value, 0L) ||
+                        !command.Parameters.Contains("@events") || command.Parameters["@events"].Value is not string payload) return;
+                    using var events = JsonDocument.Parse(payload);
+                    using var first = JsonDocument.Parse(events.RootElement[0].GetProperty("payload").GetString()!);
+                    if (first.RootElement.GetProperty("eventId").GetString() != firstEvent ||
+                        first.RootElement.GetProperty("instanceId").GetGuid() != instance) return;
+                    submittedEvents = payload;
                     matched.TryAdd(before.OperationId, command);
                     observations.Enqueue(new(Interlocked.Increment(ref sequence), "Before", before.OperationId, before.ConnectionId, before.TransactionId,
                         RuntimeHelpers.GetHashCode(command), command.CommandText, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(payload))), null, true));
@@ -465,7 +483,7 @@ public sealed class SqlServerDatabaseRestartTests
             row.OperationId != Guid.Empty && row.SameCommand && ReferenceEquals(row.Error, error));
         internal object Receipt(Exception? primary = null) => new
         {
-            diagnosticOnly = true, tag, instance, observerErrors = observerErrors.ToArray(), observations = observations.Select(row => new
+            diagnosticOnly = true, tag, instance, submittedEvents, observerErrors = observerErrors.ToArray(), observations = observations.Select(row => new
             {
                 row.Sequence, row.Stage, row.OperationId, row.ConnectionId, row.TransactionId, row.CommandIdentity, row.Statement, row.PayloadSha256, row.SameCommand,
                 correlated = row.OperationId != Guid.Empty && row.SameCommand,
@@ -499,14 +517,14 @@ public sealed class SqlServerDatabaseRestartTests
     private static async Task Marker(string connectionString, Guid marker, CancellationToken token)
     {
         await using var connection = new SqlConnection(connectionString); await connection.OpenAsync(token);
-        await using var command = new SqlCommand("create schema p04", connection); await command.ExecuteNonQueryAsync(token);
-        command.CommandText = "create table p04.p04_store_identity(marker uniqueidentifier primary key); insert into p04.p04_store_identity values(@marker)";
+        // This independent physical-database witness is outside the provider-owned schema.
+        await using var command = new SqlCommand("create table dbo.p04_store_identity(marker uniqueidentifier primary key); insert into dbo.p04_store_identity values(@marker)", connection);
         command.Parameters.AddWithValue("@marker", marker); await command.ExecuteNonQueryAsync(token);
     }
     private static async Task<NativeIdentity> Identity(string connectionString, CancellationToken token)
     {
         await using var connection = new SqlConnection(connectionString); await connection.OpenAsync(token);
-        await using var command = new SqlCommand("select convert(nvarchar(40),sqlserver_start_time,127),convert(nvarchar(128),@@servername),db_name(),(select convert(nvarchar(36),database_guid) from sys.database_recovery_status where database_id=db_id()),(select convert(nvarchar(36),marker) from p04.p04_store_identity),@@spid,convert(nvarchar(4000),@@version) from sys.dm_os_sys_info", connection);
+        await using var command = new SqlCommand("select convert(nvarchar(40),sqlserver_start_time,127),convert(nvarchar(128),@@servername),db_name(),(select convert(nvarchar(36),database_guid) from sys.database_recovery_status where database_id=db_id()),(select convert(nvarchar(36),marker) from dbo.p04_store_identity),@@spid,convert(nvarchar(4000),@@version) from sys.dm_os_sys_info", connection);
         await using var reader = await command.ExecuteReaderAsync(token); Assert.True(await reader.ReadAsync(token));
         return new("SqlServer", reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), Convert.ToInt32(reader.GetValue(5)), reader.GetString(6));
     }

@@ -144,7 +144,8 @@ public sealed class StateAndCodecGreenGuards
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs"] = 2,
             ["OrcaCore.Providers.SqlServer/Internal/SqlServerResourceGovernanceStore.cs"] = 2,
             ["OrcaCore.Providers.SqlServer/Internal/SqlServerResourcePoolStore.cs"] = 2,
-            ["OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.cs"] = 2
+            ["OrcaCore.Provider.Abstractions/SqlServerTransactionLocks.cs"] = 1,
+            ["OrcaCore.Providers.SqlServer/Internal/WorkflowRecord.cs"] = 2
         };
         var rawJsonCall = new System.Text.RegularExpressions.Regex(
             @"JsonSerializer\.(?:Serialize|SerializeToUtf8Bytes|Deserialize)(?:<[^>]+>)?\s*\(",

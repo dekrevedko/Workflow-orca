@@ -22,15 +22,16 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
     private async Task<SqlServerWorkflowStateEngine> ReadForSelectionAsync(
         WorkerCapabilities capabilities, CancellationToken token, bool targets = false)
     {
-        await documents.InitializeAsync(token).ConfigureAwait(false);
-        await using var connection = new SqlConnection(documents.ConnectionString);
-        await connection.OpenAsync(token).ConfigureAwait(false);
-        await CheckIncarnationAsync(connection, null, capabilities, token).ConfigureAwait(false);
-        var payload = await documents.LoadPayloadAsync(connection, null, SqlServerStateDocumentStore.WorkflowStateKey, token)
-            .ConfigureAwait(false);
-        var engine = Restore(payload);
-        if (targets) await LoadTargetsAsync(connection, null, engine, capabilities, token).ConfigureAwait(false);
-        return engine;
+        return await TransactionAsync(async (connection, transaction, records, ct) =>
+        {
+            await CheckIncarnationAsync(connection, transaction, capabilities, ct).ConfigureAwait(false);
+            await records.LoadAsync(targets
+                ? "(family in ('inbox','target') and state=0) or (family='outbox' and state in (0,2,3)) or family in ('intent','episode')"
+                : "family in ('inbox','target') and state=0", ct).ConfigureAwait(false);
+            var engine = records.Open(timeProvider);
+            if (targets) await LoadTargetsAsync(connection, transaction, engine, capabilities, ct).ConfigureAwait(false);
+            return engine;
+        }, token).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<InboxRecord>> ListEligibleAsync(WorkerCapabilities capabilities,
@@ -55,9 +56,13 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
         await documents.InitializeAsync(token).ConfigureAwait(false);
         await using var connection = new SqlConnection(documents.ConnectionString);
         await connection.OpenAsync(token).ConfigureAwait(false);
-        await CheckIncarnationAsync(connection, null, capabilities, token).ConfigureAwait(false);
-        var now = await Authority.TimeAsync(connection, null, token).ConfigureAwait(false);
+        await using var transaction = (SqlTransaction)await connection
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
+        await documents.PinAsync(connection, transaction, false, token).ConfigureAwait(false);
+        await CheckIncarnationAsync(connection, transaction, capabilities, token).ConfigureAwait(false);
+        var now = await Authority.TimeAsync(connection, transaction, token).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandTimeout = 5;
         // Mirror WorkerCapabilities.CanRecover on metadata only. Use the existing
         // recovery index, skip locked rows and never fetch workflow payload bytes.
@@ -99,6 +104,7 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
                 if (reader.GetInt32(1) != 0) missing.Add(reader.GetGuid(0));
             }
         }
+        await transaction.CommitAsync(token).ConfigureAwait(false);
         if (missing.Count != 0)
         {
             await connection.CloseAsync().ConfigureAwait(false);
@@ -151,17 +157,21 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
     }
 
     // Repair one unbound instance per turn. Take authority before the
-    // document as on append, never in the reverse order. A successful
+    // records as on append, never in the reverse order. A successful
     // repair grants nothing until a fresh selection.
     private Task RepairAsync(Guid instance, WorkerCapabilities capabilities, CancellationToken token)
     {
         InstanceAuthority? row = null;
-        return documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey, Restore,
+        return ChangeAsync(
             engine => Task.FromResult(row!.Purged || row.Activation is not null ? null : engine.ReadActivation(instance)),
-            Capture, token, beforeLock: async (connection, transaction) =>
+            token, exclusive: false, load: async (records, ct) =>
+            {
+                await records.KeysAsync([("checkpoint", instance.ToString("D"))], ct).ConfigureAwait(false);
+                await records.LoadHeadsAsync(ct, instance, includeEvents: true, firstOnly: true).ConfigureAwait(false);
+            }, beforeLock: async (connection, transaction) =>
             {
                 (row, _) = await Authority.LockAsync(connection, transaction, instance, token).ConfigureAwait(false);
-                capabilities.EnsureIncarnation(row.Store);
+                capabilities.EnsureIncarnation(row!.Store);
             }, beforeCommit: async (connection, transaction, binding) =>
             {
                 if (binding is null) return;
@@ -170,7 +180,7 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
             }, shouldSave: static _ => false);
     }
 
-    private const string Coordinates = """
+    internal const string Coordinates = """
             cross apply openjson(a.payload) with (
                 store_id uniqueidentifier '$.Store',
                 instance_id uniqueidentifier '$.Instance',
@@ -186,13 +196,13 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
             ) s
             """;
 
-    private const string SamePartition = """
+    internal const string SamePartition = """
             (@partition is null or s.[partition] is null or
                 (s.[partition] collate Latin1_General_100_BIN2 = @partition
                  and datalength(s.[partition]) = datalength(@partition)))
             """;
 
-    private const string CanExecute = """
+    internal const string CanExecute = """
             exists (select 1 from openjson(@executions) e
                         where e.value collate Latin1_General_100_BIN2 = s.execution_key
                         and datalength(e.value) = datalength(s.execution_key))
@@ -202,7 +212,7 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
                 and datalength(w.value) = datalength(r.value)))
             """;
 
-    private static void AddParameters(SqlCommand command, WorkerCapabilities capabilities)
+    internal static void AddParameters(SqlCommand command, WorkerCapabilities capabilities)
     {
         command.Parameters.Add(new SqlParameter("@store", capabilities.Incarnation));
         command.Parameters.Add(new SqlParameter("@partition", SqlDbType.NVarChar, -1)

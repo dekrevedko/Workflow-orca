@@ -29,7 +29,8 @@ internal sealed partial class DagRunSqlStore(
     DagTransactionClock clock,
     Func<DbException, bool> uniqueViolation,
     Func<CancellationToken, Task>? initialize = null,
-    Func<DbConnection, DbTransaction, CancellationToken, Task<IDagRunWorkflowTransaction>>? workflowFactory = null)
+    Func<DbConnection, DbTransaction, Guid, CancellationToken, Task<IDagRunWorkflowTransaction>>? workflowFactory = null,
+    WorkflowCatalogIncarnation? incarnation = null)
 {
     private readonly SemaphoreSlim observerPageGate = new(1);
     private Guid? lastObserverScanned;
@@ -139,7 +140,8 @@ internal sealed partial class DagRunSqlStore(
     {
         var id = DagRunStoreRules.RequireDagStream(streamId);
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = Command(connection, null,
+        await using var read = await BeginReadAsync(connection, cancellationToken).ConfigureAwait(false);
+        await using var command = Command(connection, read,
             $"select version, checkpoint_payload, checkpoint_sha256 from {Table("dag_runs")} where run_id=@runId",
             ("runId", id));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -156,7 +158,8 @@ internal sealed partial class DagRunSqlStore(
         ArgumentNullException.ThrowIfNull(key);
         _ = new DagRunStartKeyV1(key.Value);
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = Command(connection, null,
+        await using var read = await BeginReadAsync(connection, cancellationToken).ConfigureAwait(false);
+        await using var command = Command(connection, read,
             $"select creation_sequence,run_id,version,definition_id,definition_version,definition_fingerprint,state,start_key_text " +
             $"from {Table("dag_runs")} where start_key_digest=@keyDigest",
             ("keyDigest", DagRunStoreRules.Hash(Encoding.UTF8.GetBytes(key.Value))));
@@ -172,7 +175,8 @@ internal sealed partial class DagRunSqlStore(
     {
         DagRunStoreRules.ValidateDiscovery(request);
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = Command(connection, null,
+        await using var read = await BeginReadAsync(connection, cancellationToken).ConfigureAwait(false);
+        await using var command = Command(connection, read,
             $"select {Limit(request.MaxCount)}creation_sequence,run_id,version,definition_id,definition_version,definition_fingerprint,state " +
             $"from {Table("dag_runs")} where creation_sequence>@afterSequence and state in ('Running','CancellationRequested','IntegrityFault') " +
             $"order by creation_sequence{TailLimit(request.MaxCount)}",
@@ -188,7 +192,8 @@ internal sealed partial class DagRunSqlStore(
     {
         var id = DagRunStoreRules.RequireDagStream(streamId);
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = Command(connection, null,
+        await using var read = await BeginReadAsync(connection, cancellationToken).ConfigureAwait(false);
+        await using var command = Command(connection, read,
             $"select stream_version,operation_id,payload,checksum from {Table("dag_run_events")} " +
             "where run_id=@runId and stream_version>@afterVersion order by stream_version",
             ("runId", id), ("afterVersion", afterVersion.Value));
@@ -218,9 +223,9 @@ internal sealed partial class DagRunSqlStore(
     {
         if (runId == Guid.Empty) throw new ArgumentException("DAG run identity is empty.", nameof(runId));
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(
-                sqlServer ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, cancellationToken)
-            .ConfigureAwait(false);
+        // The aggregate reservation precedes both run and workflow reads, including absent heads.
+        await using var transaction = await connection
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         var workflow = await OpenWorkflowTransactionAsync(connection, transaction, runId, cancellationToken)
             .ConfigureAwait(false);
 
@@ -280,7 +285,8 @@ internal sealed partial class DagRunSqlStore(
         DbTransaction transaction, Guid runId, CancellationToken cancellationToken)
     {
         if (workflowFactory is not null)
-            return await workflowFactory(connection, transaction, cancellationToken).ConfigureAwait(false);
+            return await workflowFactory(connection, transaction, runId, cancellationToken).ConfigureAwait(false);
+        if (sqlServer) throw new InvalidOperationException("Missing SQL Server aggregate guard.");
         await ExecuteAsync(connection, transaction, "select pg_advisory_xact_lock(hashtextextended(@lockKey,0))",
             cancellationToken, ("lockKey", "orcacore:aggregate:" + runId.ToString("D"))).ConfigureAwait(false);
         return new PostgreSqlOutboxTransaction(connection, transaction);
@@ -312,6 +318,33 @@ internal sealed partial class DagRunSqlStore(
         }
     }
 
+    // Keep the SQL Server activation pinned through the reader's lifetime, including discovery
+    // probes before cleanup. Actual mutations independently recheck it under their reservation.
+    private async ValueTask<DbTransaction?> BeginReadAsync(DbConnection connection, CancellationToken token)
+    {
+        if (!sqlServer) return null;
+        var read = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
+        try
+        {
+            await PinSqlServerAsync(connection, read, token).ConfigureAwait(false);
+            return read;
+        }
+        catch
+        {
+            await read.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private async Task PinSqlServerAsync(DbConnection connection, DbTransaction transaction,
+        CancellationToken token, bool exclusive = false)
+    {
+        await SqlServerTransactionLocks.ReserveAsync(connection, transaction, Table("orcacore_execution_store"),
+            "admission", "store", token, shared: !exclusive).ConfigureAwait(false);
+        var current = await SqlServerActivation.RequireAsync(connection, transaction, tablePrefix, token).ConfigureAwait(false);
+        incarnation?.Verify(current);
+    }
+
     private async Task<DateTimeOffset> DatabaseTimeAsync(DbConnection connection, DbTransaction transaction,
         CancellationToken cancellationToken)
     {
@@ -333,7 +366,7 @@ internal sealed partial class DagRunSqlStore(
         DagRunStoredState state;
         await using (var command = Command(connection, transaction,
                          $"select creation_sequence,version,owner_fence,lease_request_id,last_operational_at,is_stuck,checkpoint_payload,checkpoint_sha256 " +
-                         $"from {Table("dag_runs")}{(sqlServer ? " with (updlock,holdlock)" : "")} where run_id=@runId{(sqlServer ? "" : " for update")}",
+                         $"from {Table("dag_runs")}{(sqlServer ? " with (updlock)" : "")} where run_id=@runId{(sqlServer ? "" : " for update")}",
                          ("runId", runId)))
         await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -553,7 +586,7 @@ internal sealed partial class DagRunSqlStore(
             : state.NewRecords.SelectMany(r => r.ChangedNodes.Select(n => n.Ordinal)).Distinct();
 #if !ORCACORE_POSTGRESQL_DAG_STORE
         // An admitted root may wake thousands of dependants. SQL Server serializes
-        // both this transaction and its turn renewal on the workflow lock. Avoid
+        // both this transaction and its turn renewal on the run reservation. Avoid
         // one round trip per pending-to-ready transition under that lock.
         if (beforeVersion.HasValue && state.NewRecords is [{ Kind: DagRunRecordKindV1.ChildJoined } join])
         {
@@ -695,7 +728,8 @@ internal sealed partial class DagRunSqlStore(
     {
         Guid? runId;
         await using (var connection = await OpenAsync(cancellationToken).ConfigureAwait(false))
-        await using (var command = Command(connection, null,
+        await using (var read = await BeginReadAsync(connection, cancellationToken).ConfigureAwait(false))
+        await using (var command = Command(connection, read,
                          $"select run_id from {Table("dag_run_subscriptions")} where subscription_id=@subscriptionId and recipient_host_id=@recipientId",
                          ("subscriptionId", subscriptionId), ("recipientId", recipientHostId)))
         {
@@ -737,7 +771,8 @@ internal sealed partial class DagRunSqlStore(
                 after = " and s.subscription_id>@cursor";
             }
             var rows = new List<ObserverIdentity>(maxCount);
-            await using var command = Command(connection, null,
+            await using var read = await BeginReadAsync(connection, cancellationToken).ConfigureAwait(false);
+            await using var command = Command(connection, read,
                 $"select {Limit(maxCount)}s.run_id,s.subscription_id,s.recipient_host_id " +
                 $"from {Table("dag_run_subscriptions")} s join {Table("dag_runs")} r on r.run_id=s.run_id " +
                 $"where (s.lease_expires_at<={sqlNow} or s.lease_expires_at<=r.last_operational_at){after} " +
@@ -757,13 +792,12 @@ internal sealed partial class DagRunSqlStore(
     {
         // Cleanup needs the same ownership lock, clock sample and shared outbox transaction.
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(
-                sqlServer ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, cancellationToken)
-            .ConfigureAwait(false);
+        await using var transaction = await connection
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
         var workflow = await OpenWorkflowTransactionAsync(connection, transaction, runId, cancellationToken)
             .ConfigureAwait(false);
         await using var head = Command(connection, transaction,
-            $"select last_operational_at from {Table("dag_runs")}{(sqlServer ? " with (updlock,holdlock)" : "")} " +
+            $"select last_operational_at from {Table("dag_runs")}{(sqlServer ? " with (updlock)" : "")} " +
             $"where run_id=@runId{(sqlServer ? "" : " for update")}", ("runId", runId));
         DateTimeOffset last;
         await using (var reader = await head.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))

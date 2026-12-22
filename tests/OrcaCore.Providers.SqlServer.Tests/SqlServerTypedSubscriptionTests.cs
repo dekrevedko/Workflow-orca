@@ -27,9 +27,7 @@ public sealed class SqlServerTypedSubscriptionTests(SqlServerContainerFixture da
         await PostgreSqlSubscriptionCertification.LimitsAsync(first.GetRequiredService<IWorkflowEventStore>(),
             second.GetRequiredService<IWorkflowInboxStore>(), TestContext.Current.TestOutputHelper!.WriteLine, token,
             engine, async batch => Assert.True((await engine.AppendAsync(batch, token)).IsSuccess),
-            () => documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey,
-                _ => engine, _ => Task.FromResult(true),
-                state => JsonSerializer.Serialize(state.Capture(), SqlServerStateDocumentStore.JsonOptions), token));
+            () => SqlServerTestRecords.ImportAsync(documents, engine, token));
     }
 
     [Fact]

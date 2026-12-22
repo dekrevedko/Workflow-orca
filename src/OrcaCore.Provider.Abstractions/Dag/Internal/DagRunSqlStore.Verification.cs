@@ -27,6 +27,7 @@ internal sealed partial class DagRunSqlStore
         await ExecuteAsync(connection, transaction,
             sqlServer ? "set lock_timeout 5000" : "set transaction read only; set local lock_timeout='5s'",
             token).ConfigureAwait(false);
+        if (sqlServer) await PinSqlServerAsync(connection, transaction, token, exclusive: true).ConfigureAwait(false);
         var report = await VerifyViewAsync(connection, transaction, incarnation, runId, version, digest, token)
             .ConfigureAwait(false);
         await transaction.RollbackAsync(token).ConfigureAwait(false);
@@ -48,12 +49,7 @@ internal sealed partial class DagRunSqlStore
         }
 
         // Check the independent workflow namespace without restoring any workflow or application values.
-        var workflow = sqlServer
-            ? $"select top (1) 1 from {Table("orcacore_provider_state")} s " +
-              "cross apply openjson(json_query(s.payload_json,'strict $.streams')) " +
-              "with (instance_id uniqueidentifier 'strict $.instanceId') w " +
-              "where s.state_key=N'workflow' and w.instance_id=@runId"
-            : $"select 1 from {Table("orcacore_stream_heads")} where instance_id=@runId";
+        var workflow = $"select 1 from {Table("orcacore_stream_heads")} where instance_id=@runId";
         await using (var collision = Command(connection, transaction, workflow, ("runId", runId)))
         {
             if (await collision.ExecuteScalarAsync(token).ConfigureAwait(false) is not null)
@@ -78,7 +74,7 @@ internal sealed partial class DagRunSqlStore
         if (report.Status != DagVerificationStatus.Verified) return report;
 
         using var evidence = new ProjectionEvidence();
-        evidence.Add(sqlServer ? "sqlserver-v1" : "postgresql-v1");
+        evidence.Add(sqlServer ? "sqlserver-v2" : "postgresql-v1");
         evidence.Add(tablePrefix);
         evidence.Add(incarnation);
         var anchors = await CompareHeadAsync(connection, transaction, fold, evidence, token, candidate).ConfigureAwait(false);

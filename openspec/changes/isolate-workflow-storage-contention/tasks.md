@@ -13,13 +13,13 @@
 ## 3. Build an isolated SQL Server candidate
 
 - [x] 3.1 Map every snapshot field, consumer, query, lock, foreign key, maintenance operation, document-specific fault trigger, restart assertion and retained proof to the target. Review exact key, collation, isolation, time and index choices against PostgreSQL outcomes.
-- [ ] 3.2 Create a complete fresh schema with an incompatible-format guard, digest-bound journal and schema integrity probes. Keep ordinary registration on the predecessor until the whole candidate is certified.
-- [ ] 3.3 Compare keyed creation and unique-insert strategies with controlled barriers on real SQL Server. Prove same-key exclusion, empty-range independence, canonical ordering, restart on drift and correct storage errors.
-- [ ] 3.4 Implement start, aggregate-kind collision, authoritative stream append, exact head, checkpoint lineage, tail reads and position-only commits. Test takeover, cancellation, deadline and ambiguous commit schedules.
-- [ ] 3.5 Use shared store pins and ordered per-binding reservations on both servers. Test unrelated installed and absent wait keys. Implement catalog, route predicate, event admission, frozen membership, start-or-deliver, handoff and subscription changes with byte-exact deduplication and transaction-level fault injection.
-- [ ] 3.6 Implement indexed work, timers and atomic disposition with existing selectors, eligibility, fairness, active-stream exclusion, generation and receipt fencing. Test locked prefixes, partial settlement and expired owners, metadata drift, conditional selectors and mixed or direct callers.
-- [ ] 3.7 Move projections, operational queries, retention, redrive, audit and protected recovery to keyed access. Verify maintenance cannot drop a live obligation.
-- [ ] 3.8 Connect DAG collision checks, notifications, observer pruning, offline repair and governance validation to the same transaction and keyed records. Pass run identity into the guard and verify typed duty rows and full maintenance inventory. Preserve the separate resource and governance stores. Review the complete role and checkpoint before cutover work.
+- [x] 3.2 Create a complete fresh schema with an incompatible-format guard, digest-bound journal and schema integrity probes. Keep ordinary registration on the predecessor until the whole candidate is certified.
+- [x] 3.3 Compare keyed creation and unique-insert strategies with controlled barriers on real SQL Server. Prove same-key exclusion, empty-range independence, canonical ordering, restart on drift and correct storage errors.
+- [x] 3.4 Implement start, aggregate-kind collision, authoritative stream append, exact head, checkpoint lineage, tail reads and position-only commits. Test takeover, cancellation, deadline and ambiguous commit schedules.
+- [x] 3.5 Use shared store pins and ordered per-binding reservations on both servers. Test unrelated installed and absent wait keys. Implement catalog, route predicate, event admission, frozen membership, start-or-deliver, handoff and subscription changes with byte-exact deduplication and transaction-level fault injection.
+- [x] 3.6 Implement indexed work, timers and atomic disposition with existing selectors, eligibility, fairness, active-stream exclusion, generation and receipt fencing. Test locked prefixes, partial settlement and expired owners, metadata drift, conditional selectors and mixed or direct callers.
+- [x] 3.7 Move projections, operational queries, retention, redrive, audit and protected recovery to keyed access. Verify maintenance cannot drop a live obligation.
+- [x] 3.8 Connect DAG collision checks, notifications, observer pruning, offline repair and governance validation to the same transaction and keyed records. Pass run identity into the guard and verify typed duty rows and full maintenance inventory. Preserve the separate resource and governance stores. Review the complete role and checkpoint before cutover work.
 
 ## 4. Preserve existing data
 

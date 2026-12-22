@@ -52,6 +52,11 @@ public sealed class Section7BSemanticValueGuards
         var start = InboxRouteKinds.StartOrDeliver;
         ddl.Should().Contain($"where route_kind = '{start}' and instance_id is null;");
         ddl.Should().Contain($"where route_kind is distinct from '{start}' or instance_id is not null;");
+        // The physical column whitelist participates in the SQL Server catalog fingerprint.
+        // Exclude that exact list only. An additional discriminator literal still fails.
+        const string columnList = "('family','key_text','lane','writer_key','destination','event_type','event_name','correlation')";
+        productText.Split(columnList, StringSplitOptions.None).Should().HaveCount(2);
+        productText = productText.Replace(columnList, string.Empty, StringComparison.Ordinal);
         foreach (var routeKind in RouteKinds)
         {
             CountRepresentations(productText, routeKind).Should().Be(routeKind == start ? 3 : 1,

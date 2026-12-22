@@ -10,12 +10,13 @@ namespace OrcaCore.Providers.PostgreSql;
 
 internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, IWorkerRecoverySelection, IWorkerBacklog
 {
-    // Mirror WorkerCapabilities.CanExecute using only the authority's indexed activation.
-    // A missing reader set is never equivalent to an empty reader set.
+    // An indexed activation can still come from another stream or a prior store.
+    // Bind it to the selected authority and the incarnation pinned by VerifyWorkerAsync.
     private const string CanExecuteSql = """
         a.worker_execution = any(@executions)
         and a.worker_readers <@ to_jsonb(@readers)
         and (@partition is null or a.worker_partition is null or a.worker_partition = @partition)
+        and a.payload::jsonb @> jsonb_build_object('Instance', a.instance_id, 'Store', @incarnation)
         """;
 
     private const string RequestedDefinitionSql =
@@ -23,6 +24,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
 
     private static void AddExecutorParameters(NpgsqlCommand command, WorkerCapabilities capabilities)
     {
+        command.Parameters.AddWithValue("incarnation", capabilities.Incarnation);
         command.Parameters.AddWithValue("executions", capabilities.Executions.ToArray());
         command.Parameters.AddWithValue("readers", capabilities.Readers.ToArray());
         command.Parameters.Add("partition", NpgsqlDbType.Text).Value = (object?)capabilities.Partition ?? DBNull.Value;

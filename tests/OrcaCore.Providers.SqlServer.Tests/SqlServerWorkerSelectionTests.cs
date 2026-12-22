@@ -52,15 +52,16 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
         }
 
         // Inject retained coordinates that current append validation would refuse.
-        var key = SqlServerStateDocumentStore.WorkflowStateKey;
-        await documents.ExecuteAsync(key, payload => JsonNode.Parse(payload!)!, state =>
-        {
-            var outbox = state["outbox"]!.AsArray();
-            outbox[0]!["write"]!["workerInstanceId"] = b.Value;
-            outbox[1]!["write"]!["retryNotBefore"] = DateTimeOffset.UtcNow.AddDays(1);
-            outbox[2]!["write"]!["destination"] = "other";
-            return Task.FromResult(true);
-        }, state => state.ToJsonString(), token);
+        await SqlServerTestRecords.ChangeWorkAsync(documents, """
+            worker_instance=case when rn=1 then @other else worker_instance end,
+            due_at=case when rn=2 then @later else due_at end,
+            destination=case when rn=3 then N'other' else destination end,
+            payload_json=case rn
+                when 1 then json_modify(payload_json,'$.write.workerInstanceId',convert(nvarchar(36),@other))
+                when 2 then json_modify(payload_json,'$.write.retryNotBefore',convert(nvarchar(50),@later,127))
+                when 3 then json_modify(payload_json,'$.write.destination',N'other') end
+            where rn<=3
+            """, b.Value, token);
 
         await using (var first = Build())
         {
@@ -75,21 +76,20 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
 
         // Model a pre-upgrade worker that already owns a mismatched A -> B claim.
         // The surviving leases must still block A's remaining sibling and leave B free.
-        await documents.ExecuteAsync(key, payload => JsonNode.Parse(payload!)!, state =>
-        {
-            foreach (var row in state["outbox"]!.AsArray().Skip(3).Take(grouped ? 2 : 1))
-                row!["write"]!["workerInstanceId"] = b.Value;
-            return Task.FromResult(true);
-        }, state => state.ToJsonString(), token);
+        await SqlServerTestRecords.ChangeWorkAsync(documents, $"""
+            worker_instance=@other,
+            payload_json=json_modify(payload_json,'$.write.workerInstanceId',convert(nvarchar(36),@other))
+            where rn between 4 and {(grouped ? 5 : 4)}
+            """, b.Value, token);
         await using var restarted = Build();
         var peer = restarted.GetRequiredService<IWorkflowOutboxStore>();
         var opposite = GroupedContinuationProbe.Request(restarted, execution, 1, 1, 2, 2, !grouped);
         Assert.Equal(other.OutboxRecordId, Assert.Single(await peer.ClaimAsync(opposite, token)).OutboxRecordId);
         Assert.Empty(await peer.ClaimAsync(opposite, token));
         await GroupedContinuationProbe.AssertMismatchAsync(restarted, execution, token);
-        var payload = await documents.ReadPayloadAsync(key, token);
+        var payload = await SqlServerTestRecords.FrameAsync(documents, token);
         Assert.DoesNotContain("claimedStreamId", payload);
-        Assert.All(SqlServerWorkflowStore.ReadSnapshot(payload!).Outbox.Take(3), row =>
+        Assert.All((await SqlServerTestRecords.ReadAsync(documents, token)).Outbox.Take(3), row =>
         {
             Assert.Equal(OutboxRecordState.Pending, row.State);
             Assert.Equal(0, row.Write.DispatchAttempt);
@@ -110,18 +110,69 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
             new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [2]));
         Assert.True((await root.GetRequiredService<IWorkflowEventStore>().AppendAsync(batch, token)).IsSuccess);
         var documents = await database.CreateDocumentsAsync(schema);
-        var key = SqlServerStateDocumentStore.WorkflowStateKey;
-        await documents.ExecuteAsync(key, payload => JsonNode.Parse(payload!)!, state =>
-        {
-            state["outbox"]![1]!["write"]!["dispatchAttempt"] = int.MaxValue;
-            return Task.FromResult(true);
-        }, state => state.ToJsonString(), token);
-
-        var before = await documents.ReadPayloadAsync(key, token);
+        await SqlServerTestRecords.ChangeWorkAsync(documents, """
+            attempt=2147483647, payload_json=json_modify(payload_json,'$.write.dispatchAttempt',2147483647) where rn=2
+            """, Guid.Empty, token);
+        var before = await SqlServerTestRecords.FrameAsync(documents, token);
         var store = root.GetRequiredService<IWorkflowOutboxStore>();
         var request = GroupedContinuationProbe.Request(root, execution, 1, 1, 2, 2);
         await Assert.ThrowsAsync<OverflowException>(() => store.ClaimAsync(request, token));
-        Assert.Equal(before, await documents.ReadPayloadAsync(key, token));
+        Assert.Equal(before, await SqlServerTestRecords.FrameAsync(documents, token));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task LockedContinuationMemberDefersEntireStream(bool head, bool update)
+    {
+        const string execution = "orders/v1";
+        var token = TestContext.Current.CancellationToken;
+        await using var root = Build();
+        var events = root.GetRequiredService<IWorkflowEventStore>();
+        var store = root.GetRequiredService<IWorkflowOutboxStore>();
+        var request = GroupedContinuationProbe.Request(root, execution, 1, 0, 1, 1);
+        static OutboxWrite Wake() => new(OutboxRecordId.New(), OutboxKinds.Continue, [1]);
+        var a = GroupedContinuationProbe.Batch(InstanceId.Parse(Guid.NewGuid().ToString()), execution, Wake(), Wake());
+        var b = GroupedContinuationProbe.Batch(InstanceId.Parse(Guid.NewGuid().ToString()), execution, Wake());
+        Assert.True((await events.AppendAsync(a, token)).IsSuccess);
+        Assert.True((await events.AppendAsync(b, token)).IsSuccess);
+
+        await using var connection = new SqlConnection(database.ConnectionString);
+        await connection.OpenAsync(token);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token);
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        var table = $"[{schema}].orcacore_workflow_records";
+        command.CommandText = (update
+            ? $"select payload_json from {table} with (updlock,rowlock,forceseek)"
+            : $"update {table} with(rowlock) set state=3,payload_json=json_modify(payload_json,'$.state',3)") +
+            " where family='outbox' and key_digest=hashbytes('SHA2_256',@key)";
+        command.Parameters.AddWithValue("@key", a.OutboxRecords[head ? 0 : 1].OutboxRecordId.Value.ToString("D"));
+        if (update) Assert.IsType<string>(await command.ExecuteScalarAsync(token));
+        else Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
+        Assert.Equal(b.OutboxRecords[0].OutboxRecordId, Assert.Single(await store.ClaimAsync(request, token)).OutboxRecordId);
+        await transaction.RollbackAsync(token);
+        Assert.Equal(a.OutboxRecords[0].OutboxRecordId, Assert.Single(await store.ClaimAsync(request, token)).OutboxRecordId);
+    }
+
+    [Fact]
+    public async Task GroupExtrasIgnoreInterleavedUntaggedSibling()
+    {
+        const string execution = "orders/v1";
+        var token = TestContext.Current.CancellationToken;
+        await using var root = Build();
+        var events = root.GetRequiredService<IWorkflowEventStore>();
+        var store = root.GetRequiredService<IWorkflowOutboxStore>();
+        var request = GroupedContinuationProbe.Request(root, execution, 1, 1, 2, 2);
+        static OutboxWrite Wake() => new(OutboxRecordId.New(), OutboxKinds.Continue, [1]);
+        var a = GroupedContinuationProbe.Batch(InstanceId.Parse(Guid.NewGuid().ToString()), execution, Wake(), Wake(), Wake());
+        Assert.True((await events.AppendAsync(a, token)).IsSuccess);
+        await SqlServerTestRecords.ChangeWorkAsync(await database.CreateDocumentsAsync(schema),
+            "worker_instance=null,payload_json=json_modify(payload_json,'$.write.workerInstanceId',null) where rn=2",
+            Guid.Empty, token);
+        Assert.Equal([a.OutboxRecords[0].OutboxRecordId, a.OutboxRecords[2].OutboxRecordId],
+            (await store.ClaimAsync(request, token)).Select(row => row.OutboxRecordId));
     }
 
     [Fact]
@@ -172,8 +223,11 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
             await using var connection = new SqlConnection(database.ConnectionString);
             await connection.OpenAsync(token);
             await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token);
+            await using var name = new SqlCommand(
+                $"select concat(N'orcacore:',object_id(N'[{schema}].orcacore_execution_store'),N':selection:continuation')",
+                connection, transaction);
             await SqlServerSchema.AcquireTransactionLockAsync(connection, transaction,
-                "orcacore:state:" + schema + ":workflow", token);
+                Assert.IsType<string>(await name.ExecuteScalarAsync(token)), token);
             try { await run(); }
             finally { await transaction.RollbackAsync(token); }
         }, output.WriteLine, token);
@@ -192,6 +246,67 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
     {
         await using var first = Build();
         await WorkerSelectionSqlServerCertification.AssertPartitionedRecoveryAsync(first, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task UnrepairableFirstOwnerDoesNotStarveRepairableSecond()
+    {
+        await using var first = Build();
+        await WorkerSelectionCertification.VerifyRepairAsync(first, TestContext.Current.CancellationToken, blockedPrefix: true);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task UncommittedUnrelatedInsertLeavesExistingStreamClaimable(bool snapshot, bool existing)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var target = new SqlConnectionStringBuilder(database.ConnectionString);
+        if (snapshot)
+        {
+            target.InitialCatalog = "rcsi_" + Guid.NewGuid().ToString("N");
+            await using var admin = new SqlConnection(database.ConnectionString);
+            await admin.OpenAsync(token);
+            await using var create = admin.CreateCommand();
+            create.CommandText = $"create database [{target.InitialCatalog}]";
+            await create.ExecuteNonQueryAsync(token);
+            create.CommandText = $"alter database [{target.InitialCatalog}] set read_committed_snapshot on";
+            await create.ExecuteNonQueryAsync(token);
+        }
+        await using var root = new ServiceCollection()
+            .AddOrcaCoreSqlServerDurableProvider(new(target.ConnectionString, schema)).BuildServiceProvider();
+        var events = root.GetRequiredService<IWorkflowEventStore>();
+        var store = root.GetRequiredService<IWorkflowOutboxStore>();
+        var request = GroupedContinuationProbe.Request(root, "plan", 1, 0, 1, 1);
+        var locked = InstanceId.Parse(Guid.NewGuid().ToString());
+        if (existing)
+        {
+            var prior = GroupedContinuationProbe.Batch(locked, "plan", new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1]));
+            Assert.True((await events.AppendAsync(prior, token)).IsSuccess);
+        }
+        var row = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1]);
+        var batch = GroupedContinuationProbe.Batch(InstanceId.Parse(Guid.NewGuid().ToString()), "plan", row);
+        Assert.True((await events.AppendAsync(batch, token)).IsSuccess);
+        await using var connection = new SqlConnection(target.ConnectionString);
+        await connection.OpenAsync(token);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token);
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
+            declare @new nvarchar(36)=convert(nvarchar(36),newid());
+            insert [{schema}].orcacore_workflow_records
+                (family,key_text,key_digest,record_id,instance_id,state,lane,worker_turn,payload_json)
+            select family,@new,hashbytes('SHA2_256',@new),@new,@owner,state,lane,worker_turn,
+                json_modify(json_modify(payload_json,'$.instanceId',convert(nvarchar(36),@owner)),'$.write.outboxRecordId',@new)
+            from [{schema}].orcacore_workflow_records where family='outbox' and instance_id=@source
+            """;
+        command.Parameters.AddWithValue("@source", batch.StreamId.InstanceId.Value);
+        command.Parameters.AddWithValue("@owner", locked.Value);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
+        Assert.Equal(row.OutboxRecordId, Assert.Single(await store.ClaimAsync(request, token)).OutboxRecordId);
+        await transaction.RollbackAsync(token);
     }
 
     [Fact]
@@ -216,7 +331,7 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
         async Task Seed()
         {
             // Populate through the provider state machine, then bulk-load this
-            // synthetic population so setup costs one document write.
+            // synthetic population in one isolated initialization transaction.
             var engine = new SqlServerWorkflowStateEngine { ClaimTime = DateTimeOffset.UtcNow };
             using var rows = new DataTable();
             rows.Columns.Add("instance_id", typeof(Guid));
@@ -232,18 +347,15 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
                 await engine.RecordHandoffFailureAsync(start.Acceptance.Envelope.EventId, InboxRecordState.Received,
                     0, 3, due, "transient", null, token);
             }
-            using var bulk = new SqlBulkCopy(database.ConnectionString)
+            using var bulk = new SqlBulkCopy(database.ConnectionString, SqlBulkCopyOptions.CheckConstraints)
                 { DestinationTableName = $"[{schema}].[orcacore_instance_authority]" };
             await bulk.WriteToServerAsync(rows, token);
-            await documents.ExecuteAsync(SqlServerStateDocumentStore.WorkflowStateKey,
-                _ => engine, _ => Task.FromResult(true),
-                state => JsonSerializer.Serialize(state.Capture(), SqlServerStateDocumentStore.JsonOptions), token);
+            await SqlServerTestRecords.ImportAsync(documents, engine, token);
         }
 
         async Task CheckUnsupported()
         {
-            var payload = await documents.ReadPayloadAsync(SqlServerStateDocumentStore.WorkflowStateKey, token);
-            var snapshot = SqlServerWorkflowStore.ReadSnapshot(payload!);
+            var snapshot = await SqlServerTestRecords.ReadAsync(documents, token);
             Assert.Equal(prefix * 2, snapshot.Outbox.Count(row => row.Write.DispatchAttempt == 0 &&
                 row.ClaimedUntil is null && row.State == OutboxRecordState.Pending));
             Assert.Equal(prefix, snapshot.Inbox.Count(row => row.Envelope?.Route.DefinitionVersion?.Value == 2 &&

@@ -183,9 +183,7 @@ public sealed partial class DagRunSqlVerificationTests(SqlServerContainerFixture
 #if ORCACORE_POSTGRESQL_DAG_STORE
         await ChangeAsync(target, $"update {Schema}.orcacore_stream_heads set instance_id=@id");
 #else
-        await ChangeAsync(target, $"update {Schema}.orcacore_provider_state set " +
-            "payload_json=json_modify(payload_json,'strict $.streams[0].instanceId',convert(nvarchar(36),@id)) " +
-            "where state_key=N'workflow'");
+        await ChangeAsync(target, $"insert into {Schema}.orcacore_stream_heads(instance_id,stream_version) values(@id,0)");
 #endif
         var conflict = await VerifyAsync(target);
         Assert.Equal("workflow-identity", conflict.Reason);

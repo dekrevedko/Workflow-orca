@@ -134,6 +134,8 @@ public static class ContractCatalogCertification
         }
     }
 
+    public static string? ReadProbe(IServiceProvider provider) => Resolve(provider).Read("probe");
+
     internal static IWorkflowContractCatalog Resolve(IServiceProvider provider)
     {
         var catalog = provider.GetRequiredService<IWorkflowContractCatalog>();

@@ -23,13 +23,13 @@ internal sealed class SqlServerTransactionBarrier(string connectionString, strin
         var target = phase switch
         {
             Phase.AuthorityInsert => "orcacore_instance_authority] after insert",
-            Phase.WorkflowAppend => "orcacore_instance_authority] after update",
+            Phase.WorkflowAppend => "orcacore_stream_events] after insert",
             Phase.PoolUpdate => "orcacore_provider_state] after update",
             _ => throw new ArgumentOutOfRangeException(nameof(phase))
         };
         var condition = phase switch
         {
-            Phase.WorkflowAppend => $"and applock_mode('public','orcacore:state:{schema}:workflow','Transaction') = 'Exclusive'",
+            Phase.WorkflowAppend => "and exists(select 1 from inserted where stream_version=1)",
             Phase.PoolUpdate => "and exists(select 1 from inserted where state_key=N'resource-pools')",
             _ => ""
         };
@@ -61,8 +61,13 @@ internal sealed class SqlServerTransactionBarrier(string connectionString, strin
             async Task<(int Session, string? Wait)> ObserveAsync(Task operation, string role, int blocker)
             {
                 await using var query = new SqlCommand("""
-                    select r.session_id, concat(r.wait_type, '/', left(r.wait_resource, 3))
+                    select r.session_id, concat(r.wait_type, '/', left(r.wait_resource, 3),
+                        case when s.program_name like '%-peer' then concat(' ',
+                            substring(t.text,r.statement_start_offset/2+1,
+                            (case r.statement_end_offset when -1 then datalength(t.text) else r.statement_end_offset end
+                            -r.statement_start_offset)/2+1)) else '' end)
                     from sys.dm_exec_requests r join sys.dm_exec_sessions s on r.session_id=s.session_id
+                    cross apply sys.dm_exec_sql_text(r.sql_handle) t
                     where s.program_name=@name and r.blocking_session_id=@blocker and r.wait_type like 'LCK_M_%'
                     """, controller, gate);
                 query.Parameters.AddWithValue("@name", $"{schema}-{role}");

@@ -7,7 +7,7 @@ internal sealed partial class SqlServerWorkflowStore : IInstanceAuthorityStore
 {
     // All ports on this host stay bound to the first observed store,
     // even when governance has only performed reads before a restore.
-    internal WorkflowCatalogIncarnation IncarnationGuard { get; } = new();
+    internal WorkflowCatalogIncarnation IncarnationGuard => documents.Incarnation;
     private RelationalInstanceAuthority Authority => new(
         async token =>
         {

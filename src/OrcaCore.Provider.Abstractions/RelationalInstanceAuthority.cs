@@ -18,11 +18,15 @@ internal sealed class RelationalInstanceAuthority(
     // Lock the store before any authority, stream or partition key.
     internal async Task VerifyStoreAsync(DbConnection connection, DbTransaction transaction, CancellationToken token)
     {
-        var sql = postgres ? $"select incarnation from {store} where protocol=2 for share"
-            : $"select incarnation from {store} with (holdlock) where protocol=2";
-        await using var command = Command(connection, transaction, sql);
-        (pinned ?? throw new InvalidOperationException("Missing provider identity guard."))
-            .Verify(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
+        var guard = pinned ?? throw new InvalidOperationException("Missing provider identity guard.");
+        if (!postgres)
+        {
+            guard.Verify(await SqlServerTransactionLocks.PinAsync(connection, transaction, prefix, token).ConfigureAwait(false));
+            return;
+        }
+        await using var command = Command(connection, transaction,
+            $"select incarnation from {store} where protocol=2 for share");
+        guard.Verify(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
     }
 
     private string NowSql => postgres ? "clock_timestamp()" : "sysdatetimeoffset()";
@@ -56,19 +60,25 @@ internal sealed class RelationalInstanceAuthority(
     internal async ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token)
     {
         await using var connection = await open(token).ConfigureAwait(false);
-        return await TimeAsync(connection, null, token).ConfigureAwait(false);
+        await using var transaction = postgres ? null :
+            await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
+        if (transaction is not null) await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
+        return await TimeAsync(connection, transaction, token).ConfigureAwait(false);
     }
 
     internal async ValueTask<IReadOnlyList<Guid>> DiscoverAsync(int limit, CancellationToken token, Guid? after)
     {
         await using var connection = await open(token).ConfigureAwait(false);
-        var now = await TimeAsync(connection, null, token).ConfigureAwait(false);
+        await using var transaction = postgres ? null :
+            await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
+        if (transaction is not null) await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
+        var now = await TimeAsync(connection, transaction, token).ConfigureAwait(false);
         var query = postgres
             ? $"select instance_id from {table} where recover_at <= @now and instance_id > @after " +
               "order by instance_id limit @limit for update skip locked"
             : $"select top (@limit) instance_id from {table} with (readpast,readcommittedlock) " +
               "where recover_at <= @now and instance_id > @after order by instance_id";
-        await using var command = Command(connection, null, query, ("now", now), ("limit", limit),
+        await using var command = Command(connection, transaction, query, ("now", now), ("limit", limit),
             ("after", after ?? Guid.Empty));
         await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
         var instances = new List<Guid>();
@@ -100,13 +110,22 @@ internal sealed class RelationalInstanceAuthority(
     internal async ValueTask<(InstanceAuthority Row, DateTimeOffset Now)> LockAsync(
         DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token)
     {
+        if (!postgres)
+        {
+            await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
+            await SqlServerTransactionLocks.ReserveAsync(connection, transaction, store, "aggregate",
+                instance.ToString("D"), token).ConfigureAwait(false);
+        }
+        // The aggregate reservation covers absence as well as presence. A serializable
+        // range lock here would couple distinct new streams sharing an empty index gap.
         var claim = postgres
-            ? $"insert into {table} (instance_id) values (@id) on conflict do nothing"
-            : $"if not exists (select 1 from {table} with (updlock,holdlock) where instance_id=@id) " +
-              $"insert into {table} (instance_id) values (@id)";
+            ? $"insert into {table} (instance_id) values (@id) on conflict do nothing returning 1"
+            : $"if not exists (select 1 from {table} with (readcommittedlock,forceseek) where instance_id=@id) " +
+              $"begin insert into {table} (instance_id) values (@id); select 1; end";
+        bool created;
         await using (var insert = Command(connection, transaction, claim, ("id", instance)))
-            await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
-        var source = postgres ? table : table + " with (updlock,holdlock)";
+            created = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) is 1;
+        var source = postgres ? table : table + " with (updlock,holdlock,forceseek)";
         var sql = $"select payload, (select incarnation from {store} where protocol=2) from {source} where instance_id=@id" +
                   (postgres ? " for update" : "");
         InstanceAuthority row;
@@ -120,6 +139,8 @@ internal sealed class RelationalInstanceAuthority(
             var incarnation = reader.GetGuid(1);
             pinned?.Verify(incarnation);
             initialize = reader.IsDBNull(0);
+            if (initialize && !created)
+                throw new InvalidDataException("Existing execution authority has no persisted payload.");
             row = initialize
                 ? new InstanceAuthority { Instance = instance, Store = incarnation }
                 : JsonSerializer.Deserialize(reader.GetString(0), InstanceAuthorityJson.Default.InstanceAuthority)

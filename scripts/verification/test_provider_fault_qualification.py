@@ -152,8 +152,13 @@ def run_controls(evidence, output):
             reject('wrong digest diagnostic', lambda t: edit_initialization(t, lambda d: d.update(diagnostic='unrelated failure')), 'P03 fail-closed readiness/recovery mismatch')
             reject('failed state changed', lambda t: edit_initialization(t, lambda d: d['rejected'].update(extra=[])), 'P03 incomplete work frame')
             reject('wrong original input', lambda t: edit_initialization(t, lambda d: d['seedOrigin'].update(inputPayload='NDI=')), 'P03 original input mismatch')
-            reject('lost original continuation', lambda t: edit_initialization(t, lambda d: d['recovered'].update({'doc:workflow:outbox' if provider == 'SqlServer' else 'orcacore_outbox': []})),
-                   'P03 native document/slice mismatch' if provider == 'SqlServer' else 'P03 original continuation missing/duplicate')
+            def lost_continuation(data):
+                if provider == 'SqlServer':
+                    rows = data['recovered']['orcacore_workflow_records']
+                    rows[:] = [r for r in rows if json.loads(r)['record_id'] != data['outbox']['outboxRecordId']]
+                else:
+                    data['recovered']['orcacore_outbox'] = []
+            reject('lost original continuation', lambda t: edit_initialization(t, lost_continuation), 'P03 original continuation missing/duplicate')
             reject('terminal proof absent', lambda t: edit_initialization(t, lambda d: d['finalFacts'].remove('WorkflowCompletedEvent')), 'P03 completion/seed control mismatch')
             reject('schema mismatch', lambda t: edit_initialization(t, lambda d: d['schema']['columns'].pop(), schema_schedule), 'P03 native schema/reference mismatch')
             def coherent_empty_schema(data):
@@ -165,15 +170,11 @@ def run_controls(evidence, output):
             def coherent_work_loss(data):
                 for stage in ['seed', 'rejected', 'recovered']:
                     frame = data[stage]
-                    keys = ['doc:workflow:streams', 'doc:workflow:startIdempotency'] if provider == 'SqlServer' else ['orcacore_events', 'orcacore_start_idempotency', 'orcacore_stream_heads']
+                    keys = ['orcacore_stream_events', 'orcacore_stream_heads'] if provider == 'SqlServer' else ['orcacore_events', 'orcacore_start_idempotency', 'orcacore_stream_heads']
                     for key in keys: frame[key] = []
                     if provider == 'SqlServer':
-                        records = [json.loads(row) for row in frame['orcacore_provider_state']]
-                        for record in records:
-                            if record['state_key'] == 'workflow':
-                                payload = json.loads(record['payload_json']); payload['streams'] = []; payload['startIdempotency'] = []
-                                record['payload_json'] = json.dumps(payload)
-                        frame['orcacore_provider_state'] = [json.dumps(row) for row in records]
+                        rows = frame['orcacore_workflow_records']
+                        rows[:] = [r for r in rows if json.loads(r)['family'] != 'start']
             reject('all original persisted start authority removed', lambda t: edit_initialization(t, coherent_work_loss),
                    'P03 native START stream missing' if provider == 'SqlServer' else 'P03 native W mismatch')
             reject('missing migration journal', lambda t: edit_initialization(t, lambda d: d.update(journal=[]), schema_schedule), 'P03 migration journal mismatch')
@@ -187,13 +188,26 @@ def run_controls(evidence, output):
                 data['cold']['finalFacts'].remove('WorkflowTerminalEvent'); data['cold']['version'] -= 1
             reject('cold terminal removed with coherent version', lambda t: edit_initialization(t, cold_terminal_loss, schema_schedule), 'P03 cold usable persistence mismatch')
             if provider == 'SqlServer':
-                def empty_native_document(data):
+                def damaged_activation(data):
                     for stage in ['seed', 'rejected', 'recovered']:
-                        records = [json.loads(row) for row in data[stage]['orcacore_provider_state']]
-                        for row in records:
-                            if row['state_key'] == 'workflow': row['payload_json'] = '{}'
-                        data[stage]['orcacore_provider_state'] = [json.dumps(row) for row in records]
-                reject('empty native document retains fabricated logical slices', lambda t: edit_initialization(t, empty_native_document), 'P03 native document member set mismatch')
+                        marker = json.loads(data[stage]['orcacore_activation'][0])
+                        marker['target_object'] += 1
+                        data[stage]['orcacore_activation'] = [json.dumps(marker)]
+                reject('coherently copied marker', lambda t: edit_initialization(t, damaged_activation), 'P03 activation seal mismatch')
+                def mismatched_lane(data):
+                    rows = data['recovered']['orcacore_workflow_records']
+                    for i, value in enumerate(rows):
+                        row = json.loads(value)
+                        if row['family'] == 'outbox' and row['record_id'] == data['outbox']['outboxRecordId']:
+                            row['lane'] = 'other'
+                            rows[i] = json.dumps(row)
+                reject('wrong typed continuation lane', lambda t: edit_initialization(t, mismatched_lane), 'P03 native continuation metadata mismatch')
+                def altered_coordinate_check(data):
+                    for catalog in [data['schema'], data['reference']]:
+                        function = json.loads(catalog['functions'][0])
+                        function['definition'] = 'return 1'
+                        catalog['functions'][0] = json.dumps(function)
+                reject('both coordinate checks replaced', lambda t: edit_initialization(t, altered_coordinate_check, schema_schedule), 'P03 reviewed native catalog differs')
                 def no_sql_blocker(data):
                     data['holder'] = 0
                     for i, value in enumerate(data['samples']):
@@ -298,20 +312,37 @@ def run_controls(evidence, output):
             s = gate.re.sub(r'^FRAME_(RETRY|REPLAY)=.*$', lambda m: m.group(0).split('=', 1)[0] + '=' + replacement, s, flags=gate.re.M)
             return s.replace(old, new)
         if provider == 'SqlServer':
-            def counter(frame, before):
-                key = 'doc:workflow:nextInboxAcceptanceSequence'
-                frame[key] = before[key]
-            def sequence(frame, before):
-                key = 'doc:workflow:inbox'
-                added = next(row for row in frame[key] if row not in before[key])
-                record = json.loads(added)
-                record['acceptanceSequence'] = float(record['acceptanceSequence'])
-                frame[key][frame[key].index(added)] = json.dumps(record)
-            def raw_document(frame, before):
-                frame['orcacore_provider_state'] = before['orcacore_provider_state']
-            for name, alter in [('unchanged counter', counter), ('float sequence', sequence), ('stale raw document', raw_document)]:
-                message = 'native inbox differs from logical slices' if alter is raw_document else 'inbox acceptance sequence mismatch'
+            def rewind(component):
+                def alter(frame, before): frame[component] = before[component]
+                return alter
+            def edit_inbox(edit):
+                def alter(frame, before):
+                    key = 'orcacore_workflow_records'
+                    added = next(row for row in frame[key] if row not in before[key] and json.loads(row)['family'] == 'inbox')
+                    record = json.loads(added)
+                    edit(record)
+                    frame[key][frame[key].index(added)] = json.dumps(record)
+                return alter
+            def sequence(row):
+                payload = json.loads(row['payload_json'])
+                payload['acceptanceSequence'] = float(payload['acceptanceSequence'])
+                row['payload_json'] = json.dumps(payload)
+            for name, alter, message in [
+                ('unchanged counter', rewind('orcacore_acceptance'), 'inbox acceptance sequence mismatch'),
+                ('float sequence', edit_inbox(sequence), 'native inbox differs from payload'),
+                ('stale typed inbox', edit_inbox(lambda row: row.update(acceptance=1)), 'inbox acceptance sequence mismatch'),
+                ('wrong key digest', edit_inbox(lambda row: row.update(key_digest='AA==')), 'SQL key digest mismatch'),
+                ('unchanged worker turn', rewind('orcacore_worker_turn'), 'SQL worker turn mismatch'),
+                ('missing family', edit_inbox(lambda row: row.update(family='route')), 'SQL native family delta')]:
                 reject('workflow ' + name, lambda t: edit_output(t, lambda s: coherent_retry(s, alter=alter)), message)
+            def edit_stage(s, **changes):
+                line = next(l for l in s.splitlines() if l.startswith('P01_STAGE='))
+                return s.replace(line, 'P01_STAGE=' + json.dumps(dict(json.loads(line.split('=', 1)[1]), **changes)))
+            for domain in gate.DOMAINS:
+                reject(domain + ' wrong staged identity',
+                       lambda t: edit_output(t, lambda s: edit_stage(s, identity='foreign'), domain), 'P01 staged lock or identity mismatch')
+                reject(domain + ' unrelated staged statement',
+                       lambda t: edit_output(t, lambda s: edit_stage(s, statement='select 1'), domain), 'P01 staged native write mismatch')
         for domain in gate.DOMAINS:
             reject(domain + ' coherently rehashed unchanged retry', lambda t, d=domain: edit_output(t, coherent_retry, d), 'Vacuous retry frame')
             reject(domain + ' unrelated-only retry', lambda t, d=domain: edit_output(t, lambda s: coherent_retry(s, True), d), 'Positive')

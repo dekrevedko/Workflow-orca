@@ -13,6 +13,15 @@ public static class ProviderNativeFaultFrameAssertions
     private static JsonElement[] Rows(SortedDictionary<string, string[]> frame, string component) =>
         frame[component].Select(s => JsonSerializer.Deserialize<JsonElement>(s)).ToArray();
 
+    private static JsonElement Payload(JsonElement row) =>
+        JsonSerializer.Deserialize<JsonElement>(row.GetProperty("payload_json").GetString()!);
+
+    private static JsonElement[] AddedRecords(SortedDictionary<string, string[]> before, SortedDictionary<string, string[]> after)
+    {
+        const string records = "orcacore_workflow_records";
+        return after[records].Except(before[records], StringComparer.Ordinal).Select(s => JsonSerializer.Deserialize<JsonElement>(s)).ToArray();
+    }
+
     public static void Positive(string domain, ProviderNativeFaultCertification.Transition transition,
         SortedDictionary<string, string[]> before, SortedDictionary<string, string[]> after, bool sqlServer)
     {
@@ -20,10 +29,8 @@ public static class ProviderNativeFaultFrameAssertions
         {
             "workflow" when sqlServer => new Dictionary<string, int>
             {
-                ["doc:workflow:inbox"] = 1, ["doc:workflow:inboxRouteRevisions"] = 1,
-                ["doc:workflow:startIdempotency"] = 1, ["doc:workflow:outbox"] = 1,
-                ["doc:workflow:projections"] = 1, ["doc:workflow:summaries"] = 1,
-                ["doc:workflow:checkpoints"] = 1, ["doc:workflow:streams"] = 1, ["doc:workflow:timers"] = 1
+                ["orcacore_stream_heads"] = 1, ["orcacore_stream_events"] = 3,
+                ["orcacore_workflow_records"] = 8
             },
             "workflow" => new Dictionary<string, int>
             {
@@ -36,7 +43,7 @@ public static class ProviderNativeFaultFrameAssertions
             {
                 ["dag_runs"] = 0, ["dag_run_events"] = 1, ["dag_run_nodes"] = 0,
                 ["dag_run_operations"] = 1, ["dag_run_lease_requests"] = 0,
-                [sqlServer ? "doc:workflow:outbox" : "orcacore_outbox"] = 2
+                [sqlServer ? "orcacore_workflow_records" : "orcacore_outbox"] = 2
             },
             "governance" when sqlServer => new Dictionary<string, int> { ["doc:resource-governance:streams"] = 0 },
             "governance" => new Dictionary<string, int>
@@ -48,18 +55,29 @@ public static class ProviderNativeFaultFrameAssertions
         Assert.Equal(before.Keys, after.Keys);
         foreach (var component in before.Keys)
         {
-            if (sqlServer && component == "orcacore_provider_state") continue; // Exact raw document is checked on abort/replay; logical fields below on success.
-            if (sqlServer && domain == "workflow" && component == "doc:workflow:nextInboxAcceptanceSequence")
+            if (sqlServer && domain == "governance" && component == "orcacore_provider_state")
             {
-                // The retry inserts one delivery. Its sequence must advance exactly once
-                // from the pre-abort watermark and identify that same new inbox row.
-                var previous = Assert.Single(Rows(before, component)).GetInt64();
-                var current = Assert.Single(Rows(after, component)).GetInt64();
+                var original = Assert.Single(Rows(before, component));
+                var changed = Assert.Single(Rows(after, component));
+                Assert.Equal("resource-governance", changed.GetProperty("state_key").GetString());
+                Assert.Equal(original.GetProperty("state_revision").GetInt64() + 1, changed.GetProperty("state_revision").GetInt64());
+                continue;
+            }
+            if (sqlServer && domain == "workflow" && component == "orcacore_acceptance")
+            {
+                var previous = Assert.Single(Rows(before, component)).GetProperty("high_water").GetInt64();
+                var current = Assert.Single(Rows(after, component)).GetProperty("high_water").GetInt64();
                 Assert.Equal(previous + 1, current);
-                const string inbox = "doc:workflow:inbox";
-                var inserted = Assert.Single(after[inbox].Except(before[inbox], StringComparer.Ordinal));
-                Assert.Equal(current, JsonSerializer.Deserialize<JsonElement>(inserted)
-                    .GetProperty("acceptanceSequence").GetInt64());
+                var inserted = Assert.Single(AddedRecords(before, after), row => row.GetProperty("family").GetString() == "inbox");
+                Assert.Equal(current, inserted.GetProperty("acceptance").GetInt64());
+                Assert.Equal(current, Payload(inserted).GetProperty("acceptanceSequence").GetInt64());
+                continue;
+            }
+            if (sqlServer && domain != "governance" && component == "orcacore_worker_turn")
+            {
+                var previous = Assert.Single(Rows(before, component)).GetProperty("high_water").GetInt64();
+                var current = Assert.Single(Rows(after, component)).GetProperty("high_water").GetInt64();
+                Assert.Equal(previous + (domain == "dag" ? 2 : 1), current);
                 continue;
             }
             if (changes.TryGetValue(component, out var delta))
@@ -94,7 +112,31 @@ public static class ProviderNativeFaultFrameAssertions
         }
         if (domain == "governance") return; // Exact cold history, checksum, head and workflow canary checked through ports.
         var batch = transition.Batch!;
-        var outbox = Rows(after, sqlServer ? "doc:workflow:outbox" : "orcacore_outbox");
+        var added = sqlServer ? AddedRecords(before, after) : [];
+        if (sqlServer)
+        {
+            var families = domain == "dag" ? new[] { "outbox", "outbox" }
+                : ["checkpoint", "inbox", "outbox", "projection", "route", "start", "summary", "timer"];
+            Assert.Equal(families, added.Select(row => row.GetProperty("family").GetString()).Order(StringComparer.Ordinal));
+            foreach (var item in added)
+            {
+                var text = item.GetProperty("key_text").GetString()!;
+                Assert.Equal(SHA256.HashData(Encoding.Unicode.GetBytes(text)), item.GetProperty("key_digest").GetBytesFromBase64());
+                if (domain == "workflow") Assert.Equal(batch.StreamId.InstanceId.Value, item.GetProperty("instance_id").GetGuid());
+                if (item.GetProperty("family").GetString() != "outbox") continue;
+                var saved = Payload(item);
+                var persisted = Outbox(saved, true);
+                Assert.Equal(persisted.OutboxRecordId.Value, item.GetProperty("record_id").GetGuid());
+                Assert.Equal(persisted.DispatchAttempt, item.GetProperty("attempt").GetInt32());
+                Assert.Equal(persisted.Generation, item.GetProperty("generation").GetInt64());
+                Assert.Equal(persisted.Kind, item.GetProperty("lane").GetString());
+                Assert.Equal(persisted.RecipientHostId, NullableGuid(item, "recipient_id"));
+                Assert.Equal(persisted.DagRunSubscriptionId, NullableGuid(item, "subscription_id"));
+                Assert.Equal(saved.GetProperty("workerTurn").GetInt64(), item.GetProperty("worker_turn").GetInt64());
+            }
+        }
+        JsonElement[] Payloads(string family) => added.Where(r => r.GetProperty("family").GetString() == family).Select(Payload).ToArray();
+        var outbox = sqlServer ? Payloads("outbox") : Rows(after, "orcacore_outbox");
         foreach (var expected in batch.OutboxRecords)
         {
             var row = outbox.Single(r => Outbox(r, sqlServer).OutboxRecordId == expected.OutboxRecordId);
@@ -104,14 +146,14 @@ public static class ProviderNativeFaultFrameAssertions
         if (domain == "workflow")
         {
             var timer = batch.TimerSchedules.Single();
-            var row = Rows(after, sqlServer ? "doc:workflow:timers" : "orcacore_timers").Single(r =>
+            var row = (sqlServer ? Payloads("timer") : Rows(after, "orcacore_timers")).Single(r =>
                 sqlServer ? r.GetProperty("request").GetProperty("timerId").GetString() == timer.TimerId.ToString()
                 : r.GetProperty("timer_id").GetString() == timer.TimerId.ToString());
             if (sqlServer)
             {
                 row.GetProperty("request").Deserialize<TimerScheduleRequest>(Web).Should().BeEquivalentTo(timer);
                 Assert.Equal(JsonValueKind.Null, row.GetProperty("claimedUntil").ValueKind);
-                var route = Rows(after, "doc:workflow:inboxRouteRevisions").Single(r => r.GetProperty("route").GetProperty("instanceId").GetString() == batch.StreamId.InstanceId.ToString());
+                var route = Payloads("route").Single(r => r.GetProperty("route").GetProperty("instanceId").GetString() == batch.StreamId.InstanceId.ToString());
                 Assert.Equal(1, route.GetProperty("revision").GetInt64());
                 route.GetProperty("route").Deserialize<InboxRouteKey>(Web).Should().BeEquivalentTo(batch.InboxRouteMutations.Single().Route);
             }
