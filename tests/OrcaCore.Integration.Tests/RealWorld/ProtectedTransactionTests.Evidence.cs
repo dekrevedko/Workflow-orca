@@ -29,10 +29,11 @@ public sealed partial class ProtectedTransactionTests
         var replacement = await cluster.AddAsync(ct);
         var remote = await cluster.ReopenAsync(replacement, instance.InstanceId, ct);
         Assert.Equal(WorkflowCancellationRequestStatus.Requested, await remote.RequestCancellationAsync(ct));
-        Assert.Equal(WorkflowInstanceStatus.Cancelled, (await remote.GetSnapshotAsync(ct)).Status);
+        // The replacement worker may still be settling the accepted cancellation.
+        Assert.Equal(WorkflowInstanceStatus.Cancelled, (await Terminal(remote, ct)).Status);
+        await AssertReserved(replacement, 0, ct);
         Assert.Single(ledger.Attempts);
         Assert.Equal(0, (await ledger.Read(ct)).Receipts);
-        await AssertReserved(replacement, 0, ct);
     }
 
     [Theory]
