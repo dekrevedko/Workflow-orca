@@ -228,5 +228,70 @@
     "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.MalformedPublicationDoesNotPreventAHealthySiblingDispatch",
     "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.StoreFailureDuringWriterResolutionDoesNotPoison",
     "OrcaCore.Hosting.Tests.WorkflowEventDispatcherTests.WriterOnlyWorkers_FilterBeforeClaimAndPreserveIdentityOnResend"
-  ]
+  ],
+  "hostPolicy": {
+    "replacements": [
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs",
+        "predecessorSha256": "b0abd62d63b19046cb86824d866e3788ae581a9bd61612b00f210370a58e3838",
+        "sha256": "9097281a5d344132089d08a0e4e3379556728387ec4319d541c524b02b0c6821"
+      },
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs",
+        "predecessorSha256": "12547730e990320cbd4322fd5754b7694ced9c3d3347aa344da31248e1248db9",
+        "sha256": "20010574ef8cb736184718d9cfe9ed539b48299dd538f884d92ad4f02e59eebe"
+      },
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/PublicSurfaceBoundaryTests.cs",
+        "predecessorSha256": "57b007b94d44460150426cb6cf1676dce3fac0c11b76bed21d546ddaf41c68c0",
+        "sha256": "3fd3bed9abc3162db93b95c5ac434b9c921192946cdc31392c120584bd9b1bdc"
+      },
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/WorkflowCatalogReadinessTests.cs",
+        "predecessorSha256": "222cbce94504c96b304185f68e0b9f56d92b61e81e19da985f67643b7ff7ed76",
+        "sha256": "73c9de983d7487b476efcc0ad92ad3ef78bc43e6092e9b623676427c87feb1f8"
+      },
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs",
+        "predecessorSha256": "96c7dc0625ae92f6a7d2fc670b6508ade16b69435e9a7dcb31722b87402395b9",
+        "sha256": "e5c46cd586640f13dafd310cf3def43da7775d2e8a0ec1f687a371bbeb1cdf74"
+      },
+      {
+        "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
+        "predecessorSha256": "b9ab6ad9f529a0d26acd05892eae1db671cb7ee61817760b7e52d714050503ed",
+        "sha256": "40e52b01dee3033379de42e98decad6d1fd691126c0562508959d6577a97e030"
+      },
+      {
+        "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+        "predecessorSha256": "e2601db5c8cda80b969c9aec5bd6931dc318bf79e82542ff982bf52d397acc9c",
+        "sha256": "6b0eba61175e1ea9329792bed00b9bb30da74deaacdc2019e8ef80b1f215373e"
+      }
+    ],
+    "additions": [
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/DurableHostPolicyTests.cs",
+        "sha256": "00a034bb1d64d4089a1c361ea1ed0ba08432579ee8b6431f4c0c2c9ffacac9e9"
+      },
+      {
+        "path": "tests/OrcaCore.Hosting.Tests/HostedPolicyTimingTests.cs",
+        "sha256": "5241aceb64d591511dc3dba7959b533c233d313dfcd14fe9731fd0f7a7255f98"
+      }
+    ],
+    "ordinaryAdditions": [
+      "OrcaCore.Hosting.Tests.DurableHostPolicyTests.AcceptedProfileIsIndependentOfMutableInputs",
+      "OrcaCore.Hosting.Tests.DurableHostPolicyTests.AnInternalOverrideCannotReplaceTheWorkerProfileBeforeStartup(configureFirst: False, direct: False)",
+      "OrcaCore.Hosting.Tests.DurableHostPolicyTests.AnInternalOverrideCannotReplaceTheWorkerProfileBeforeStartup(configureFirst: False, direct: True)",
+      "OrcaCore.Hosting.Tests.DurableHostPolicyTests.AnInternalOverrideCannotReplaceTheWorkerProfileBeforeStartup(configureFirst: True, direct: False)",
+      "OrcaCore.Hosting.Tests.DurableHostPolicyTests.AnInternalOverrideCannotReplaceTheWorkerProfileBeforeStartup(configureFirst: True, direct: True)",
+      "OrcaCore.Hosting.Tests.DurableHostPolicyTests.CallbackIngressHasNoWorkerPolicyOrContinuationPump",
+      "OrcaCore.Hosting.Tests.DurableHostPolicyTests.ValidatedValuesReachTheHostedProjectionOnEachWorker",
+      "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.DiscoveryAndRecoveryHaveIndependentClocks",
+      "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.FirstStopStartsOneDrainEvenWhenTheOuterHostReturnsEarly(applicationFirst: False, drainMs: 25000)",
+      "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.FirstStopStartsOneDrainEvenWhenTheOuterHostReturnsEarly(applicationFirst: True, drainMs: 1100)",
+      "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.HostedObservationsRemainIndependentOnOneSharedStore",
+      "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.OutboxUsesItsOwnCycleAndACancellableTransientDelay(workflowEvents: False)",
+      "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.OutboxUsesItsOwnCycleAndACancellableTransientDelay(workflowEvents: True)",
+      "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.TimerSweepReachesTheProviderOnItsOwnCadence"
+    ]
+  }
 }

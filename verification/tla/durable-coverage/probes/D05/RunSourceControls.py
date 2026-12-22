@@ -4,15 +4,15 @@ import argparse,hashlib,json,subprocess,xml.etree.ElementTree as E
 import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from ownership_inventory import current_expectation, SUCCESSOR_SHA256
+from ownership_inventory import current_expectation, current_suites, SUCCESSOR_SHA256
 
 p=argparse.ArgumentParser();p.add_argument('--worktree',required=True);p.add_argument('--output',required=True);a=p.parse_args()
 repo=Path(a.worktree).resolve();out=Path(a.output).resolve()
 def git(*args):return subprocess.check_output(['git','-C',str(repo),*args]).decode().strip()
 if repo==Path(__file__).resolve().parents[5] or out.exists() or Path(git('rev-parse','--show-toplevel')).resolve()!=repo or git('status','--porcelain'):raise RuntimeError('Fresh output and separate clean owned worktree required')
 source=git('rev-parse','HEAD');out.mkdir(parents=True)
-registry=json.loads((repo/'verification/tla/durable-coverage/probes/D05/runtime-suites.json').read_text(encoding='utf-8-sig'))
-counts={'Durable':24,'PostgreSQL':4,'SQLServer':4,'Dispatcher':1}
+registry=current_suites('D05', repo)
+counts={'Durable':26,'PostgreSQL':4,'SQLServer':4,'Dispatcher':1}
 if registry['schemaVersion']!=1 or len(registry['suites'])!=4 or {s['id']:s['count'] for s in registry['suites']}!=counts:raise RuntimeError('Exact four suites required')
 suites={s['id']:s for s in registry['suites']};expected={}
 paths={'Durable':{'tests/OrcaCore.Engine.Durable.Tests/Events/DurablePublishTests.cs','tests/OrcaCore.Engine.Durable.Tests/Events/DurableCoherentLoadTests.cs'},'PostgreSQL':{'tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs','tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs','tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs','tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'},'SQLServer':{'tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs','tests/OrcaCore.ProviderCertification/RuntimePositionCertification.cs','tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs','tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs'},'Dispatcher':{'tests/OrcaCore.Hosting.Tests/WorkflowEventDispatcherTests.cs'}}

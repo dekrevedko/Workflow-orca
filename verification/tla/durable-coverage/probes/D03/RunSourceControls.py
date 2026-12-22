@@ -46,7 +46,8 @@ def markers(names,value):return {n:value for n in names}
 controls=[]
 names=cases('ChangedPositionPark','ChangedPositionBackoff','ChangedTailTimer');controls.append(('adopt-fresh-failure',pump,'if (sameGeneration) failureState = loaded;','failureState = loaded;',names,markers(names,'[D03.failure.position]'),1,False))
 names=cases('OwnProgressFailure','SamePositionBookkeeping','StaleSuccessReset');oracle={n:('[D03.failure.own-progress]' if 'schedule: OwnProgressFailure)' in n else '[D03.reset.observed]' if 'schedule: SamePositionBookkeeping)' in n else '[D03.cursor.replacement]') for n in names}
-controls.append(('omit-own-observation',models,'        if (result.Outcome == DurableCommandOutcome.Committed)\n            FailureCursor!.Observe(result.StreamVersion);','',names,oracle,1,False))
+# Omit the failure cursor advance only. Keep the committed-command budget intact.
+controls.append(('omit-own-observation',models,'            FailureCursor!.Observe(result.StreamVersion);\n','',names,oracle,1,False))
 old='            if (await outboxStore.MarkAsync(claim.OutboxRecordId, claim.DispatchAttempt, state, cancellationToken).ConfigureAwait(false))\n            {\n                applied++;\n            }'
 new='            _ = await outboxStore.MarkAsync(claim.OutboxRecordId, claim.DispatchAttempt, state, cancellationToken).ConfigureAwait(false);\n            applied++;'
 # An expired lease now rejects the old mark even before takeover. One sibling

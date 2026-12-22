@@ -110,7 +110,7 @@ def run(name, selected=None, failed=frozenset(), marker=None):
     (folder / 'result.json').write_text(json.dumps(record, indent=2)+'\n', encoding='utf-8', newline='\n')
     return record
 
-host = 'src/OrcaCore.Durable.Hosting/Services/OrcaCoreContinuationPumpHostedService.cs'
+scheduler = 'src/OrcaCore.Engine.Durable/Driver/DurableContinuationPump.Scheduler.cs'
 materializer = 'src/OrcaCore.Engine.Durable/Execution/DurableCommitMaterializer.cs'
 wire = 'src/OrcaCore.Engine.Durable/Outbox/DurableLifecycleOutbox.cs'
 pump = 'src/OrcaCore.Engine.Durable/Outbox/DurableOutboxPump.cs'
@@ -118,14 +118,19 @@ memory = subset('Hosting', 'memory')[0]
 wire_names = subset('Durable', 'wire')[0]
 matrix = subset('Durable', 'matrix')[0]
 dispatch = subset('Durable', 'dispatch')[0]
-fence = 'return admissionToken.IsCancellationRequested ? Task.CompletedTask : pump.PumpOnceAsync(request, token, admissionToken);'
-guard = 'if (admissionToken.IsCancellationRequested) return;'
+# The scheduler checks stop after the inbox sweep. Preparing a claim reads
+# the clock, so StartClaimsAsync must independently see a stop during that read.
+fence = ('StartClaimsAsync(new OutboxClaimRequest(batch, timeProvider.GetUtcNow(), lease),\n'
+         '                                active, stop, drain)')
+unfenced = (fence, fence.replace('active, stop, drain', 'active, CancellationToken.None, drain'), 1)
+# A cancelled wake would otherwise end the same turn before claim preparation.
+allow_stopped_turn = ('if (stop.IsCancellationRequested) break;', 'if (stop.IsCancellationRequested) pulse = null;', 1)
 fallback = '                    if (outcome.Result == DispatchResult.PermanentFailure && outcome.FailureCode is null && record.Kind == DurableLifecycleOutbox.Kind)\n                        outcome = outcome with { FailureCode = DurableLifecycleOutbox.PermanentFailureCode, FailureDetail = outcome.FailureDetail ?? DurableLifecycleOutbox.PermanentFailureDetail };\n'
 cancel = '        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)\n        {\n            await MarkAllAsync(claims, OutboxRecordState.Retryable, CancellationToken.None)\n                .ConfigureAwait(false);\n            throw;\n        }\n        catch (Exception exception)'
 controls = [
-    ('allow-stopped-host-claims', host, [(guard, '', 2), (fence, 'return pump.PumpOnceAsync(request, token);', 1)],
+    ('allow-stopped-host-claims', scheduler, [allow_stopped_turn, unfenced],
      {'Hosting':'memory-adjacent'}, {n for n in memory if 'scenario: Stop' in n}, '[D06.no-post-stop-claim]', 2),
-    ('omit-prepared-claim-fence', host, [(fence, 'return pump.PumpOnceAsync(request, token);', 1)],
+    ('omit-prepared-claim-fence', scheduler, [unfenced],
      {'Hosting':'memory-adjacent'}, {n for n in memory if 'scenario: StopDuringClaimPreparation)' in n}, '[D06.no-post-stop-claim]', 1),
     ('omit-atomic-lifecycle', materializer, [('            .Concat(DurableLifecycleOutbox.Create(expectedVersion, decision.Events, aggregate, projectionOperations, lifecycleContext))\n', '', 1)],
      {'Hosting':'memory'}, {n for n in memory if 'scenario: TerminalCleanup)' in n}, '[D06.lifecycle.atomic]', 1),

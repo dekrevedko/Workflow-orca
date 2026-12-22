@@ -28,7 +28,7 @@ if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}
 # expansion and new ordinary rows, keeping process-only cases excluded.
 $successorPath = Join-Path $repo 'verification/tla/durable-coverage/probes/D07/hosting-ownership-successor.json'
 $successorSha = Get-LfSha256 $successorPath
-if ($successorSha -cne 'd00b0e5a54b9ec5e6482b3f8e4c408d6ba211c7698ba03cb67bb550427cb3f26') {
+if ($successorSha -cne '824b6d6d67000fc3073ccb7f904839f995bf80a587b5166591ab239fe0817429') {
     throw 'Unreviewed Hosting ownership projection.'
 }
 $successor = Get-Content $successorPath -Raw | ConvertFrom-Json
@@ -37,16 +37,28 @@ if ($successor.schemaVersion -ne 1 -or $successor.predecessorSha256 -cne $predec
     @($successor.additions).Count -ne 11 -or @($successor.explicitAdditions).Count -ne 2) {
     throw 'Unknown Hosting source or explicit process inventory.'
 }
+$policy = $successor.hostPolicy
+if (@($policy.replacements).Count -ne 7 -or @($policy.additions).Count -ne 2 -or
+    @($policy.ordinaryAdditions).Count -ne 14) {
+    throw 'Unknown Hosting policy projection.'
+}
+# Check each replacement against its own predecessor, including ownership additions
+# that became inputs to the policy tests. Only the final digests describe this tree.
+$inputs = $fixture.sourceInputs
 $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-foreach ($change in $successor.replacements) {
-    $old = @($fixture.sourceInputs | Where-Object { $_.path -ceq $change.path })
-    if ($old.Count -ne 1 -or $old[0].sha256 -cne $change.predecessorSha256 -or !$paths.Add($change.path)) {
-        throw "Ambiguous Hosting source successor for $($change.path)"
+foreach ($projection in @($successor, $policy)) {
+    $paths.Clear()
+    foreach ($change in $projection.replacements) {
+        $old = @($inputs | Where-Object { $_.path -ceq $change.path })
+        if ($old.Count -ne 1 -or $old[0].sha256 -cne $change.predecessorSha256 -or !$paths.Add($change.path)) {
+            throw "Ambiguous Hosting source successor for $($change.path)"
+        }
+        $old[0].sha256 = $change.sha256
     }
-    $old[0].sha256 = $change.sha256
+    $inputs += $projection.additions
 }
 $paths.Clear()
-foreach($input in ($fixture.sourceInputs + $successor.additions)){
+foreach ($input in $inputs) {
     if (!$paths.Add($input.path)) { throw "Duplicate Hosting input: $($input.path)" }
     $text=[IO.File]::ReadAllText((Join-Path $repo $input.path)).Replace("`r`n","`n")
     $sha=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($text))).ToLowerInvariant()
@@ -67,6 +79,12 @@ foreach ($row in ($expansion.cases + $successor.ordinaryAdditions)) {
 }
 if ($all.Count -ne 198 -or $nonDocker.Count -ne 188 -or $nonDocker.Overlaps($docker)) {
     throw 'Unreviewed Hosting routing.'
+}
+foreach ($row in $policy.ordinaryAdditions) {
+    if (!$all.Add($row) -or !$nonDocker.Add($row)) { throw "Duplicate Hosting policy case: $row" }
+}
+if ($all.Count -ne 212 -or $nonDocker.Count -ne 202 -or $nonDocker.Overlaps($docker)) {
+    throw 'Unreviewed Hosting policy routing.'
 }
 $excludedRows = [Collections.Generic.HashSet[string]]::new([string[]]$fixture.excludedExplicitNames,[StringComparer]::Ordinal)
 $excludedMethods = [Collections.Generic.HashSet[string]]::new([string[]]$fixture.excludedExplicitMethods,[StringComparer]::Ordinal)
