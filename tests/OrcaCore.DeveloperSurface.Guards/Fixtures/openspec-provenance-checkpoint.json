@@ -2,17 +2,10 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 367,
-  "recordBytes": 97244,
-  "recordSha256": "b31508979073a72ba739cf59738ac39d7ab178779396e86c9003fe1bdbbf03b8",
-  "semanticApprovalEligible": false,
-  "pendingCanonicalOperations": [
-    {
-      "capability": "quality-and-verification",
-      "count": 2,
-      "turnsGreenChange": "optimize-postgresql-workflow-storage",
-      "turnsGreenTask": "1.2"
-    }
-  ],
+  "recordBytes": 97364,
+  "recordSha256": "e2ec0721a7dd11e3e9946135c60a033f67bfc1466310c62d2efbe2f06176664d",
+  "semanticApprovalEligible": true,
+  "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -252,8 +245,8 @@
   "capabilityDirectoryCount": 113,
   "capabilityDirectoryBytes": 9199,
   "capabilityDirectorySha256": "2ff0468da4e13eb31a2cca43117caa75cb3839bb64cbf3490d226546e5033aaa",
-  "artifactPath": "openspec/changes/optimize-postgresql-workflow-storage/artifacts/pending-openspec-provenance-2026-12-22.md",
-  "artifactNormalizedSha256": "c232096ba5cc462e5dcecd1af1c876b47389499c5ed89571720ebc5dfe5ef379",
+  "artifactPath": "openspec/changes/optimize-postgresql-workflow-storage/artifacts/sync-openspec-provenance-2026-12-22.md",
+  "artifactNormalizedSha256": "8f1044b1390469a29dd23ef59b1a07f40c5e940be5390a990745d312bd54b82c",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

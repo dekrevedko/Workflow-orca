@@ -1,6 +1,6 @@
 ## 1. Review and contract adoption
 
-- [ ] 1.1 Independently review the exact proposal, measurements, design, delta, AC-698 mapping, pending provenance and existing conversion guarantees. Resolve findings and checkpoint the reviewed planning changes before synchronization.
+- [x] 1.1 Independently review the exact proposal, measurements, design, delta, AC-698 mapping, pending provenance and existing conversion guarantees. Resolve findings and checkpoint the reviewed planning changes before synchronization.
 - [ ] 1.2 After explicit approval, synchronize this `quality-and-verification` (1) addition, AC-698, traceability, registry and proven historical guard transition. Coordinate the two-row inventory with [PostgreSQL task 1.2](../optimize-postgresql-workflow-storage/tasks.md). If adopting separately, rebind the remaining open operation and refreeze the actual count. Check the entire crosswalk including every capability, mapped file and explicit Document 11 exclusion. Record the exact synchronization diff and approval evidence. Validate, independently review and checkpoint the synchronized contracts before product work.
 
 ## 2. Reproduce behavior

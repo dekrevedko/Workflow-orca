@@ -1,6 +1,6 @@
 ## 1. Review and contract adoption
 
-- [ ] 1.1 Independently review the exact proposal, measurements, design, delta, AC-697 mapping, evidence and pending provenance. Resolve findings and checkpoint the reviewed planning changes before synchronization.
+- [x] 1.1 Independently review the exact proposal, measurements, design, delta, AC-697 mapping, evidence and pending provenance. Resolve findings and checkpoint the reviewed planning changes before synchronization.
 - [ ] 1.2 After explicit approval, coordinate the pending `quality-and-verification` (2) inventory with [SQL Server task 1.2](../optimize-sqlserver-workflow-storage/tasks.md). Synchronize the approved PostgreSQL addition (1), AC-697, traceability, registry and proven historical guard transition. If both are approved, synchronize both together. Otherwise rebind the remaining open operation to its owning task and refreeze the actual count. Check the entire crosswalk including every capability, mapped file and explicit Document 11 exclusion. Record the exact synchronization diff and approval evidence. Validate, independently review and checkpoint the synchronized contracts before any product work.
 
 ## 2. Establish the comparison

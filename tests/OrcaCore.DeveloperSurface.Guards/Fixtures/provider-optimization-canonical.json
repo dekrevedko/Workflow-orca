@@ -1,0 +1,35 @@
+{
+  "docs/normative-source-map.md": {
+    "Current": "8aa0142517d343164c2acf91c652283dea8208c6b0ac38c3a536ee45eee7b75e",
+    "Original": "8d1531c057a48e0f62af1c7b3e28ba8bba48105f1afa18c52b1f28ea3b60ef51",
+    "Edits": [
+      {
+        "Start": 20267,
+        "Length": 905,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "4bcb84ea6a0738aaf95c2361a5fdd61d8baf1839864650002883aae352e7ab08",
+    "Original": "e9a85411f67e03336de7a374b836d014f972fcee3a5343710e2e0c542822cd73",
+    "Edits": [
+      {
+        "Start": 96853,
+        "Length": 1442,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Current": "b73be8583c83d19708e40f8347a5ce2917c098c12ff1e9f370612abe70c8de3b",
+    "Original": "91438c4e09cdcc3d894cc594a44c2f91c7837cdab0728bce3d25d1e887a3a924",
+    "Edits": [
+      {
+        "Start": 90293,
+        "Length": 3566,
+        "Previous": ""
+      }
+    ]
+  }
+}
