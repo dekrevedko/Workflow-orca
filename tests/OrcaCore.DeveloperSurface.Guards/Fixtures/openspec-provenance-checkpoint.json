@@ -2,23 +2,10 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 365,
-  "recordBytes": 96517,
-  "recordSha256": "b841bd1b3a6a37b840cdd6f466dadf863f2b05c7021c5005fc8684affb1383fb",
-  "semanticApprovalEligible": false,
-  "pendingCanonicalOperations": [
-    {
-      "capability": "durable-persistence-and-outbox",
-      "count": 4,
-      "turnsGreenChange": "isolate-workflow-storage-contention",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "quality-and-verification",
-      "count": 1,
-      "turnsGreenChange": "isolate-workflow-storage-contention",
-      "turnsGreenTask": "1.2"
-    }
-  ],
+  "recordBytes": 96767,
+  "recordSha256": "e764d050c4fce1b156c847d03bf0c9cce9a10ced6634ba6f076d804a8cb75b40",
+  "semanticApprovalEligible": true,
+  "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -258,8 +245,8 @@
   "capabilityDirectoryCount": 111,
   "capabilityDirectoryBytes": 9028,
   "capabilityDirectorySha256": "920ed5c375126a80bc2af59bd48d36f218141551b56d1dbed424d007259cba62",
-  "artifactPath": "openspec/changes/isolate-workflow-storage-contention/artifacts/pending-openspec-provenance-2026-12-21.md",
-  "artifactNormalizedSha256": "974344601e1fd386aade8289ab645ddeea850b69c004af34e2d6c09910328055",
+  "artifactPath": "openspec/changes/isolate-workflow-storage-contention/artifacts/sync-openspec-provenance-2026-12-21.md",
+  "artifactNormalizedSha256": "6bb20ce3e715335cfed83623e98574d8588eea5e1a042777ba49ad5c2c7a37c2",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

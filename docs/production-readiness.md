@@ -298,3 +298,7 @@ No blanket suppression, private roots, reflected JSON switch or successful
 publish substitutes for execution. No faster/smaller, provider/DAG, additional
 RID or all-package claim is made. Existing CI coverage/publication facts and
 shutdown/retention limitations remain unchanged. [NF-034, AC-563–574]
+
+## SQL Server workflow storage
+
+SQL Server remains experimental. The [keyed storage contract](specs/10-provider-model-and-extensibility.md#independent-workflow-storage-and-conversion) requires a new schema and an offline verified conversion for populated predecessors. Until activation the current document provider remains in use. Do not run mixed writers or upgrade an existing journal in place. Approval of the requirements does not qualify a release or a scale envelope.

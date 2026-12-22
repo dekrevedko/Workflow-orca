@@ -1,0 +1,83 @@
+{
+  "docs/normative-source-map.md": {
+    "Current": "8d1531c057a48e0f62af1c7b3e28ba8bba48105f1afa18c52b1f28ea3b60ef51",
+    "Original": "f777e7fe66418c5dc96063e07cf974ee2323f3d9fd6f3631dfc003e6014c8f76",
+    "Edits": [
+      {
+        "Start": 19336,
+        "Length": 931,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/production-readiness.md": {
+    "Current": "3a564c71db47a495d8ade86b319a2199111e875341f342e1f7b4c86fbd32b9a4",
+    "Original": "118ef988f8d2466a4b6bb1560115e72b709bf71806fd34d0dbc675745b0cb2c1",
+    "Edits": [
+      {
+        "Start": 22248,
+        "Length": 476,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "c3a9180d56b62043b48167d1b8e79463145d1bf45bca80d75e6f32e2633514ce",
+    "Original": "24802d1e5d582bd362e0392740bd89cd515ff90cda018ec8560da295bedbe96c",
+    "Edits": [
+      {
+        "Start": 49734,
+        "Length": 3070,
+        "Previous": ""
+      },
+      {
+        "Start": 30450,
+        "Length": 102,
+        "Previous": "does not qualify its whole-document/history scaling or change the separately selected support scope"
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "e9a85411f67e03336de7a374b836d014f972fcee3a5343710e2e0c542822cd73",
+    "Original": "df2ac5bbc7a9786d75e7abd64d94112fdbb0e175451ef8b9c5fc5e17f8b98d72",
+    "Edits": [
+      {
+        "Start": 95351,
+        "Length": 1502,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "6c7d3ed7b9b0a1f2f9351b9071e290b1bc201052bfd0a238efcb6e9a5a29e182",
+    "Original": "8a28655d8ed3a5e3de18c006975dd36026b4dc3afb0b619b2e58feb602bb9946",
+    "Edits": [
+      {
+        "Start": 65718,
+        "Length": 6626,
+        "Previous": ""
+      },
+      {
+        "Start": 17585,
+        "Length": 81,
+        "Previous": " and document-storage"
+      },
+      {
+        "Start": 16778,
+        "Length": 327,
+        "Previous": "and governance paths read shared state documents and serialize mutations within the corresponding schema and state key. DAG streams use separate relational table"
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Current": "91438c4e09cdcc3d894cc594a44c2f91c7837cdab0728bce3d25d1e887a3a924",
+    "Original": "82ef729c2b305e59f283b1f13324a7efdb5ea10cd35ae1506737d1d37b024059",
+    "Edits": [
+      {
+        "Start": 88015,
+        "Length": 2278,
+        "Previous": ""
+      }
+    ]
+  }
+}

@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "974344601e1fd386aade8289ab645ddeea850b69c004af34e2d6c09910328055";
+        "6bb20ce3e715335cfed83623e98574d8588eea5e1a042777ba49ad5c2c7a37c2";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 83;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 84;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "7b5ffb483af1be6daa74453a2957e4c39216938b818d76c3857288a436abcaa0";
+        "df194297c02f35f9f33d68d9cb9de0175d5a5d9e60aed40fcc6d772c36147298";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -552,6 +552,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "becc29cf43761271c34bfa54cf983991ea62ec44aed8e54277422e48c1c239bf"),
             ("openspec/changes/configure-durable-host-policies/artifacts/pre-rc-openspec-provenance-2026-12-21.md",
                 "438cf43db445e4ac8920e95d1b0dfa87929d85554a1e6b6787dc82a58b75ba7a"),
+            ("openspec/changes/isolate-workflow-storage-contention/artifacts/pending-openspec-provenance-2026-12-21.md",
+                "974344601e1fd386aade8289ab645ddeea850b69c004af34e2d6c09910328055"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1577,6 +1579,7 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var root = FixtureDefinitions.RepositoryRoot();
         OpenSpec24History.VerifyMigration();
+        OpenSpec24History.VerifyStorageIsolation();
         OpenSpec24History.VerifyPreRcDocumentation();
         OpenSpec24History.VerifyDurableGroupingAndHostPolicy();
         OpenSpec24History.VerifyLocalExecutionAndDagReplay();
@@ -1688,7 +1691,7 @@ public sealed partial class OpenSpecCorpusGuards
         var beforeObservation = PriorAmendmentCanonical(root, beforeRecovery, observation, ObservationSynchronized);
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
-        ValidateStorageSuccessor(root, activeDeltaRequirements);
+        var storageBlock = ValidateStorageSuccessor(root, activeDeltaRequirements);
         var beforeStorage = activeDeltaRequirements.Where(item => item.Change != StorageChange).ToList();
         var typedSuccessors = ValidateTypedEventOwners(root, beforeStorage);
         var beforeTypedEvents = beforeStorage.Where(item => !IsTypedEventChange(item.Change)).ToList();
@@ -1732,7 +1735,8 @@ public sealed partial class OpenSpecCorpusGuards
             canonicalCapabilityDirectories,
             canonicalRequirements,
             activeDeltaRequirements,
-            activeCapabilityDirectories);
+            activeCapabilityDirectories,
+            storageBlock);
 
         ValidateDurableStateQuerySynchronization(root);
         ValidateV1ReleaseStatus(root);
@@ -5206,7 +5210,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string StorageCapability = "durable-persistence-and-outbox";
     private const string StorageHeading = "First-release provider ownership and schemas are exact";
 
-    private static void ValidateStorageSuccessor(string root, IReadOnlyCollection<DeltaRequirement> active)
+    private static string ValidateStorageSuccessor(string root, IReadOnlyCollection<DeltaRequirement> active)
     {
         ValidateResolvedPostGateOwnerChain(root, active, StorageCapability, StorageHeading,
             ["reshape-developer-facing-interfaces", DagRunChange, SqlSupportChange, StorageChange]);
@@ -5222,6 +5226,22 @@ public sealed partial class OpenSpecCorpusGuards
         var live = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
         var prior = ReadRequirementBlocks(live.Split('\n'), path, true).Single(item => item.Requirement == StorageHeading);
         Sha256(prior.Block).Should().Be("be3a3e7fa4fb425daede75a9903d9ca4feff0ad8d0dfa50cb9e2af3c01dc1523");
+        return successor.Block;
+    }
+
+    private static ProvenanceRow AfterStorageAmendment(ProvenanceRow prior, string storageBlock)
+    {
+        // Validate the complete historical chain first. Only these three original
+        // owners now point to the reviewed storage block in the live inventory.
+        var requirement = prior.Requirement;
+        if (requirement.Capability != StorageCapability || requirement.Requirement != StorageHeading ||
+            requirement.Change == StorageChange) return prior;
+
+        requirement.Change.Should().BeOneOf("reshape-developer-facing-interfaces", DagRunChange, SqlSupportChange);
+        prior.State.Should().Be(requirement.Change == SqlSupportChange
+            ? ProvenanceState.Synchronized
+            : ProvenanceState.SupersededByApprovedSuccessor);
+        return CreateProvenanceRow(requirement, ProvenanceState.SupersededByApprovedSuccessor, storageBlock);
     }
 
     private static ProvenanceRow ClassifyLiveAmendment(string root, DeltaRequirement requirement)
@@ -5240,7 +5260,8 @@ public sealed partial class OpenSpecCorpusGuards
         IEnumerable<string> canonicalCapabilityDirectories,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, CanonicalRequirement>> canonicalRequirements,
         IEnumerable<DeltaRequirement> activeDeltaRequirements,
-        IEnumerable<string> activeCapabilityDirectories)
+        IEnumerable<string> activeCapabilityDirectories,
+        string storageBlock)
     {
         const string recordFormat =
             "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\t" +
@@ -5261,10 +5282,10 @@ public sealed partial class OpenSpecCorpusGuards
         var rows = activeDeltaRequirements
             .Select(requirement => requirement.Change is "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" or
                                    "unify-durable-continuation-scheduling" or "rebuild-dag-run-projections" or
-                                   "bound-durable-continuation-grouping" or "configure-durable-host-policies" ||
+                                   "bound-durable-continuation-grouping" or "configure-durable-host-policies" or StorageChange ||
                                    IsTypedEventChange(requirement.Change)
                 ? ClassifyLiveAmendment(root, requirement)
-                : requirement.Change is DagObserverChange or DurableStateQueryChange or StorageChange
+                : requirement.Change is DagObserverChange or DurableStateQueryChange
                 ? ClassifyProvenance(canonicalRequirements, requirement)
                 : AfterAmendment(canonicalRequirements, beforeDagObserver, requirement,
                     requirement.Change == SqlSupportChange
@@ -5272,6 +5293,7 @@ public sealed partial class OpenSpecCorpusGuards
                         : AfterAmendment(beforeDagObserver, beforeSupport, requirement,
                             ClassifyRecoveryProvenance(root, beforeSupport, beforeRecovery, beforeObservation, previous,
                                 requirement, postGateCheckpoint))))
+            .Select(row => AfterStorageAmendment(row, storageBlock))
             .OrderBy(row => row.RecordLine, StringComparer.Ordinal)
             .ToArray();
         var record = string.Join('\n', rows.Select(row => row.RecordLine)) + "\n";
@@ -5963,8 +5985,12 @@ public sealed partial class OpenSpecCorpusGuards
     private const string PreRcReadmeSha256 =
         "ac156aaa9f5e35e2bb534c2749579c51e05bccfb3693b21f329ef52da56b02ed";
 
-    private static string BeforeBusinessExamples(string root, string path, string current)
+    private static string BeforePostRc1Guides(string root, string path, string current)
     {
+        // Earlier projections can already carry the published readiness guide.
+        if (path == "docs/production-readiness.md" &&
+            current == NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))))
+            return OpenSpec24History.BeforeOwnership(path, current);
         if (path != "README.md") return current;
         if (Sha256(current) == PreRcReadmeSha256)
         {
@@ -5978,7 +6004,7 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeRc1Publication(string root, string path, string current)
     {
-        current = BeforeBusinessExamples(root, path, current);
+        current = BeforePostRc1Guides(root, path, current);
         return PublishedRc1Hashes.TryGetValue(path, out var hash) && Sha256(current) == hash
             ? DagFacadeApprovedHistory.TextAt(root, "6252c359b2d4d34c03bea1de8214d326d73dfbfb", path)
             : current;
@@ -6029,7 +6055,7 @@ public sealed partial class OpenSpecCorpusGuards
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
             if (path == "README.md")
                 Sha256(current).Should().Be(PreRcReadmeSha256, "the current source and published package scopes are pinned");
-            Sha256(BeforeBusinessExamples(root, path, current))
+            Sha256(BeforePostRc1Guides(root, path, current))
                 .Should().Be(hash, $"the RC1 publication update for {path} is pinned");
         }
 
