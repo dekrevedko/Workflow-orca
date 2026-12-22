@@ -1,7 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Local continuation decisions survive changes of execution owner
-A Durable instance SHALL run cooperative branches under one live logical owner. Inline advancement, ordinary claims, expired-owner recovery and local handoffs SHALL apply one bounded follow-up policy after a committed segment. It SHALL distinguish an existing dispatch admission from a retry requiring admission. Each additional segment SHALL revalidate the exact persisted coordinates, binding and worker eligibility, live authority, deadlines, controls and protected obligations. No local preference SHALL extend a hard limit, force host affinity, suppress a required recovery path or permit distributed execution of one instance's fibers.
+A Durable instance SHALL run cooperative branches under one live logical owner. Inline advancement, ordinary claims, expired-owner recovery and local handoffs SHALL apply one bounded follow-up policy after a committed segment. It SHALL distinguish an existing dispatch admission from a retry requiring admission.
+
+#### Scenario: Locality preserves the ownership boundary
+
+- **WHEN** an owner considers another local segment
+- **THEN** Each additional segment SHALL revalidate the exact persisted coordinates, binding and worker eligibility, live authority, deadlines, controls and protected obligations. No local preference SHALL extend a hard limit, force host affinity, suppress a required recovery path or permit distributed execution of one instance's fibers.
 
 #### Scenario: Recovery reaches a committed admission
 - **WHEN** ordinary or recovered work ends a segment with the same valid timed admission and local capacity and budgets permit
@@ -29,7 +34,12 @@ A Durable instance SHALL run cooperative branches under one live logical owner. 
 - **AND** the worker SHALL preserve the durable obligation, relinquish the exhausted turn and require a new fair admission before further business work
 
 ### Requirement: Continuation admission reuses free workers fairly
-The host SHALL share one bounded continuation worker budget between ordinary claims and expired-owner recovery. It SHALL reserve capacity before assigning work, bound prefetch and outstanding work, and refill available workers without an unrelated batch completion barrier. Under continued eligibility, advancing clocks and available storage, repeated local progress and recovery SHALL yield fairly to other waiting keys. Control handling, physical returns and claim cleanup SHALL remain serviceable under load. Existing claim dispositions, admission budgets and failure accounting SHALL apply.
+The host SHALL share one bounded continuation worker budget between ordinary claims and expired-owner recovery. It SHALL reserve capacity before assigning work, bound prefetch and outstanding work, and refill available workers without an unrelated batch completion barrier.
+
+#### Scenario: Workers remain available under load
+
+- **WHEN** the host schedules ongoing work
+- **THEN** Under continued eligibility, advancing clocks and available storage, repeated local progress and recovery SHALL yield fairly to other waiting keys. Control handling, physical returns and claim cleanup SHALL remain serviceable under load. Existing claim dispositions, admission budgets and failure accounting SHALL apply.
 
 #### Scenario: A long sibling holds one permit
 - **WHEN** one body remains active, another continuation becomes due and a worker is available

@@ -1,7 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Durable hosts schedule discovery and stop from the frozen policy
-Durable workers SHALL use `ContinuationPumpInterval` for periodic ordinary discovery and auxiliary sweeps, `ExpiredOwnerScanInterval` for independent expired-owner discovery, `OutboxPumpInterval` for hosted outbox loops, `TimerSweepInterval` for timer sweeps and `OperationalSweepInterval` for operational maintenance. `TransientFailureBackoff` SHALL pace failed hosted cycles through the shared failure boundary. Preserve producer wakeups, initial discovery, fair source rotation, refill, control and eligibility rules.
+Durable workers SHALL use `ContinuationPumpInterval` for periodic ordinary discovery and auxiliary sweeps, `ExpiredOwnerScanInterval` for independent expired-owner discovery, `OutboxPumpInterval` for hosted outbox loops, `TimerSweepInterval` for timer sweeps and `OperationalSweepInterval` for operational maintenance.
+
+#### Scenario: Failure pacing preserves scheduling guarantees
+
+- **WHEN** a hosted cycle fails or the scheduler resumes discovery
+- **THEN** `TransientFailureBackoff` SHALL pace failed hosted cycles through the shared failure boundary. Preserve producer wakeups, initial discovery, fair source rotation, refill, control and eligibility rules.
 
 #### Scenario: Different clocks compete with continuous wakeups
 - **WHEN** ordinary pulses continue and an expired-owner scan becomes due
@@ -35,7 +40,12 @@ The worker runtime SHALL apply `MaxCommandsPerSegment` and `MaxSegmentDuration` 
 - **AND** eligible work SHALL resume when a later visit can admit it within budget
 
 ### Requirement: Continuation policy changes preserve durable failure history
-On the next attributable failed advance, the handling worker SHALL apply `ContinuationMaxDriveAttemptsBeforePark` to the resulting consecutive count at the unresolved committed position. Below threshold it SHALL persist eligibility after the configured `ContinuationInitialFailureBackoff` doubled for each subsequent failure and capped at 60 seconds. At or above threshold it SHALL follow DR-036 quarantine. Use authoritative provider time under exclusion per DR-015 for the recorded failure date, next eligible time and fresh due check before every drive. Preserve classification, reset, conflict and fencing rules. Count a grouped drive once. The policy SHALL NOT govern inbox handoff, business retries or workflow-event delivery.
+On the next attributable failed advance, the handling worker SHALL apply `ContinuationMaxDriveAttemptsBeforePark` to the resulting consecutive count at the unresolved committed position. Below threshold it SHALL persist eligibility after the configured `ContinuationInitialFailureBackoff` doubled for each subsequent failure and capped at 60 seconds. At or above threshold it SHALL follow DR-036 quarantine.
+
+#### Scenario: Failure accounting uses provider time
+
+- **WHEN** a worker applies the continuation failure policy
+- **THEN** Use authoritative provider time under exclusion per DR-015 for the recorded failure date, next eligible time and fresh due check before every drive. Preserve classification, reset, conflict and fencing rules. Count a grouped drive once. The policy SHALL NOT govern inbox handoff, business retries or workflow-event delivery.
 
 #### Scenario: A replacement host lowers the threshold
 - **WHEN** a position has two recorded failures and a future retry date and another worker uses a threshold of two

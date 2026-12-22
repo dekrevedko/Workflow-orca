@@ -1748,6 +1748,16 @@ Cancellation and final successful terminalization use one serialized winner: suc
 `AlreadyTerminal`; cancellation first makes the eventual run `Cancelled` even if an already-running
 child subsequently reports success.
 
+### Durable DAG implementation status
+
+[Run handles](../../src/OrcaCore.Dag/DagFacade.cs) support terminal waits and cancellation.
+The [DAG coordinator](../../src/OrcaCore.Dag.Hosting/DagCoordinator.cs) limits mapping separately
+from the per-run child limit.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -1763,6 +1773,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 #### Verified DAG projection recovery
 

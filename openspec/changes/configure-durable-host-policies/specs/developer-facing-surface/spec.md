@@ -1,7 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Durable worker registration freezes one complete operating policy
-`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose a public get/init `DurableHostPolicyOptions OperatingPolicy` initialized to a new default instance. The new public sealed type in the same namespace and assembly SHALL expose the 18 public get/init properties, types, defaults and inclusive limits specified in document 17 section 17.4. `AddOrcaCoreDurableEngine` SHALL validate, own and freeze the full worker profile before any registration mutation. Existing options including `WorkflowEventFailureLimit` and the four separate grouping settings SHALL each have one declaration. The policy SHALL NOT introduce another public registration path, a binder, live mutation, or a new requirement on callback-only ingress.
+`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose a public get/init `DurableHostPolicyOptions OperatingPolicy` initialized to a new default instance. The new public sealed type in the same namespace and assembly SHALL expose the 18 public get/init properties, types, defaults and inclusive limits specified in document 17 section 17.4.
+
+#### Scenario: Registration freezes a single set of options
+
+- **WHEN** a host registers the Durable engine
+- **THEN** `AddOrcaCoreDurableEngine` SHALL validate, own and freeze the full worker profile before any registration mutation. Existing options including `WorkflowEventFailureLimit` and the four separate grouping settings SHALL each have one declaration. The policy SHALL NOT introduce another public registration path, a binder, live mutation, or a new requirement on callback-only ingress.
 
 #### Scenario: Omission and an equivalent explicit policy
 - **WHEN** an otherwise identical worker is registered twice with omitted and explicit defaults

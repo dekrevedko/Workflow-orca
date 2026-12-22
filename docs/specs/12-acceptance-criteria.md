@@ -290,6 +290,11 @@ Closed are distinct from later Stopping cancellation/join.
   [DU-041]
 - **AC-308** *Durable inspection without payload* — Operators query instances by status,
   definition, version, and wait state from durable metadata only. [DU-070]
+  **Partial verification.** The [cold recovery test](../../tests/OrcaCore.Integration.Tests/CurrentSurface/ColdRecoveryTests.cs)
+  finds active waits by definition, event name, event contract version and correlation.
+  It checks status and workflow definition version on the returned metadata. The
+  [projection store](../../src/OrcaCore.Provider.Abstractions/ProviderPorts.cs) still lacks
+  instance filters for status and workflow definition version. Full AC-308 remains open.
 - **AC-309** *Concurrent durable resume serializes* — **[provider]** Racing resume attempts
   on a durable instance produce exactly one committed outcome. [DU-022]
 - **AC-310** *Outbox dispatches after commit and preserves kind isolation* — **[provider]** No
@@ -764,6 +769,17 @@ either criterion.
   the local wait rather than the DAG or children. Fault status derivation and stored-input
   verification are exercised after a real process restart. [CR-016, MG-005]
 
+### Durable DAG implementation status
+
+The [DAG tasks](../../openspec/changes/admit-durable-dag-run-progression/tasks.md) record completion
+through 3.2, and [Task 8.6](../../openspec/changes/reshape-developer-facing-interfaces/tasks.md) covers
+the [public run handles](../../src/OrcaCore.Dag/DagFacade.cs). The
+[qualification report](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-3-1-final-qualification.md)
+identifies the exact checkout and scenarios tested. Release qualification of the current branch remains separate.
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -779,6 +795,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Ephemeral native support (AC-563–574; source-qualified, release pending)
 

@@ -81,3 +81,20 @@ Use `series`, `calls` and the first part of `profile` to group samples by worklo
 | `active`, `ops` | Milliseconds from submission or replacement startup to last output, then outputs per second over that window |
 | `cpu`, `MB`, `gate`, `gate_ms` | Process CPU ms, allocated decimal MB, contested gate entries, cumulative gate wait ms |
 | `sql`, `sqlms`, `locks` | Statement count, accumulated server ms, SQL Server cumulative lock-wait ms. Unavailable metrics are blank. |
+
+## Comparing grouping on one current revision
+
+Run [compare_grouping.py](../../../../eng/qualification/ContinuationScheduling/compare_grouping.py) from a checkout with Git, Python 3.10+, a compatible .NET 10 SDK and Docker for the relational providers. Choose a fresh output directory outside the checkout. This PowerShell example runs three concurrent starts per mode on all three providers.
+
+```powershell
+$env:TEMP = $env:TMP = $env:TMPDIR = 'C:\codex_scratch\tmp'
+python -B eng/qualification/ContinuationScheduling/compare_grouping.py C:\codex_scratch\workflow-orca\grouping-smoke --revision HEAD --starts 3
+```
+
+The runner resolves the commit once, exports its product sources and builds one Release binary with the local probe and three logical processors. The only product instrumentation in the export counts visits and completed revisits after the aggregate loads. It uses the existing provider certification friend assembly. Each mode gets a new InMemory store or a fresh schema in a disposable PostgreSQL 17 or SQL Server 2022 container. Use `--providers InMemory` to run without Docker. Use `--rounds 2` or more to reverse the mode order on alternate rounds. The first sample includes cold startup costs.
+
+The workload retains the one-second timer, 80 ms step, four paths and empty pool catalog. The [meter](../../../../eng/qualification/ContinuationScheduling/Grouping/ContinuationMeter.cs) waits for all starts to return before forwarding the first continuation request. This creates a backlog of real signals. The first claim must serve as many distinct streams as the available slots and submitted starts allow. This checks initial peer admission. Use the [scheduler tests](scheduler-results.md) for sustained contention and recovery.
+
+Both modes must negotiate budgets on a capable store. Grouped uses the exported revision’s defaults and must return supplemental records. Disabled uses one record per instance and zero extra permits. Each response must respect worker, instance, extra and read bounds. Every claimed continuation must carry matching stream, worker target and payload identities. Each record and attempt pair must settle by mark or release, and every observed record must end dispatched. A missing output, duplicate invocation, missing terminal event, incomplete mode or failed check prevents publication of `results.json`. A sample with no grouped extras is inconclusive and fails the run.
+
+Inspect `manifest.json` for the product commit, SDK and probe hashes. The provider logs retain raw samples. In `results.json`, `claims.reads` records each request budget, returned streams, extras and claim duration. `claims.rows` counts attempts, including redeliveries. CPU and allocations cover host startup through shutdown including the measured drain interval. Elapsed time covers submission through last output. The meter then waits for a new empty continuation read, no held attempts and successful dispatch of every observed record. A release alone cannot end this wait. The 180-second sample deadline bounds the wait, and `drainMs` reports its duration. SQL calls come from PostgreSQL statement statistics or schema-matching cached SQL Server statements, with different coverage. Compare within each provider. These short runs check the measurement path and remain separate from the historical series above and from release qualification.

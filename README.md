@@ -11,16 +11,16 @@
 </div>
 
 > [!NOTE]
-> **RC1 available** · [Verification results](#road-to-rc1) · [Developer guide](docs/developers/README.md) · [Runnable examples](docs/developers/examples.md) · [GitHub wiki](https://github.com/dekrevedko/Workflow-orca/wiki) · [Offline wiki](docs/wiki/Home.md)
+> **Current source is pre-RC.** [Build this checkout](#build-and-run-from-source) to evaluate the refactored runtime.
 >
-> Install **1.0.0-rc.1** for evaluation. [Stable 1.0 plans](docs/release-1.0.0-draft.md) · [Migration guide](docs/migration-to-1.0.md)
+> [RC1 verification history](#road-to-rc1) · [Developer guide](docs/developers/README.md) · [Runnable examples](docs/developers/examples.md) · [GitHub wiki](https://github.com/dekrevedko/Workflow-orca/wiki) · [Offline wiki](docs/wiki/Home.md)
 
 Build workflow logic in C#, keep execution inside your application, and choose the lifetime
 your workload needs: **ephemeral** for process-local coordination, or **durable** with
 PostgreSQL for the v1 production storage target or experimental SQL Server for persisted execution and recovery.
 
-> **Available on NuGet.org** [v1.0.0-rc.1](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/1.0.0-rc.1)
-> ships twelve installable packages. See the [release status](#current-status) and
+> **Published prerelease** [v1.0.0-rc.1](https://www.nuget.org/packages/OrcaCore.Engine.Ephemeral/1.0.0-rc.1)
+> contains twelve packages built from an earlier revision. See the [release status](#current-status) and
 > [readiness guide](docs/production-readiness.md) before adoption.
 
 ## A workflow in C#
@@ -103,6 +103,9 @@ their persistence and supported step shapes remain explicit.
 
 ## Road to RC1
 
+This section records the verification work behind the published RC1 packages.
+The refactored source requires its own release qualification.
+
 What happens if a timer fires just as an event arrives, or a worker retries a write
 after losing its lease? We check these races in models, in the engines and against
 real databases. The [verification roadmap](docs/implementation/tla-coverage-progress-2026-12-06.md)
@@ -147,9 +150,15 @@ designer, and broader lifecycle management are outside its current shipped surfa
 
 ## Current status
 
-**[v1.0.0-rc.1](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1)** is the current prerelease for .NET 10.
-RC1 addresses a durable wait race and reduces PostgreSQL governance storage overhead.
-Start with a fresh schema and follow the [cutover and rollback guide](docs/migration-to-1.0.md).
+**Current checkout.** The refactored .NET 10 runtime is pre-RC. Use the
+[source build](#build-and-run-from-source) for this candidate. Release qualification,
+including the 12-hour endurance run, remains pending. [Stable 1.0 plans](docs/release-1.0.0-draft.md)
+
+**Published packages.** [v1.0.0-rc.1](https://github.com/dekrevedko/Workflow-orca/releases/tag/v1.0.0-rc.1)
+addressed a durable wait race and reduced PostgreSQL governance storage overhead.
+For that release, start with a fresh schema and follow the
+[cutover and rollback guide](docs/migration-to-1.0.md). The results below apply to
+the published package hashes.
 
 | Qualification | Result |
 |---|---|
@@ -163,7 +172,7 @@ Start with a fresh schema and follow the [cutover and rollback guide](docs/migra
 
 ## Use in another project
 
-Install directly from NuGet.org in a .NET 10 project:
+To evaluate the published RC1 packages in a .NET 10 project, install from NuGet.org.
 
 ```powershell
 dotnet add ./YourProject.csproj package OrcaCore.Engine.Ephemeral --version 1.0.0-rc.1

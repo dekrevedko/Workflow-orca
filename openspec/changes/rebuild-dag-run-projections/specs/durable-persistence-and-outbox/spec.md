@@ -1,7 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Committed DAG records determine the run projection
-For a retained DAG run the provider SHALL be able to reconstruct execution state from the complete ordered typed run records through an independently retained, trusted head. It SHALL use the same versioned record validation and state reducer as append. Each append SHALL preserve the existing atomic checkpoint, index, operation receipt and outbox boundary. Ordinary progression SHALL retain the verified current checkpoint path. Replay SHALL reject incomplete, inconsistent or unsupported evidence and SHALL NOT invoke application code or emit effects.
+For a retained DAG run the provider SHALL be able to reconstruct execution state from the complete ordered typed run records through an independently retained, trusted head. It SHALL use the same versioned record validation and state reducer as append. Each append SHALL preserve the existing atomic checkpoint, index, operation receipt and outbox boundary. Ordinary progression SHALL retain the verified current checkpoint path.
+
+#### Scenario: Replay is side effect free
+
+- **WHEN** the provider replays a retained run
+- **THEN** Replay SHALL reject incomplete, inconsistent or unsupported evidence and SHALL NOT invoke application code or emit effects.
 
 #### Scenario: A retained run has a complete prefix through its head
 - **WHEN** the verifier folds from the creation record through the pinned committed version
@@ -22,7 +27,17 @@ For a retained DAG run the provider SHALL be able to reconstruct execution state
 - **THEN** it SHALL apply recorded facts without evaluating a mapper, entering a step, restarting a child or issuing any notification or acknowledgement
 
 ### Requirement: Offline DAG repair preserves execution authority and delivery obligations
-An explicitly invoked provider maintenance operation SHALL rebuild only a verified checkpoint payload and derived node projections (SQL node rows or the InMemory snapshot node collection) for an isolated run under exclusive writer exclusion. It SHALL atomically compare the pinned head, identity, evidence and repair preconditions again before replacement. It SHALL preserve the original digest, version, state, receipts, start bindings, leases, fences, queued turns, subscriptions, clocks, child streams, effect evidence and delivery records. Loss of required non-replayable evidence SHALL block repair. Relational maintenance SHALL be available outside a test runner. InMemory repair SHALL operate inside the same isolated live store under its gate, require an independent immutable image captured before damage and replace the node collection and checkpoint together. The operation SHALL be idempotent and SHALL NOT grant execution authority or repair automatically on a normal read.
+An explicitly invoked provider maintenance operation SHALL rebuild only a verified checkpoint payload and derived node projections (SQL node rows or the InMemory snapshot node collection) for an isolated run under exclusive writer exclusion. It SHALL atomically compare the pinned head, identity, evidence and repair preconditions again before replacement.
+
+#### Scenario: Repair preserves the original evidence
+
+- **WHEN** an operator attempts to repair a run
+- **THEN** The repair operation SHALL preserve the original digest, version, state, receipts, start bindings, leases, fences, queued turns, subscriptions, clocks, child streams, effect evidence and delivery records. Loss of required non-replayable evidence SHALL block repair.
+
+#### Scenario: Provider maintenance is explicit
+
+- **WHEN** an operator uses the maintenance interface
+- **THEN** Relational maintenance SHALL be available outside a test runner. InMemory repair SHALL operate inside the same isolated live store under its gate, require an independent immutable image captured before damage and replace the node collection and checkpoint together. The operation SHALL be idempotent and SHALL NOT grant execution authority or repair automatically on a normal read.
 
 #### Scenario: Repair is interrupted or repeated
 - **WHEN** a verified rebuild fails before committing or a caller retries after an unknown commit result

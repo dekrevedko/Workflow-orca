@@ -705,10 +705,12 @@ Trait format: `[Trait("AC", "DR-AC-0xx")]`, consistent with document 12.
   for every shipped provider; the external pump never passes `continue` to
   `IMessageDispatcher`, while the continuation pump never claims external records
   (DR-034/037).
-- **DR-AC-030** Complete public facade: typed registry/definition/instance handles plus the exact
-  four-route `IWorkflowEventIngress` and workflow-authored `Publish`/`IWorkflowEventDispatcher`
-  surface drive durable definitions with retained inbox ownership. Deferred management remains
-  absent; no test-issued kernel commands are used (DR-003/032/061).
+- **DR-AC-030** Complete public facade — Typed registry/definition/instance handles, all five
+  [`IWorkflowEventIngress` routes](../../src/OrcaCore.Abstractions/Events/WorkflowInboundEvent.cs)
+  (`Direct`, `Correlation`, `DefinitionFanout`, `Subscriptions`, `StartOrDeliver<TInput>`) and
+  workflow-authored `Publish`/`IWorkflowEventDispatcher` drive durable definitions with retained
+  inbox ownership. Deferred management remains absent. Tests issue no kernel commands
+  (DR-003/032/061).
 - **DR-AC-031** Telemetry and options: a hosted driver exports every DR-050 instrument with
   the required dimensions; internal and external backlog gauges differ correctly. Invalid public options SHALL fail registration before mutation. A conflicting internal projection SHALL fail startup before work. Valid overrides SHALL be demonstrated at running workers, claim requests, observed admissions, failure and stop decisions and operational observations under AC-687–692.
 - **DR-AC-032** Durable all-terminal joins: branch completions across host replacement produce
@@ -817,6 +819,16 @@ is denied at capacity, child observers share authoritative run rechecks per host
 jittered backoff from 250 ms up to 2 seconds. On wake they verify the exact child. An admitted
 subscription resumes notification-driven observation. Public terminal callers follow MG-005.
 
+### Durable DAG implementation status
+
+The [child bridge](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagChildBridge.cs) starts durable
+children. The [run cancellation logic](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagRunCancellation.cs)
+coordinates cancellation with their progress.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Durable DAG run contract: reviewed source slices checkpointed (2026-11-15)
 
@@ -834,6 +846,8 @@ Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-dura
 
 Checkpointed internal slices: typed identity and provider persistence (c93411e, f62b0aaf), pumps (2fd7a7d), bridge/scheduler (e955f3a) and scheduler/schema follow-up (3f6d11bf). The registry remains ApprovedPending: full certification and public Task 8.6 are not complete. See the [Task 2.4/3.1 evidence inventory](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-2-4-3-1-source-evidence-closeout-2026-11-15.md).
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Runtime correctness clarification
 

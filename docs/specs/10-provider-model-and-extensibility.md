@@ -304,6 +304,15 @@ outcomes), `Option<T>` (present/absent lookups: checkpoints, waits, accepted-eve
 Adoption order: builders (validation) → internal lookups (option) → command/routing/commit
 paths (result).
 
+### Durable DAG implementation status
+
+Providers use the [run history reducer](../../src/OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs).
+PostgreSQL and SQL Server share the [SQL run store](../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs).
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -319,6 +328,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Native publishing assessment (approved 2026-10-21)
 

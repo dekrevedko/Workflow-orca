@@ -229,6 +229,15 @@ continuations and provider `OutboxWrite` records SHALL never cross that boundary
 the committed event identity, cancellation SHALL release the claim, and permanent failure SHALL
 record stable poison code/detail.
 
+### Durable DAG implementation status
+
+The [ready pump](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagReadyPump.cs) handles run notices
+and the [child pump](../../src/OrcaCore.Durable.Hosting/Dag/DurableDagChildPump.cs) handles child work.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Durable DAG run contract: reviewed source slices checkpointed (2026-11-15)
 
@@ -246,6 +255,8 @@ Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-dura
 
 Checkpointed internal slices: typed identity and provider persistence (c93411e, f62b0aaf), pumps (2fd7a7d), bridge/scheduler (e955f3a) and scheduler/schema follow-up (3f6d11bf). The registry remains ApprovedPending: full certification and public Task 8.6 are not complete. See the [Task 2.4/3.1 evidence inventory](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-2-4-3-1-source-evidence-closeout-2026-11-15.md).
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ## Ephemeral host drain and producer sealing
 

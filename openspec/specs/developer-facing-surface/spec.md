@@ -829,7 +829,17 @@ without provider/DI/runtime lookup, in every durable lifecycle state.
 - **THEN** NotSupportedException is returned without storage/provider or DI access; a pre-cancelled token instead produces local cancellation
 
 ### Requirement: Durable hosts configure bounded continuation grouping through typed options
-`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose four optional public `int` properties with public get and init. `ContinuationWorkerConcurrency` (W) defaults to 8, `ContinuationMaxRecordsPerInstance` (K) to 3, `ContinuationExtraRecordLimit` (E) to 4 and `ContinuationMaxRecordsPerClaim` (B) to 8. W, K and B SHALL be positive, E SHALL be nonnegative and W + E SHALL fit in Int32. Registration SHALL validate immediately, freeze an owned snapshot, compare all four declared values in duplicate role checks and reject invalid or conflicting registration before mutating services. K equal to one or E equal to zero SHALL disable supplemental records. B SHALL cap each ordinary continuation read independently of the aggregate limit W + E. Settings SHALL be host-local with no persisted workflow, capability, partition or delivery identity change.
+`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose four optional public `int` properties with public get and init. `ContinuationWorkerConcurrency` (W) defaults to 8, `ContinuationMaxRecordsPerInstance` (K) to 3, `ContinuationExtraRecordLimit` (E) to 4 and `ContinuationMaxRecordsPerClaim` (B) to 8. W, K and B SHALL be positive, E SHALL be nonnegative and W + E SHALL fit in Int32.
+
+#### Scenario: Registration owns the four limits
+
+- **WHEN** a host registers grouping options
+- **THEN** Registration SHALL validate immediately, freeze an owned snapshot, compare all four declared values in duplicate role checks and reject invalid or conflicting registration before mutating services.
+
+#### Scenario: Host settings govern only local reads
+
+- **WHEN** the host applies the registered limits
+- **THEN** K equal to one or E equal to zero SHALL disable supplemental records. B SHALL cap each ordinary continuation read independently of the aggregate limit W + E. Settings SHALL be host-local with no persisted workflow, capability, partition or delivery identity change.
 
 #### Scenario: Defaults and equivalent duplicate registration
 - **WHEN** the same role is registered with omitted limits and then with explicit defaults and otherwise identical options
@@ -847,7 +857,12 @@ without provider/DI/runtime lookup, in every durable lifecycle state.
 - **AND** XML documentation, the operator guide and a compiling registration example SHALL describe scope, defaults, ranges, interaction, tuning signals, restart and fallback without exposing an internal service option or claiming configuration binder support
 
 ### Requirement: Durable worker registration freezes one complete operating policy
-`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose a public get/init `DurableHostPolicyOptions OperatingPolicy` initialized to a new default instance. The new public sealed type in the same namespace and assembly SHALL expose the 18 public get/init properties, types, defaults and inclusive limits specified in document 17 section 17.4. `AddOrcaCoreDurableEngine` SHALL validate, own and freeze the full worker profile before any registration mutation. Existing options including `WorkflowEventFailureLimit` and the four separate grouping settings SHALL each have one declaration. The policy SHALL NOT introduce another public registration path, a binder, live mutation, or a new requirement on callback-only ingress.
+`OrcaCore.Hosting.DurableEngineHostOptions` in `OrcaCore.Durable.Hosting` SHALL expose a public get/init `DurableHostPolicyOptions OperatingPolicy` initialized to a new default instance. The new public sealed type in the same namespace and assembly SHALL expose the 18 public get/init properties, types, defaults and inclusive limits specified in document 17 section 17.4.
+
+#### Scenario: Registration freezes a single set of options
+
+- **WHEN** a host registers the Durable engine
+- **THEN** `AddOrcaCoreDurableEngine` SHALL validate, own and freeze the full worker profile before any registration mutation. Existing options including `WorkflowEventFailureLimit` and the four separate grouping settings SHALL each have one declaration. The policy SHALL NOT introduce another public registration path, a binder, live mutation, or a new requirement on callback-only ingress.
 
 #### Scenario: Omission and an equivalent explicit policy
 - **WHEN** an otherwise identical worker is registered twice with omitted and explicit defaults

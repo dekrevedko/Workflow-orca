@@ -1,7 +1,17 @@
 ## ADDED Requirements
 
 ### Requirement: Durable continuation visits bound workers and additional records separately
-One Durable pump SHALL account for worker reservations and additional continuation record reservations across its scheduler, concurrent one-shot callers and recovery. With worker limit W, extra limit E, per-instance limit K and per-read limit B, it SHALL reserve workers before claiming, share W with expired-owner recovery and reserve extra records without waiting. At all times reserved plus occupied capacity SHALL stay within each respective limit. For grouped claims with r reserved workers and e reserved extras, the provider SHALL receive a limit no greater than the minimum of B, the caller's current row limit, r + e and r times K. The pump SHALL verify the response against every requested bound and reject duplicate record IDs even across different attempts before starting a visit. It SHALL return unused capacity promptly, hold assigned capacity through attempt cleanup and account for each returned record. The limits apply to local admission, excluding residual database leases after uncertain outcomes or process loss. No extra reservation SHALL authorize a worker, dispatch, longer visit or additional business retry.
+One Durable pump SHALL account for worker reservations and additional continuation record reservations across its scheduler, concurrent one-shot callers and recovery. With worker limit W, extra limit E, per-instance limit K and per-read limit B, it SHALL reserve workers before claiming, share W with expired-owner recovery and reserve extra records without waiting. At all times reserved plus occupied capacity SHALL stay within each respective limit.
+
+#### Scenario: The provider receives the tightest bound
+
+- **WHEN** the pump requests a grouped claim
+- **THEN** For grouped claims with r reserved workers and e reserved extras, the provider SHALL receive a limit no greater than the minimum of B, the caller's current row limit, r + e and r times K. The pump SHALL verify the response against every requested bound and reject duplicate record IDs even across different attempts before starting a visit.
+
+#### Scenario: Reservation lifetime follows cleanup
+
+- **WHEN** the pump manages admission and outstanding claims
+- **THEN** The pump SHALL return unused capacity promptly, hold assigned capacity through attempt cleanup and account for each returned record. The limits apply to local admission, excluding residual database leases after uncertain outcomes or process loss. No extra reservation SHALL authorize a worker, dispatch, longer visit or additional business retry.
 
 #### Scenario: A free worker can take several signals for one instance
 - **WHEN** one worker and two extra permits are available, K is three, the read allows three and the selected instance has five eligible signals
@@ -23,7 +33,12 @@ One Durable pump SHALL account for worker reservations and additional continuati
 - **AND** reservations SHALL return exactly once on completion of cleanup, retaining lease recovery on uncertain outcomes
 
 ### Requirement: One continuation visit preserves each attempt and its durable outcome
-The pump SHALL validate each returned continuation independently, admit at most one active visit per trusted instance in its admission loop and preserve existing single-owner authority across callers and hosts. A group SHALL run one bounded drive from reloaded committed state. The runtime SHALL revalidate authority and capability, controls, deadlines, protected obligations and eligibility, including after takeover. It SHALL apply DR-034 and DR-036 once per advancement outcome with conditional disposition per included record and attempt. It SHALL NOT synthesize progress, skip terminal cleanup, multiply failure accounting by group size or acknowledge a record based only on sharing an instance. A stop SHALL close admission, preserve the shared drain deadline and leave unresolved work recoverable.
+The pump SHALL validate each returned continuation independently, admit at most one active visit per trusted instance in its admission loop and preserve existing single-owner authority across callers and hosts. A group SHALL run one bounded drive from reloaded committed state. The runtime SHALL revalidate authority and capability, controls, deadlines, protected obligations and eligibility, including after takeover.
+
+#### Scenario: A grouped drive has one outcome
+
+- **WHEN** the runtime processes a grouped visit or stops
+- **THEN** The runtime SHALL apply DR-034 and DR-036 once per advancement outcome with conditional disposition per included record and attempt. It SHALL NOT synthesize progress, skip terminal cleanup, multiply failure accounting by group size or acknowledge a record based only on sharing an instance. A stop SHALL close admission, preserve the shared drain deadline and leave unresolved work recoverable.
 
 #### Scenario: A bad signal shares an instance with valid work
 - **WHEN** an otherwise eligible group contains an unreadable payload, a signal whose payload is not yet due and a valid signal

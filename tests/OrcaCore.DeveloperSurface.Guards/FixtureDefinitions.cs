@@ -110,6 +110,16 @@ internal static class OpenSpec24History
         ReadAmendments("protected-lifecycle-canonical.json",
             "e60b8ac20c095e0a0ce31bec93768c4455cb7c9bea271d0558f1b09c629e3636"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> PreRcDocumentation = new(() =>
+        ReadAmendments("pre-rc-documentation-canonical.json",
+            "3756b4f9740d85d694a6a465a7d6302ee7840349d5df6763f78b375c2532beb4"));
+
+    internal static void VerifyPreRcDocumentation()
+    {
+        foreach (var path in PreRcDocumentation.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     private static readonly Lazy<Dictionary<string, Amendment>> DurableGroupingAndHostPolicy = new(() =>
         ReadAmendments("durable-grouping-host-policy-canonical.json",
             "2aa2972aa0c01d24cb036313d6b5c23fcc818af7d6d2f334c8720373b04e1f7e"));
@@ -153,7 +163,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(DurableGroupingAndHostPolicy.Value, path, live);
+        var reviewed = Revert(PreRcDocumentation.Value, path, live);
+        reviewed = Revert(DurableGroupingAndHostPolicy.Value, path, reviewed);
         reviewed = Revert(LocalExecutionAndDagReplay.Value, path, reviewed);
         reviewed = Revert(ProtectedLifecycle.Value, path, reviewed);
         reviewed = Revert(StrictScenarios.Value, path, reviewed);
@@ -166,6 +177,7 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        PreRcDocumentation.Value.ContainsKey(path) ||
         DurableGroupingAndHostPolicy.Value.ContainsKey(path) || LocalExecutionAndDagReplay.Value.ContainsKey(path) ||
         ProtectedLifecycle.Value.ContainsKey(path) ||
         StrictScenarios.Value.ContainsKey(path) ||

@@ -276,6 +276,16 @@ tombstone, reflection-visible placeholder, or positive compile fixture:
 - Nested `While`: requires exact re-entry analysis and runtime evidence.
 - Saga child compensation: remains part of the deferred saga package, not composition v1.
 
+### Durable DAG implementation status
+
+The [DAG coordinator](../../src/OrcaCore.Dag.Hosting/DagCoordinator.cs) schedules ready nodes.
+[Run handles](../../src/OrcaCore.Dag/DagFacade.cs) expose snapshots, typed node outputs,
+terminal waits and cancellation.
+See [qualification scope](12-acceptance-criteria.md#durable-dag-implementation-status).
+
+<details>
+<summary>Historical approval record — implementation status at the time of review</summary>
+
 <!-- dag-run-contract-proposal:start -->
 #### Approved durable DAG run contract; source pending (2026-10-05)
 
@@ -291,6 +301,8 @@ RC-3 approved contract (2026-10-05; source pending): MaxConcurrentNodes remains 
 Transition addendum: [1.3/1.4 P3 dispositions](../../openspec/changes/admit-durable-dag-run-progression/artifacts/task-1-3-1-4-rc-3-transition-addendum-2026-10-05.md). Mapping may be evaluated once per run/boot host on competing hosts and after the named precommit invalidation; no exactly-once mapper invocation is promised.
 
 <!-- dag-run-contract-proposal:end -->
+
+</details>
 
 ### CP-021a DAG input representation fidelity
 

@@ -962,7 +962,12 @@ On initial execution and takeover the owner SHALL reconcile every pending dispos
 - **AND** without that election the existing control order SHALL apply, suppressing forbidden results, merges and new admissions while preserving every outstanding disposition.
 
 ### Requirement: Local continuation decisions survive changes of execution owner
-A Durable instance SHALL run cooperative branches under one live logical owner. Inline advancement, ordinary claims, expired-owner recovery and local handoffs SHALL apply one bounded follow-up policy after a committed segment. It SHALL distinguish an existing dispatch admission from a retry requiring admission. Each additional segment SHALL revalidate the exact persisted coordinates, binding and worker eligibility, live authority, deadlines, controls and protected obligations. No local preference SHALL extend a hard limit, force host affinity, suppress a required recovery path or permit distributed execution of one instance's fibers.
+A Durable instance SHALL run cooperative branches under one live logical owner. Inline advancement, ordinary claims, expired-owner recovery and local handoffs SHALL apply one bounded follow-up policy after a committed segment. It SHALL distinguish an existing dispatch admission from a retry requiring admission.
+
+#### Scenario: Locality preserves the ownership boundary
+
+- **WHEN** an owner considers another local segment
+- **THEN** Each additional segment SHALL revalidate the exact persisted coordinates, binding and worker eligibility, live authority, deadlines, controls and protected obligations. No local preference SHALL extend a hard limit, force host affinity, suppress a required recovery path or permit distributed execution of one instance's fibers.
 
 #### Scenario: Recovery reaches a committed admission
 - **WHEN** ordinary or recovered work ends a segment with the same valid timed admission and local capacity and budgets permit
@@ -990,7 +995,12 @@ A Durable instance SHALL run cooperative branches under one live logical owner. 
 - **AND** the worker SHALL preserve the durable obligation, relinquish the exhausted turn and require a new fair admission before further business work
 
 ### Requirement: Continuation admission reuses free workers fairly
-The host SHALL share one bounded continuation worker budget between ordinary claims and expired-owner recovery. It SHALL reserve capacity before assigning work, bound prefetch and outstanding work, and refill available workers without an unrelated batch completion barrier. Under continued eligibility, advancing clocks and available storage, repeated local progress and recovery SHALL yield fairly to other waiting keys. Control handling, physical returns and claim cleanup SHALL remain serviceable under load. Existing claim dispositions, admission budgets and failure accounting SHALL apply.
+The host SHALL share one bounded continuation worker budget between ordinary claims and expired-owner recovery. It SHALL reserve capacity before assigning work, bound prefetch and outstanding work, and refill available workers without an unrelated batch completion barrier.
+
+#### Scenario: Workers remain available under load
+
+- **WHEN** the host schedules ongoing work
+- **THEN** Under continued eligibility, advancing clocks and available storage, repeated local progress and recovery SHALL yield fairly to other waiting keys. Control handling, physical returns and claim cleanup SHALL remain serviceable under load. Existing claim dispositions, admission budgets and failure accounting SHALL apply.
 
 #### Scenario: A long sibling holds one permit
 - **WHEN** one body remains active, another continuation becomes due and a worker is available
@@ -1026,7 +1036,17 @@ Local notifications SHALL be bounded, coalescible, nonblocking and emitted only 
 - **AND** the runtime SHALL accept at most one winning outcome and SHALL reject stale results and dispatch past a winning stop or elapsed deadline
 
 ### Requirement: Durable continuation visits bound workers and additional records separately
-One Durable pump SHALL account for worker reservations and additional continuation record reservations across its scheduler, concurrent one-shot callers and recovery. With worker limit W, extra limit E, per-instance limit K and per-read limit B, it SHALL reserve workers before claiming, share W with expired-owner recovery and reserve extra records without waiting. At all times reserved plus occupied capacity SHALL stay within each respective limit. For grouped claims with r reserved workers and e reserved extras, the provider SHALL receive a limit no greater than the minimum of B, the caller's current row limit, r + e and r times K. The pump SHALL verify the response against every requested bound and reject duplicate record IDs even across different attempts before starting a visit. It SHALL return unused capacity promptly, hold assigned capacity through attempt cleanup and account for each returned record. The limits apply to local admission, excluding residual database leases after uncertain outcomes or process loss. No extra reservation SHALL authorize a worker, dispatch, longer visit or additional business retry.
+One Durable pump SHALL account for worker reservations and additional continuation record reservations across its scheduler, concurrent one-shot callers and recovery. With worker limit W, extra limit E, per-instance limit K and per-read limit B, it SHALL reserve workers before claiming, share W with expired-owner recovery and reserve extra records without waiting. At all times reserved plus occupied capacity SHALL stay within each respective limit.
+
+#### Scenario: The provider receives the tightest bound
+
+- **WHEN** the pump requests a grouped claim
+- **THEN** For grouped claims with r reserved workers and e reserved extras, the provider SHALL receive a limit no greater than the minimum of B, the caller's current row limit, r + e and r times K. The pump SHALL verify the response against every requested bound and reject duplicate record IDs even across different attempts before starting a visit.
+
+#### Scenario: Reservation lifetime follows cleanup
+
+- **WHEN** the pump manages admission and outstanding claims
+- **THEN** The pump SHALL return unused capacity promptly, hold assigned capacity through attempt cleanup and account for each returned record. The limits apply to local admission, excluding residual database leases after uncertain outcomes or process loss. No extra reservation SHALL authorize a worker, dispatch, longer visit or additional business retry.
 
 #### Scenario: A free worker can take several signals for one instance
 - **WHEN** one worker and two extra permits are available, K is three, the read allows three and the selected instance has five eligible signals
@@ -1048,7 +1068,12 @@ One Durable pump SHALL account for worker reservations and additional continuati
 - **AND** reservations SHALL return exactly once on completion of cleanup, retaining lease recovery on uncertain outcomes
 
 ### Requirement: One continuation visit preserves each attempt and its durable outcome
-The pump SHALL validate each returned continuation independently, admit at most one active visit per trusted instance in its admission loop and preserve existing single-owner authority across callers and hosts. A group SHALL run one bounded drive from reloaded committed state. The runtime SHALL revalidate authority and capability, controls, deadlines, protected obligations and eligibility, including after takeover. It SHALL apply DR-034 and DR-036 once per advancement outcome with conditional disposition per included record and attempt. It SHALL NOT synthesize progress, skip terminal cleanup, multiply failure accounting by group size or acknowledge a record based only on sharing an instance. A stop SHALL close admission, preserve the shared drain deadline and leave unresolved work recoverable.
+The pump SHALL validate each returned continuation independently, admit at most one active visit per trusted instance in its admission loop and preserve existing single-owner authority across callers and hosts. A group SHALL run one bounded drive from reloaded committed state. The runtime SHALL revalidate authority and capability, controls, deadlines, protected obligations and eligibility, including after takeover.
+
+#### Scenario: A grouped drive has one outcome
+
+- **WHEN** the runtime processes a grouped visit or stops
+- **THEN** The runtime SHALL apply DR-034 and DR-036 once per advancement outcome with conditional disposition per included record and attempt. It SHALL NOT synthesize progress, skip terminal cleanup, multiply failure accounting by group size or acknowledge a record based only on sharing an instance. A stop SHALL close admission, preserve the shared drain deadline and leave unresolved work recoverable.
 
 #### Scenario: A bad signal shares an instance with valid work
 - **WHEN** an otherwise eligible group contains an unreadable payload, a signal whose payload is not yet due and a valid signal
@@ -1065,7 +1090,12 @@ The pump SHALL validate each returned continuation independently, admit at most 
 - **AND** the recovery SHALL preserve operation identity, retry budget, protected-effect evidence and at most one winning outcome
 
 ### Requirement: Durable hosts schedule discovery and stop from the frozen policy
-Durable workers SHALL use `ContinuationPumpInterval` for periodic ordinary discovery and auxiliary sweeps, `ExpiredOwnerScanInterval` for independent expired-owner discovery, `OutboxPumpInterval` for hosted outbox loops, `TimerSweepInterval` for timer sweeps and `OperationalSweepInterval` for operational maintenance. `TransientFailureBackoff` SHALL pace failed hosted cycles through the shared failure boundary. Preserve producer wakeups, initial discovery, fair source rotation, refill, control and eligibility rules.
+Durable workers SHALL use `ContinuationPumpInterval` for periodic ordinary discovery and auxiliary sweeps, `ExpiredOwnerScanInterval` for independent expired-owner discovery, `OutboxPumpInterval` for hosted outbox loops, `TimerSweepInterval` for timer sweeps and `OperationalSweepInterval` for operational maintenance.
+
+#### Scenario: Failure pacing preserves scheduling guarantees
+
+- **WHEN** a hosted cycle fails or the scheduler resumes discovery
+- **THEN** `TransientFailureBackoff` SHALL pace failed hosted cycles through the shared failure boundary. Preserve producer wakeups, initial discovery, fair source rotation, refill, control and eligibility rules.
 
 #### Scenario: Different clocks compete with continuous wakeups
 - **WHEN** ordinary pulses continue and an expired-owner scan becomes due
@@ -1099,7 +1129,12 @@ The worker runtime SHALL apply `MaxCommandsPerSegment` and `MaxSegmentDuration` 
 - **AND** eligible work SHALL resume when a later visit can admit it within budget
 
 ### Requirement: Continuation policy changes preserve durable failure history
-On the next attributable failed advance, the handling worker SHALL apply `ContinuationMaxDriveAttemptsBeforePark` to the resulting consecutive count at the unresolved committed position. Below threshold it SHALL persist eligibility after the configured `ContinuationInitialFailureBackoff` doubled for each subsequent failure and capped at 60 seconds. At or above threshold it SHALL follow DR-036 quarantine. Use authoritative provider time under exclusion per DR-015 for the recorded failure date, next eligible time and fresh due check before every drive. Preserve classification, reset, conflict and fencing rules. Count a grouped drive once. The policy SHALL NOT govern inbox handoff, business retries or workflow-event delivery.
+On the next attributable failed advance, the handling worker SHALL apply `ContinuationMaxDriveAttemptsBeforePark` to the resulting consecutive count at the unresolved committed position. Below threshold it SHALL persist eligibility after the configured `ContinuationInitialFailureBackoff` doubled for each subsequent failure and capped at 60 seconds. At or above threshold it SHALL follow DR-036 quarantine.
+
+#### Scenario: Failure accounting uses provider time
+
+- **WHEN** a worker applies the continuation failure policy
+- **THEN** Use authoritative provider time under exclusion per DR-015 for the recorded failure date, next eligible time and fresh due check before every drive. Preserve classification, reset, conflict and fencing rules. Count a grouped drive once. The policy SHALL NOT govern inbox handoff, business retries or workflow-event delivery.
 
 #### Scenario: A replacement host lowers the threshold
 - **WHEN** a position has two recorded failures and a future retry date and another worker uses a threshold of two

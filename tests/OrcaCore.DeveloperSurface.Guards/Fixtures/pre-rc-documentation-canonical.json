@@ -1,0 +1,255 @@
+{
+  "docs/specs/03-domain-model-and-glossary.md": {
+    "Current": "cacc8c960c46fb4f6bf0e50c3a8fe5197381d7c5fca9aebf2feae4df9d6467c0",
+    "Original": "63994e96dfbbef3e2f03d95ec07305a9db02aa54429c00d03899fdebf20a21cc",
+    "Edits": [
+      {
+        "Start": 32745,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 28188,
+        "Length": 418,
+        "Previous": ""
+      },
+      {
+        "Start": 19183,
+        "Length": 91,
+        "Previous": " four-route event union"
+      }
+    ]
+  },
+  "docs/specs/04-requirements-core-runtime.md": {
+    "Current": "ca8918a13ffc0ca5f1cbd3567ff9f63ad7edbb7dfcb23dd3f7cfe624ce4e3cd8",
+    "Original": "3980f9f736441dcb1d22d51b04385d767f0fac25c46eb5c7d77df729028f3dfb",
+    "Edits": [
+      {
+        "Start": 36360,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 31744,
+        "Length": 475,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/05-requirements-events-waits-timers.md": {
+    "Current": "ca32b1b9458cb1d4b8321ba69f85a88176b334e5954ec4a7111573de1f57fb93",
+    "Original": "5fe2d6cae7bb51d0a6e9a31a2791f5df08261ea526e96e6520c5f1b8f1b8d99b",
+    "Edits": [
+      {
+        "Start": 19875,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 15053,
+        "Length": 435,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "da23af2727c688f49a4b4db59cc8f78a54f4312589f4484d029f8655ec526fde",
+    "Original": "e2d2645b4b1e988fd65534060b33dce6cabd3a83abb209b5afe52d4a83f0d614",
+    "Edits": [
+      {
+        "Start": 22511,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 17522,
+        "Length": 473,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/08-requirements-composition.md": {
+    "Current": "82a61a36c0ec51c32bc028fec02c18989392fe6225506a7b16a82ddfce54f07e",
+    "Original": "c034c1f2d5e2e7628c28231b376dae8ca475c47eb8d1af727c0581bd45a8fbf5",
+    "Edits": [
+      {
+        "Start": 23870,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 19028,
+        "Length": 448,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "24802d1e5d582bd362e0392740bd89cd515ff90cda018ec8560da295bedbe96c",
+    "Original": "4c89404edc80e86ad36824b063c826408f553bd419358f766d4ab1f705a201c7",
+    "Edits": [
+      {
+        "Start": 25844,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 21023,
+        "Length": 469,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "df2ac5bbc7a9786d75e7abd64d94112fdbb0e175451ef8b9c5fc5e17f8b98d72",
+    "Original": "4139c6c97e87ee0f44969a822d60b4853827c2a38c0a2aea40d015e782d5d1d3",
+    "Edits": [
+      {
+        "Start": 65164,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 60407,
+        "Length": 652,
+        "Previous": ""
+      },
+      {
+        "Start": 22652,
+        "Length": 479,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/13-phasing-and-open-questions.md": {
+    "Current": "30b9c5a95b4912d80b982e24f768a56c4e401fb4a004e5b504a8519bcbd98f92",
+    "Original": "ccd6c26b96c98a6d917b99d39b65d5a2cde99d302a0e585f4862928782a958a5",
+    "Edits": [
+      {
+        "Start": 1851,
+        "Length": 96,
+        "Previous": " four-route\n  ingress union,"
+      },
+      {
+        "Start": 225,
+        "Length": 300,
+        "Previous": "are implementation slices, not independently shippable compatibility eras. OrcaCore has\nnot shipped: a superseded provisional API is deleted and its tests are rewritten; aliases,\nobsolete tombstones, and placeholder members are not retained"
+      }
+    ]
+  },
+  "docs/specs/16-requirements-durable-driver.md": {
+    "Current": "c60a472f63d673089afffe7f615f058046d57c99e2bec89476c73c194a339537",
+    "Original": "5a21caf62369c4610ce78321d7012f5fef5e1b42d05535e691b4ffa2d173c53f",
+    "Edits": [
+      {
+        "Start": 66459,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 61184,
+        "Length": 484,
+        "Previous": ""
+      },
+      {
+        "Start": 52147,
+        "Length": 434,
+        "Previous": ": typed registry/definition/instance handles plus the exact\n  four-route `IWorkflowEventIngress` and workflow-authored `Publish`/`IWorkflowEventDispatcher`\n  surface drive durable definitions with retained inbox ownership. Deferred management remains\n  absent; no test-issued kernel commands are used"
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "f9fc85ab1e6fa1132616aa45fe3b717fbf898e699de834aeed4cb88617460658",
+    "Original": "e214b608d4034f6b04e9185bd1e613b293f0d68376df2c216ed8cb8d191967ae",
+    "Edits": [
+      {
+        "Start": 96715,
+        "Length": 12,
+        "Previous": ""
+      },
+      {
+        "Start": 91864,
+        "Length": 451,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/developer-facing-surface/spec.md": {
+    "Current": "c46438719dba26042a87a131bb04048489d40830f786d1dbb6bd4d0e5b5d3297",
+    "Original": "120cf7635e982031166452e6a872a7484a042862273f8dd4b7fc9dde46c1d3b8",
+    "Edits": [
+      {
+        "Start": 91201,
+        "Length": 120,
+        "Previous": ""
+      },
+      {
+        "Start": 88600,
+        "Length": 421,
+        "Previous": " Registration SHALL validate immediately, freeze an owned snapshot, compare all four declared values in duplicate role checks and reject invalid or conflicting registration before mutating services."
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "8a28655d8ed3a5e3de18c006975dd36026b4dc3afb0b619b2e58feb602bb9946",
+    "Original": "e1d89958a2e0f07a59fde97ca17e54634340dae4c7fe30ae9a860a9c5302531a",
+    "Edits": [
+      {
+        "Start": 60909,
+        "Length": 1031,
+        "Previous": " A failed or ambiguous grouped operation SHALL NOT be reissued as an ordinary claim in the same turn. Existing ordinary requests and selectors, outbox partitions, public provider methods, persisted identities, clocks and lease formats SHALL remain compatible. Use the persisted workflow stream instance as the exclusion key. Group only rows with matching non-null worker targets. Mismatched targets SHALL fail closed before ranking. Eligible untagged legacy rows SHALL receive fair singleton service with trusted stream validation and the same live-stream exclusion, never supplemental selection. Missing version proofs SHALL require repair or verified migration."
+      },
+      {
+        "Start": 58271,
+        "Length": 511,
+        "Previous": " Under the same exclusion that publishes leases it SHALL allocate up to r distinct eligible keys first, then take extra records only for selected keys in successive fair rounds, never exceeding e extras, K records per key or the row limit."
+      },
+      {
+        "Start": 55604,
+        "Length": 496,
+        "Previous": " It SHALL preserve the original digest, version, state, receipts, start bindings, leases, fences, queued turns, subscriptions, clocks, child streams, effect evidence and delivery records. Loss of required non-replayable evidence SHALL block repair."
+      },
+      {
+        "Start": 53451,
+        "Length": 102,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "43389d87f1f8f03ef0c58548378a3af299e25d760cd9c16db465e6731cafbb36",
+    "Original": "eb2c12574dc255077332611c34ad066a16c04fd1ad5336fc39f71be6a228298b",
+    "Edits": [
+      {
+        "Start": 117009,
+        "Length": 126,
+        "Previous": ""
+      },
+      {
+        "Start": 113420,
+        "Length": 142,
+        "Previous": ""
+      },
+      {
+        "Start": 111174,
+        "Length": 130,
+        "Previous": " It"
+      },
+      {
+        "Start": 108160,
+        "Length": 590,
+        "Previous": " For grouped claims with r reserved workers and e reserved extras, the provider SHALL receive a limit no greater than the minimum of B, the caller's current row limit, r + e and r times K. The pump SHALL verify the response against every requested bound and reject duplicate record IDs even across different attempts before starting a visit. It"
+      },
+      {
+        "Start": 104211,
+        "Length": 107,
+        "Previous": ""
+      },
+      {
+        "Start": 101279,
+        "Length": 122,
+        "Previous": ""
+      }
+    ]
+  }
+}
