@@ -229,16 +229,55 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
 
         await using var connection = new SqlConnection(database.ConnectionString);
         await connection.OpenAsync(token);
+        var documents = await database.CreateDocumentsAsync(schema);
+        async Task<long[]> FirstTurnsAsync() => (await SqlServerTestRecords.ReadAsync(documents, token)).Outbox
+            .Where(row => row.InstanceId.Value == first.Value).Select(row => row.WorkerTurn).Order().ToArray();
+        var originalTurns = await FirstTurnsAsync();
+        Assert.Equal(2, originalTurns.Length);
+
+        // Between ranking and the final capability check, a writer must be able
+        // to lock an unrelated authority but cannot take the selected authority.
+        await using (var reader = new SqlConnection(database.ConnectionString))
+        {
+            await reader.OpenAsync(token);
+            await using var claim = (SqlTransaction)await reader.BeginTransactionAsync(token);
+            var records = new SqlServerWorkflowRecords(reader, claim, $"[{schema}].");
+            await records.LoadWorkAsync(request, null, null, 0, null, token);
+            Assert.Equal(a.OutboxRecords.Select(row => row.OutboxRecordId),
+                records.Snapshot().Outbox.OrderBy(row => row.WorkerTurn).Select(row => row.Write.OutboxRecordId));
+            await using var writer = (SqlTransaction)await connection.BeginTransactionAsync(token);
+            await using var probe = connection.CreateCommand();
+            probe.Transaction = writer;
+            probe.CommandText = $"select payload from [{schema}].[orcacore_instance_authority] " +
+                "with (xlock, rowlock, nowait, forceseek) where instance_id = @id";
+            probe.Parameters.Add(new SqlParameter("@id", second.Value));
+            Assert.NotNull(await probe.ExecuteScalarAsync(token));
+            probe.Parameters["@id"].Value = first.Value;
+            var conflict = await Assert.ThrowsAsync<SqlException>(() => probe.ExecuteScalarAsync(token));
+            Assert.Equal(1222, conflict.Number);
+            await writer.RollbackAsync(token);
+            await claim.RollbackAsync(token);
+        }
+
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(token);
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = $"select instance_id from [{schema}].[orcacore_instance_authority] " +
-            "with (xlock, rowlock) where instance_id = @id";
+        command.CommandText = $"select payload from [{schema}].[orcacore_instance_authority] " +
+            "with (updlock, rowlock, forceseek) where instance_id = @id";
         command.Parameters.Add(new SqlParameter("@id", first.Value));
-        Assert.Equal(first.Value, await command.ExecuteScalarAsync(token));
+        Assert.NotNull(await command.ExecuteScalarAsync(token));
+        // An update reservation is readable during discovery. Refill when the
+        // selected head cannot be pinned, even before the writer changes it.
         var selected = await store.ClaimAsync(request, token);
         Assert.Equal(b.OutboxRecords.Select(row => row.OutboxRecordId), selected.Select(row => row.OutboxRecordId));
+        Assert.Equal(originalTurns, await FirstTurnsAsync());
         foreach (var row in selected)
+            Assert.True(await store.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token));
+        command.CommandText = command.CommandText.Replace("updlock", "xlock", StringComparison.Ordinal);
+        Assert.NotNull(await command.ExecuteScalarAsync(token));
+        var underExclusive = await store.ClaimAsync(request, token);
+        Assert.Equal(b.OutboxRecords.Select(row => row.OutboxRecordId), underExclusive.Select(row => row.OutboxRecordId));
+        foreach (var row in underExclusive)
             Assert.True(await store.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, token));
         await transaction.RollbackAsync(token);
         var next = await store.ClaimAsync(request, token);

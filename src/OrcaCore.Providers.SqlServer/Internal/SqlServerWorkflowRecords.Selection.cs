@@ -54,7 +54,8 @@ internal sealed partial class SqlServerWorkflowRecords
             ? "and lane_digest in (select hashbytes('SHA2_256',value) from openjson(@lanes))"
             : "and lane_digest not in (select hashbytes('SHA2_256',value) from openjson(@lanes))";
         var worker = request.Capabilities;
-        var activation = worker is null || selector?.Matches(OutboxKinds.Continue) == false ? "" : $"""
+        var checkAuthority = worker is not null && selector?.Matches(OutboxKinds.Continue) != false;
+        var activation = !checkAuthority ? "" : $"""
             insert @eligible
             select distinct a.instance_id, case when s.activation is null then 1 else 0 end
             from (select distinct owner from @ids where continuation=1) p
@@ -62,6 +63,22 @@ internal sealed partial class SqlServerWorkflowRecords
             {SqlServerWorkflowStore.Coordinates}
             where s.store_id=@store and s.instance_id=a.instance_id
               and (s.activation is null or ({SqlServerWorkflowStore.SamePartition} and {SqlServerWorkflowStore.CanExecute}));
+            """;
+        // Discovery alone cannot keep a writer from taking a selected authority
+        // before the final capability read. Pin only this page, before its work
+        // rows, and let the normal refill loop replace any skipped owners.
+        var pin = !checkAuthority ? "" : $"""
+            delete from @pinned;
+            insert @pinned
+            select a.instance_id,a.payload from @heads h
+            inner loop join {prefix}orcacore_instance_authority a with (updlock,readpast,readcommittedlock,forceseek)
+                on a.instance_id=h.owner
+            where h.continuation=1 option (force order);
+            insert @blocked select h.owner from @heads h where h.continuation=1 and not exists (
+                select 1 from @pinned a
+                {SqlServerWorkflowStore.Coordinates}
+                where a.instance_id=h.owner and s.store_id=@store and s.instance_id=a.instance_id
+                  and s.definition_key is not null and {SqlServerWorkflowStore.SamePartition} and {SqlServerWorkflowStore.CanExecute});
             """;
         // The covering index sees the live set and complete stream membership before any
         // READPAST probe. Missing members suppress the stream. Limits apply after eligibility.
@@ -156,6 +173,7 @@ internal sealed partial class SqlServerWorkflowRecords
             left join @blocked b on b.owner=i.owner
             where i.continuation=0 or b.owner is null and (@hosted=0 or e.owner is not null);
 
+            declare @pinned table(instance_id uniqueidentifier primary key,payload nvarchar(max));
             declare @page table(id bigint primary key,owner uniqueidentifier,digest binary(32),continuation bit);
             declare @heads table(id bigint primary key,owner uniqueidentifier,continuation bit,index ix_heads(owner));
             declare @ready table(id bigint primary key,owner uniqueidentifier,continuation bit);
@@ -173,6 +191,7 @@ internal sealed partial class SqlServerWorkflowRecords
                 insert @heads
                 select top (@remaining) id,owner,continuation from ranked
                 where slot=1 or continuation=0 or @hosted=0 order by turn,sort_id;
+                {pin}
                 insert @page
                 select r.id,r.owner,r.digest,r.continuation
                 from @heads h join @candidates r on h.id=r.id;
@@ -191,7 +210,8 @@ internal sealed partial class SqlServerWorkflowRecords
                 delete from @locked;
                 insert @probe select id,owner,digest,continuation from @page where continuation=0;
                 insert @probe select i.id,i.owner,i.digest,i.continuation from @ids i
-                    where i.continuation=1 and exists(select 1 from @heads h where h.continuation=1 and h.owner=i.owner);
+                    where i.continuation=1 and exists(select 1 from @heads h where h.continuation=1 and h.owner=i.owner)
+                        and not exists(select 1 from @blocked b where b.owner=i.owner);
                 insert @locked
                 select p.id,p.owner,w.claimed_until from @probe p
                 inner loop join {prefix}orcacore_workflow_records w with(updlock,readpast,readcommittedlock,forceseek)
