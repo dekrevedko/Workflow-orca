@@ -12,7 +12,7 @@
 
 ## 3. Build an isolated SQL Server candidate
 
-- [ ] 3.1 Map every snapshot field, consumer, query, lock, foreign key, maintenance operation, document-specific fault trigger, restart assertion and retained proof to the target. Review exact key, collation, isolation, time and index choices against PostgreSQL outcomes.
+- [x] 3.1 Map every snapshot field, consumer, query, lock, foreign key, maintenance operation, document-specific fault trigger, restart assertion and retained proof to the target. Review exact key, collation, isolation, time and index choices against PostgreSQL outcomes.
 - [ ] 3.2 Create a complete fresh schema with an incompatible-format guard, digest-bound journal and schema integrity probes. Keep ordinary registration on the predecessor until the whole candidate is certified.
 - [ ] 3.3 Compare keyed creation and unique-insert strategies with controlled barriers on real SQL Server. Prove same-key exclusion, empty-range independence, canonical ordering, restart on drift and correct storage errors.
 - [ ] 3.4 Implement start, aggregate-kind collision, authoritative stream append, exact head, checkpoint lineage, tail reads and position-only commits. Test takeover, cancellation, deadline and ambiguous commit schedules.

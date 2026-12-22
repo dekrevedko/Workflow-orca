@@ -1,0 +1,26 @@
+[
+  {
+    "held": "updlock",
+    "locked": 1,
+    "picked": 3,
+    "elapsedMs": 32
+  },
+  {
+    "held": "updlock",
+    "locked": 2,
+    "picked": 3,
+    "elapsedMs": 2
+  },
+  {
+    "held": "xlock",
+    "locked": 1,
+    "picked": 3,
+    "elapsedMs": 2
+  },
+  {
+    "held": "xlock",
+    "locked": 2,
+    "picked": 3,
+    "elapsedMs": 2
+  }
+]
