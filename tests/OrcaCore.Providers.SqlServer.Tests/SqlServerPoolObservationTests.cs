@@ -77,11 +77,12 @@ public sealed class SqlServerPoolObservationTests(SqlServerContainerFixture data
     }
 
     [Theory]
-    [InlineData(Observation.GetPool)]
-    [InlineData(Observation.ListPools)]
-    [InlineData(Observation.ReleaseEvidence)]
-    [InlineData(Observation.ConfirmationBinding)]
-    public async Task ObservationDuringMutation_SeesCommittedStateAndOnlyWriterAdvancesRevision(Observation observation)
+    [InlineData(Observation.GetPool, false)]
+    [InlineData(Observation.ListPools, false)]
+    [InlineData(Observation.ReleaseEvidence, false)]
+    [InlineData(Observation.ConfirmationBinding, false)]
+    [InlineData(Observation.GetPool, true)]
+    public async Task ObservationDuringMutation_SeesCommittedStateAndOnlyWriterAdvancesRevision(Observation observation, bool ambient)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
@@ -113,7 +114,22 @@ public sealed class SqlServerPoolObservationTests(SqlServerContainerFixture data
             case Observation.GetPool:
             {
                 var (grant, observed, wait) = await barrier.RunAsync(phase,
-                    () => writer.AcquireAsync(Grant, token), () => reader.GetPoolAsync("db", token), token);
+                    () => writer.AcquireAsync(Grant, token), ReadAsync, token);
+
+                async Task<OrcaCore.Abstractions.Primitives.Option<ResourcePoolSnapshot>> ReadAsync()
+                {
+                    if (!ambient) return await reader.GetPoolAsync("db", token);
+                    using var scope = new System.Transactions.TransactionScope(
+                        System.Transactions.TransactionScopeOption.RequiresNew,
+                        new System.Transactions.TransactionOptions
+                        {
+                            IsolationLevel = System.Transactions.IsolationLevel.ReadUncommitted
+                        }, System.Transactions.TransactionScopeAsyncFlowOption.Enabled);
+                    var snapshot = await reader.GetPoolAsync("db", token);
+                    scope.Complete();
+                    return snapshot;
+                }
+
                 var ticket = Assert.Single(grant.Tickets);
                 Assert.Equal(wait is null ? 1 : 0, observed.Value.AvailableCapacity);
                 if (wait is null) Assert.Empty(observed.Value.HeldTickets);

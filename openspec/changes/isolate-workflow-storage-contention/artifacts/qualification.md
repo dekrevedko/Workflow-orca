@@ -32,3 +32,9 @@ With provider code at b3f286ea the new checks recorded these results. The delaye
 | SQL Server foreground start | Distinct attempts waited on a key range at both pauses. Matching and conflicting retries passed. These two distinct-start regressions stay open until the keyed candidate. |
 
 Use the shared ResourcePoolStoreCertificationTests, PostgreSqlResourcePoolStoreCertificationTests, SqlServerPoolObservationTests and SqlServerStartIsolationTests. Run with dotnet test and filter by fully qualified class or method. The separate PostgreSQL table-lock question remains outside these read-consistency tests.
+
+## Pool observation checkpoint
+
+InMemory passed 25 of 25 pool tests, PostgreSQL passed 28 of 28, and SQL Server passed 35 of 35, with no skips. The PostgreSQL promotion tests also passed in two separate simultaneous runs. The SQL Server totals include a review follow-up. A reader inside a caller's ReadUncommitted scope observed zero available capacity before the grant committed, where the committed state still had one. Suppressing ambient enlistment, requiring read committed and retaining the five-second lock and ten-second operation limits corrected the discrepancy. SQL Server ran in Debug, the other suites in Release with SDK 10.0.403.
+
+The two disjoint server starts are still expected to fail on this checkpoint. No pool mutation, promotion, expiry, reconciliation or PostgreSQL table-lock protocol was changed.

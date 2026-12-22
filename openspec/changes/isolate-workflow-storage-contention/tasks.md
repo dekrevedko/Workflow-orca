@@ -7,8 +7,8 @@
 
 ## 2. Make pool inspections side-effect free
 
-- [ ] 2.1 Route pure SQL Server pool and evidence reads through a consistent detached read. Use one PostgreSQL snapshot and isolate InMemory waiter arrays at all ingress and egress points. Prove unchanged revisions and correctness with concurrent grant, release, evidence and confirmation changes.
-- [ ] 2.2 Retain mutation and failure behavior for expiry, promotion and reconciliation. Complete real-store, review and checkpoint checks for this independent change.
+- [x] 2.1 Route pure SQL Server pool and evidence reads through a consistent detached read. Use one PostgreSQL snapshot and isolate InMemory waiter arrays at all ingress and egress points. Prove unchanged revisions and correctness with concurrent grant, release, evidence and confirmation changes.
+- [x] 2.2 Retain mutation and failure behavior for expiry, promotion and reconciliation. Complete real-store, review and checkpoint checks for this independent change.
 
 ## 3. Build an isolated SQL Server candidate
 

@@ -99,7 +99,7 @@ internal sealed class InMemoryResourcePoolStore :
             return Task.FromResult(new ResourcePoolAcquireResult(
                 ResourcePoolAcquireStatus.Queued,
                 [],
-                waiter,
+                CopyWaiter(waiter),
                 null));
         }
     }
@@ -291,6 +291,7 @@ internal sealed class InMemoryResourcePoolStore :
         var queued = waiters
             .Where(waiter => waiter.Requirements.Any(requirement =>
                 string.Equals(requirement.PoolName, poolName, StringComparison.Ordinal)))
+            .Select(CopyWaiter)
             .ToArray();
         return new ResourcePoolSnapshot(
             poolName,
@@ -362,6 +363,9 @@ internal sealed class InMemoryResourcePoolStore :
     private static ResourcePoolReleaseEvidence CopyEvidence(ResourcePoolReleaseEvidence evidence) =>
         evidence with { ReleasedTickets = evidence.ReleasedTickets.ToArray() };
 
+    private static ResourcePoolWaiter CopyWaiter(ResourcePoolWaiter waiter) =>
+        waiter with { Requirements = waiter.Requirements.ToArray() };
+
     private bool AllPoolsExist(IEnumerable<ResourcePoolRequirement> requirements)
     {
         return requirements.All(requirement => pools.ContainsKey(requirement.PoolName));
@@ -423,7 +427,7 @@ internal sealed class InMemoryResourcePoolStore :
                 },
                 grantedAt);
             waiters.Remove(waiter);
-            granted.Add(waiter);
+            granted.Add(CopyWaiter(waiter));
         }
 
         return granted;

@@ -13,6 +13,8 @@ internal sealed class SqlServerStateDocumentStore
     private const int StateKeyMaxLength = 128;
     private const string StateLockPrefix = "orcacore:state:";
     private const string StateTable = "orcacore_provider_state";
+    private const string LockTimeout = "set lock_timeout 5000;";
+    private static readonly TimeSpan OperationBudget = TimeSpan.FromSeconds(10);
     private readonly SemaphoreSlim initializationGate = new(1, 1);
     private readonly SqlServerSchema schemaOwner;
     private readonly string quotedSchema;
@@ -89,11 +91,11 @@ internal sealed class SqlServerStateDocumentStore
             },
             async transaction =>
             {
-                budget.CancelAfter(TimeSpan.FromSeconds(10));
+                budget.CancelAfter(OperationBudget);
                 await using (var bounds = connection.CreateCommand())
                 {
                     bounds.Transaction = transaction;
-                    bounds.CommandText = "set lock_timeout 5000";
+                    bounds.CommandText = LockTimeout;
                     await bounds.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 }
                 if (beforeLock is not null) await beforeLock(connection, transaction).ConfigureAwait(false);
@@ -146,7 +148,9 @@ internal sealed class SqlServerStateDocumentStore
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
         await using var connection = new SqlConnection(ConnectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        return await LoadPayloadAsync(connection, null, stateKey, cancellationToken).ConfigureAwait(false);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (stateKey == ResourcePoolStateKey) budget.CancelAfter(OperationBudget);
+        return await LoadPayloadAsync(connection, null, stateKey, budget.Token).ConfigureAwait(false);
     }
 
     internal async Task<string?> LoadPayloadAsync(
@@ -158,9 +162,12 @@ internal sealed class SqlServerStateDocumentStore
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        var lockHint = transaction is null ? string.Empty : " with (updlock, holdlock)";
+        var poolRead = transaction is null && stateKey == ResourcePoolStateKey;
+        var lockHint = transaction is not null ? " with (updlock, holdlock)"
+            : poolRead ? " with (readcommitted)" : string.Empty;
         var projection = outboxOnly ? "json_query([payload_json], 'strict $.outbox')" : "[payload_json]";
-        command.CommandText = $"select {projection} from {quotedSchema}.[{StateTable}]{lockHint} where [state_key] = @key;";
+        command.CommandText = (poolRead ? LockTimeout : string.Empty) +
+            $"select {projection} from {quotedSchema}.[{StateTable}]{lockHint} where [state_key] = @key;";
         command.Parameters.Add(new SqlParameter("@key", SqlDbType.NVarChar, StateKeyMaxLength) { Value = stateKey });
         // Stream large state documents once. Buffering the entire nvarchar(max) value in
         // SqlClient can repeatedly process earlier packets while the workflow lock is held.
