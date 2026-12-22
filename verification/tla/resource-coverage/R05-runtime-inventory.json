@@ -292,7 +292,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.cs",
-      "sha256": "0d286403a3789ef0b578f39cb45c8dfb61a0abb81228f5edf450a3caf7686f61"
+      "sha256": "45cb083c6a8c89f8548cc1dde5e87c35543f4448188ef94d71ae5e4f6e01ef73"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceWakeCertification.Ports.cs",
