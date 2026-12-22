@@ -1,11 +1,18 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 365,
-  "recordBytes": 96767,
-  "recordSha256": "e764d050c4fce1b156c847d03bf0c9cce9a10ced6634ba6f076d804a8cb75b40",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 367,
+  "recordBytes": 97244,
+  "recordSha256": "b31508979073a72ba739cf59738ac39d7ab178779396e86c9003fe1bdbbf03b8",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "quality-and-verification",
+      "count": 2,
+      "turnsGreenChange": "optimize-postgresql-workflow-storage",
+      "turnsGreenTask": "1.2"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -242,11 +249,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 111,
-  "capabilityDirectoryBytes": 9028,
-  "capabilityDirectorySha256": "920ed5c375126a80bc2af59bd48d36f218141551b56d1dbed424d007259cba62",
-  "artifactPath": "openspec/changes/isolate-workflow-storage-contention/artifacts/sync-openspec-provenance-2026-12-21.md",
-  "artifactNormalizedSha256": "6bb20ce3e715335cfed83623e98574d8588eea5e1a042777ba49ad5c2c7a37c2",
+  "capabilityDirectoryCount": 113,
+  "capabilityDirectoryBytes": 9199,
+  "capabilityDirectorySha256": "2ff0468da4e13eb31a2cca43117caa75cb3839bb64cbf3490d226546e5033aaa",
+  "artifactPath": "openspec/changes/optimize-postgresql-workflow-storage/artifacts/pending-openspec-provenance-2026-12-22.md",
+  "artifactNormalizedSha256": "c232096ba5cc462e5dcecd1af1c876b47389499c5ed89571720ebc5dfe5ef379",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
