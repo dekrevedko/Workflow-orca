@@ -204,7 +204,11 @@ public sealed class DagStreamIdentitySliceGuards
             var includes = project.Descendants("ItemGroup").Single(g => (string?)g.Attribute("Label") == "DagRunPrivate")
                 .Elements("Compile").Select(c => ((string)c.Attribute("Include")!).Replace('\\','/')).ToArray();
             var links = new List<string> { "../OrcaCore.Runtime.Protocol/Durable/Dag/DagRunStateReducer.cs", "../OrcaCore.Provider.Abstractions/Dag/Internal/DagRunStoreRules.cs" };
-            if (provider != "InMemory") links.Add("../OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs");
+            if (provider != "InMemory")
+            {
+                links.Add("../OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs");
+                links.Add("../OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.Pressure.cs");
+            }
             includes.Should().Equal(links,"private implementation sources must be compiled by their exact owning providers");
         }
         var contractProject = XDocument.Load(Path.Combine(root,"src","OrcaCore.Provider.Abstractions","OrcaCore.Provider.Abstractions.csproj"));

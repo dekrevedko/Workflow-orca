@@ -65,7 +65,7 @@ public sealed class PostgreSqlActivitySessionTests
             if (released is not null) break;
             Assert.True(elapsed.Elapsed < releaseTimeout,
                 $"Peer could not acquire {first} within {releaseTimeout} of owner disposal.");
-            await Task.Delay(pollInterval, ct);
+            await Task.Delay(pollInterval, TimeProvider.System, ct);
         }
     }
 }

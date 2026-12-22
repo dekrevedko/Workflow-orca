@@ -236,6 +236,7 @@ public sealed class DurableOwnerElectionTests
 
     [Fact]
     [Trait("AC", "AC-649")]
+    [Trait("AC", "DR-AC-033")]
     public async Task RolloverKeepsTheOriginalWorkflowWakeAndAnEarlyDeliveryDoesNotConsumeIt()
     {
         var token = TestContext.Current.CancellationToken;
@@ -259,7 +260,19 @@ public sealed class DurableOwnerElectionTests
             (await runtime.DriveAsync(id, DurableDriveMode.Required, token)).Outcome);
         var after = (await store.LoadCheckpointAsync(id, token)).Value;
         Assert.Equal(wake, Assert.Single(after.RuntimeState.ActiveTimers));
-        Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(6), DurableExecutionEnvelopeV2.Deserialize(after.Payload).WorkflowDeadline);
+        var envelope = DurableExecutionEnvelopeV2.Deserialize(after.Payload);
+        Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(6), envelope.WorkflowDeadline);
+        Assert.Equal(1, envelope.ContinueAsNewGeneration);
+        Assert.Equal(envelope.ContinueAsNewGeneration, after.ContinueAsNewGeneration);
+        Assert.Equal(definition.DefinitionVersion, envelope.PlanBinding.DefinitionVersion);
+        Assert.Equal(definition.DefinitionFingerprint.Value, envelope.PlanBinding.PlanFingerprint);
+        Assert.Equal(DurableStartInput.Capture(2).Payload.Payload, envelope.StatePayload);
+        Assert.Equal(envelope.RootFiberId, Assert.Single(envelope.Fibers).FiberId);
+        Assert.Empty(envelope.Scopes);
+        var rollover = Assert.Single((await store.LoadTailAsync(new(id), StreamVersion.Empty, token))
+            .OfType<WorkflowContinuedAsNewEvent>());
+        Assert.Equal(rollover.Generation, envelope.ContinueAsNewGeneration);
+        Assert.Equal(rollover.PreviousStreamVersion.Value + 1, after.StreamVersion.Value);
         var delivery = new FireTimerCommand
         {
             CommandId = CommandId.New(), InstanceId = id, TimerId = wake.TimerId, RequestedAt = wake.FireAt

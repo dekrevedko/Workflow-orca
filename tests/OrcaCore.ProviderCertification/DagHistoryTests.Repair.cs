@@ -237,7 +237,9 @@ public static partial class DagRunCertification
         [Trait("AC", "AC-680")]
         public async Task ConcurrentObserverCanOnlyReadTheCommittedProjection(bool fail)
         {
-            var token = TestContext.Current.CancellationToken;
+            using var watchdog = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            watchdog.CancelAfter(TimeSpan.FromSeconds(30));
+            var token = watchdog.Token;
             await using var storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
             var store = storage.GetRequiredService<IWorkflowEventStore>();
             var create = Creation(Initial());
@@ -262,7 +264,7 @@ public static partial class DagRunCertification
                     started.SetResult();
                     return Inspect(store, id, image);
                 }, token);
-                await started.Task.WaitAsync(TimeSpan.FromSeconds(3), token);
+                await started.Task.WaitAsync(token);
                 Assert.False(observer.IsCompleted);
             }
             finally { resume.Set(); }

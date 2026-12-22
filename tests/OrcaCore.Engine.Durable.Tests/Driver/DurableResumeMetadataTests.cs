@@ -69,6 +69,7 @@ public sealed class DurableResumeMetadataTests
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-033")]
     public async Task RolloverConsumesOnlyMatchedApprovalAndRetainsOriginalTimer()
     {
         var token = TestContext.Current.CancellationToken;

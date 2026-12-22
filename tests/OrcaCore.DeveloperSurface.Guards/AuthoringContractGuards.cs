@@ -158,6 +158,7 @@ public sealed class AuthoringContractInfrastructureGuards
 public sealed class ProductAuthoringGreenGuards
 {
     [Fact]
+    [Trait("AC", "AC-303")]
     public void Product_DoesNotExportSupersededAuthoringEntryPointsOrDeferredFamilies()
     {
         var exported = PublicSurfaceCatalog.Assemblies

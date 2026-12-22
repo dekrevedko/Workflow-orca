@@ -437,6 +437,7 @@ public static class LeaseAdmissionScenarioHost
             definition.DefinitionVersion,
             "input",
             CancellationToken.None);
+        await runtime.CompleteScheduledVisitsAsync(store, started.Handle);
         var snapshot = (await store.GetAsync(started.InstanceId, CancellationToken.None)).Value;
         if (snapshot.Status != WorkflowInstanceStatus.Completed)
         {

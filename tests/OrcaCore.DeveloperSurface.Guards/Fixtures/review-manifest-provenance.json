@@ -1303,7 +1303,6 @@
         }
       ],
       "currentWorktreeMatchPaths": [
-        "tests/OrcaCore.Core.Tests/Compilation/PublicDefinitionCompilerContractTests.cs",
         "docs/review/harmonize-downstream-capability-specs-task-6-2-dirty-manifest-2026-08-31.txt",
         "docs/review/harmonize-downstream-capability-specs-task-6-2-independent-review-request-2026-08-31.md",
         "openspec/changes/harmonize-downstream-capability-specs/artifacts/task-6-2-workflow-failure-provenance-requirement-2026-08-31.md"
@@ -2205,7 +2204,6 @@
         }
       ],
       "currentWorktreeMatchPaths": [
-        "tests/OrcaCore.DeveloperSurface.BehaviorScenarios/LeaseExitScenarioHost.cs",
         "tests/OrcaCore.DeveloperSurface.Guards/LeaseDiscoveryAndGovernanceContractGuards.cs",
         "docs/review/harmonize-downstream-capability-specs-task-7-2-dirty-manifest-2026-09-16.txt",
         "docs/review/harmonize-downstream-capability-specs-task-7-2-independent-review-request-2026-09-16.md",

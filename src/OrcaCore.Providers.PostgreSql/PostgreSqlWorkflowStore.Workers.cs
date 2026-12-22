@@ -162,7 +162,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         Guid after;
         lock (repairGate) after = repairCursor;
         await using var command = new NpgsqlCommand(
-            """
+            $"""
             select a.instance_id, c.content_type, c.payload, e.payload
             from orcacore_instance_authority a
             left join orcacore_checkpoints c on c.instance_id = a.instance_id
@@ -170,7 +170,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                                         and e.version = 1 and e.event_type = 'WorkflowStartedEvent'
             where a.worker_execution is null and a.instance_id > @after
               and (a.recover_at is not null or exists (
-                  select 1 from orcacore_outbox o where o.instance_id = a.instance_id and o.kind = 'continue'
+                  select 1 from orcacore_outbox o where o.instance_id = a.instance_id and o.kind = '{OutboxKinds.Continue}'
                   and o.state in ('Pending','Claimed','Retryable')))
             order by a.instance_id limit @page for update of a skip locked
             """, connection, transaction);

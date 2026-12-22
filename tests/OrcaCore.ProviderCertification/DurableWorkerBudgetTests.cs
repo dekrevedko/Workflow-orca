@@ -26,6 +26,8 @@ public sealed class DurableWorkerBudgetTests
     [InlineData(24, 30000)]
     [InlineData(32, 500)]
     [InlineData(64, 30000)]
+    [Trait("AC", "DR-AC-017")]
+    [Trait("AC", "DR-AC-005")]
     public async Task InlineResumedAndSharedTurnsStopAtTheirCommandLimit(int commands, int milliseconds)
     {
         await using var fixture = new Fixture(steps: 100);
@@ -121,6 +123,7 @@ public sealed class DurableWorkerBudgetTests
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-017")]
     public async Task RunningStepFinishesWithoutSpendingTheNextAdmission()
     {
         await using var fixture = new Fixture(steps: 2);
@@ -285,6 +288,36 @@ public sealed class DurableWorkerBudgetTests
         Assert.Empty(drained.QueuedWaiters);
     }
 
+    [Fact]
+    [Trait("AC", "AC-013")]
+    [Trait("AC", "DR-AC-005")]
+    [Trait("AC", "DR-AC-014")]
+    [Trait("AC", "DR-AC-017")]
+    public async Task BudgetCutAfterOneCompletedStepLeavesOneSuccessorForReplacement()
+    {
+        await using var fixture = new Fixture(steps: 2);
+        InstanceId id;
+        await using (var first = fixture.Worker(2, 30000))
+        {
+            id = await fixture.StartAsync(first.GetRequiredService<DurableWorkflowRuntime>());
+            fixture.AssertExhausted(2);
+            Assert.Equal(1, fixture.Body.Calls);
+        }
+        var last = fixture.Commits[^1];
+        Assert.Single(last.Events.OfType<WorkflowStepCompletedEvent>());
+        var reminder = Assert.Single(last.OutboxRecords, row => row.Kind == OutboxKinds.Continue);
+        Assert.Equal(OutboxRecordState.Pending, (await fixture.OutboxStore.GetStateAsync(reminder.OutboxRecordId, Token)).Value);
+        await using var replacement = fixture.Worker(64, 30000);
+        var pump = replacement.GetRequiredService<DurableContinuationPump>();
+        var request = new OutboxClaimRequest(8, default, TimeSpan.FromMinutes(1));
+        for (var i = 0; i < 8 && await pump.PumpOnceAsync(request, Token) > 0; i++) { }
+        var history = await fixture.EventStore.LoadTailAsync(new(id), StreamVersion.Empty, Token);
+        Assert.Equal(2, fixture.Body.Calls);
+        Assert.Equal(2, history.OfType<WorkflowStepCompletedEvent>().Select(step => step.StepPath).Distinct().Count());
+        Assert.Single(history.OfType<WorkflowCompletedEvent>());
+        Assert.Equal(OutboxRecordState.Dispatched, (await fixture.OutboxStore.GetStateAsync(reminder.OutboxRecordId, Token)).Value);
+    }
+
     private sealed class Step : IStep<int>
     {
         internal int Calls;
@@ -292,7 +325,7 @@ public sealed class DurableWorkerBudgetTests
         public async ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
         {
             Calls++;
-            if (Delay > TimeSpan.Zero) await Task.Delay(Delay, token);
+            if (Delay > TimeSpan.Zero) await Task.Delay(Delay, TimeProvider.System, token);
             return new StepResult.Completed();
         }
     }
@@ -305,6 +338,7 @@ public sealed class DurableWorkerBudgetTests
         internal readonly List<(DurableDriverSegmentObservation Outcome, int Commands)> Segments = [];
         private int committed;
         private readonly ResourcePoolName? pool;
+        internal readonly List<ProviderCommitBatch> Commits = [];
         internal ProviderCommitBatch? Acquisition;
         internal bool DelayAcquisitionReload;
         internal bool ReloadDelayed;
@@ -347,11 +381,12 @@ public sealed class DurableWorkerBudgetTests
                     if (!delayNextRead) return;
                     delayNextRead = false;
                     ReloadDelayed = true;
-                    await Task.Delay(TimeSpan.FromMilliseconds(550), token);
+                    await Task.Delay(TimeSpan.FromMilliseconds(550), TimeProvider.System, token);
                 },
                 Append = async (batch, token) =>
                 {
                     var result = await EventStore.AppendAsync(batch, token);
+                    if (result.IsSuccess) Commits.Add(batch);
                     if (result.IsSuccess && !batch.Events.Any(item => item is WorkflowStartedEvent)) committed++;
                     if (result.IsSuccess && batch.Events.Any(item =>
                         item is WorkflowResourcePoolAcquiredEvent or WorkflowResourcePoolQueuedEvent))

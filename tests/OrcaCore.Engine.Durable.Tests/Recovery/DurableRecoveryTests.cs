@@ -195,7 +195,70 @@ public sealed class DurableRecoveryTests
         appliedE.Value.State.Should().Be(InboxRecordState.Applied);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "DR-AC-003")]
+    public async Task MatchedWaitIsDiscoveredWithinOnePollOrOneExpiryScan(bool loseOwner)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        using var store = new InMemoryWorkflowProvider(clock);
+        var name = EventName.Create("bounded-wait");
+        var contract = WorkflowEventContract.Create(name, EventContractVersion.Initial);
+        var correlation = CorrelationId.Create("discovery");
+        var definition = WaitingDefinition(DefinitionId.New(), name);
+        var starter = CreateFacade(store, store, store, true, clock, contract);
+        var handle = starter.Registry.Register(definition).GetHandleOrThrow();
+        var instance = (await handle.StartOrGetAsync(new Input(correlation.Value),
+            StartIdempotencyKey.Create("wait-discovery"), token)).GetHandleOrThrow();
+        var id = instance.InstanceId;
+        var callback = CreateFacade(store, store, store, false, clock, contract);
+        var replacement = CreateFacade(store, store, store, false, clock, contract);
+        replacement.Registry.Register(definition).GetHandleOrThrow();
+        var request = PumpRequest() with
+        {
+            Capabilities = replacement.Runtime.Capabilities,
+            KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue)
+        };
+        var pump = new DurableContinuationPump(store, replacement.Runtime, replacement.Processor, clock);
+        // Settle earlier reminders so only the committed match can explain the discovery.
+        while (await pump.PumpOnceAsync(request, token) > 0) { }
+        var inbound = RecoveryEvent(id, "match", name, correlation);
+        Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await callback.Events.AcceptAsync(inbound, token));
+        Assert.Single((await store.LoadTailAsync(new(id), StreamVersion.Empty, token)).OfType<WorkflowWaitMatchedEvent>());
+
+        var start = clock.GetUtcNow();
+        if (loseOwner)
+        {
+            // Simulate the dead host leaving both a live outbox claim and a grant behind.
+            var held = Assert.Single(await store.ClaimAsync(request with { LeaseDuration = TimeSpan.FromMinutes(5) }, token));
+            var authority = (IInstanceAuthorityStore)store.Events;
+            var (lost, until) = await authority.UpdateAuthorityAsync(id.Value, (row, now) =>
+                (row.Take(Guid.NewGuid(), "default", now, InstanceControl.None, driving: true), row.Until), token);
+            Assert.NotNull(lost);
+            var recovery = (IWorkerRecoverySelection)authority;
+            var capabilities = replacement.Runtime.Capabilities!;
+            Assert.DoesNotContain(id.Value, await recovery.DiscoverEligibleAsync(capabilities, 1, token, null));
+            clock.Advance(until - start + TimeSpan.FromSeconds(5));
+            Assert.True(clock.GetUtcNow() - start <= TimeSpan.FromSeconds(35));
+            Assert.Contains(id.Value, await recovery.DiscoverEligibleAsync(capabilities, 1, token, null));
+            Assert.Equal(OutboxRecordState.Claimed, (await store.GetStateAsync(held.OutboxRecordId, token)).Value);
+            await replacement.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+        }
+        else
+        {
+            var reminder = Assert.Single(await store.ClaimAsync(request, token));
+            Assert.Equal(start, clock.GetUtcNow());
+            Assert.True(await store.ReleaseAsync(reminder.OutboxRecordId, reminder.DispatchAttempt, token));
+            Assert.True(await pump.PumpOnceAsync(request, token) > 0);
+        }
+        Assert.Equal(WorkflowInstanceStatus.Completed, (await instance.GetSnapshotAsync(token)).Status);
+        Assert.Single((await store.LoadTailAsync(new(id), StreamVersion.Empty, token)).OfType<WorkflowResumeConsumedEvent>());
+    }
+
     [Fact]
+    [Trait("AC", "DR-AC-009")]
     public async Task CallbackOnlyAcceptance_CommitsHandoffAndCompetingDefinitionOwnersResumeOnce()
     {
         var store = new InMemoryWorkflowProvider();

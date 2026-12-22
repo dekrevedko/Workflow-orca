@@ -96,7 +96,7 @@ public sealed class GroupedContinuationPumpTests
             host.Token.ThrowIfCancellationRequested();
             await Task.Yield();
         }
-        Assert.NotSame(spin.Task, await Task.WhenAny(spin.Task, Task.Delay(150, host.Token)));
+        Assert.NotSame(spin.Task, await Task.WhenAny(spin.Task, Task.Delay(TimeSpan.FromMilliseconds(150), TimeProvider.System, host.Token)));
         Assert.InRange(host.Claims.Requests.Count, 2, 3);
         Assert.Empty(host.Step.Entries);
         Assert.Empty(host.Claims.Active);

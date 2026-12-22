@@ -465,7 +465,7 @@ public sealed class R4DurableEngineFindingsTests
             {
                 AcquireAppendRejected = true;
                 if (DelayRejection)
-                    await Task.Delay(TimeSpan.FromMilliseconds(1100), cancellationToken);
+                    await Task.Delay(TimeSpan.FromMilliseconds(1100), TimeProvider.System, cancellationToken);
                 return EventStoreConflict.ExpectedVersionMismatch(batch.ExpectedVersion, batch.ExpectedVersion);
             }
 

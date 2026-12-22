@@ -24,6 +24,7 @@
     <Compile Include="..\OrcaCore.Runtime.Protocol\Durable\Dag\DagRunStateReducer.cs" Link="Internal\DagRunStateReducer.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunStoreRules.cs" Link="Internal\DagRunStoreRules.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.cs" Link="Internal\DagRunSqlStore.cs" />
+    <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Pressure.cs" Link="Internal\DagRunSqlStore.Pressure.cs" />
   </ItemGroup>
   <PropertyGroup Condition="'$(DagMaintenance)' == 'true'">
     <OutputType>Exe</OutputType>

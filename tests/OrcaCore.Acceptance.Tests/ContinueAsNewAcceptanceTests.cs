@@ -11,6 +11,7 @@ public sealed class ContinueAsNewAcceptanceTests
 {
     [Fact]
     [Trait("AC", "AC-313")]
+    [Trait("AC", "DR-AC-033")]
     public async Task ContinueAsNew_DurableInstance_RemainsQueryableByOriginalIdentity()
     {
         using var host = CreateHost();

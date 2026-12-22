@@ -123,7 +123,7 @@ public sealed class DurableContinuationWakeTests
             clock.Advance(interval);
             step.Release.TrySetResult();
             while ((await store.GetAsync(id, token)).Value.Status != WorkflowInstanceStatus.Completed)
-                await Task.Delay(1, token);
+                await Task.Delay(TimeSpan.FromMilliseconds(1), TimeProvider.System, token);
         }
         finally
         {

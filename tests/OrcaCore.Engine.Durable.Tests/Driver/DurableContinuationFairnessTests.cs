@@ -134,6 +134,7 @@ public sealed class DurableContinuationFairnessTests
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-027")]
     public async Task MismatchedSignalPoisonsOnlyItsOwnClaimBeforeCheckingNotBefore()
     {
         var token = TestContext.Current.CancellationToken;
@@ -161,6 +162,8 @@ public sealed class DurableContinuationFairnessTests
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-017")]
+    [Trait("AC", "AC-013")]
     public async Task SharedContinuationTurn_YieldsLongInstancesAndResumesEachStepOnce()
     {
         const int steps = 48;

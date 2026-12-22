@@ -214,6 +214,7 @@ public static partial class LeaseExitScenarioHost
             normalDefinition.DefinitionVersion,
             "input",
             CancellationToken.None);
+        await normalRuntime.CompleteScheduledVisitsAsync(normalStore, normalStart.Handle);
         var normalToken = LeaseProtectionToken.Parse(normalProbe.ProtectionToken!);
         var normalRecovery = normalRuntime.LeaseRecovery;
         var late = await normalRecovery.ConfirmProtectedWorkStoppedAsync(
@@ -232,8 +233,6 @@ public static partial class LeaseExitScenarioHost
             throw new InvalidOperationException(
                 "Normal release did not retain a non-confirmable token tombstone.");
         }
-
-        _ = normalStart;
     }
 
     [Phase0Scenario("causal-release-gap-recovery", "3.11c")]

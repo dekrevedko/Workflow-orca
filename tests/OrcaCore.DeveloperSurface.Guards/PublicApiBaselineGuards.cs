@@ -219,6 +219,7 @@ public sealed class PublicApiBaselineInfrastructureGuards
     };
 
     [Fact]
+    [Trait("AC", "DR-AC-028")]
     public void EveryTargetAssembly_MatchesTheApprovedExactPublicApiBaseline()
     {
         var packageFeed = Environment.GetEnvironmentVariable(PublicApiBaseline.PackageFeedVariable);
@@ -277,6 +278,7 @@ public sealed class PublicApiBaselineInfrastructureGuards
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-028")]
     public void RemovedDeferredAndWrongOwnerPublicSymbols_AreAbsentBeforeBaselineApproval()
     {
         ForbiddenPublicSymbols.Should().OnlyHaveUniqueItems();

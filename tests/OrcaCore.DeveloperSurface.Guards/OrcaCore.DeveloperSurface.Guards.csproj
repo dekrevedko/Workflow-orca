@@ -12,6 +12,7 @@
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../scripts/verification/TestSourceOwnership.cs" Link="TestSourceOwnership.cs" />
     <Compile Remove="CompileFixtures/**/*.cs" />
     <None Include="CompileFixtures/**/*.cs" />
     <Compile Remove="PackageFixtures/**/*.cs" />

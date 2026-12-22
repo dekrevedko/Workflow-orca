@@ -22,6 +22,7 @@ public sealed class CompanionTerminalReportTests
     [InlineData("valid")]
     [InlineData("stale-uid")]
     [InlineData("nonterminal")]
+    [Trait("AC", "DR-AC-021")]
     public Task CompletedReport_ContinuesUnderOriginalLease(string scenario) =>
         CompanionTerminalReportCertification.RunAsync(new ServiceCollection().AddOrcaCoreInMemoryDurableProvider(), null, scenario);
 }

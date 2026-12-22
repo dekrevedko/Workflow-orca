@@ -425,6 +425,7 @@ public sealed class FacadeHostingProductSurfaceGuards
     [Fact]
     [Trait("AC", "AC-116")]
     [Trait("AC", "AC-118")]
+    [Trait("AC", "DR-AC-030")]
     public void Reflection_EventRoutesAndAcceptanceResultsAreClosedToTheExactCases()
     {
         ExactNestedTypes("OrcaCore.WorkflowEventRoute",
@@ -514,6 +515,7 @@ public sealed class FacadeHostingProductSurfaceGuards
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-030")]
     public void Reflection_IngressAndDispatcherExposeOnlyTheApprovedMethods()
     {
         var ingress = RequiredType("OrcaCore.Durable.Hosting.IWorkflowEventIngress");

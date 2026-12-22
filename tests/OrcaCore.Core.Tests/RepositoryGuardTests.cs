@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using AwesomeAssertions;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using OrcaCore.TestSupport;
 using Xunit;
 
@@ -131,7 +133,11 @@ public sealed partial class RepositoryGuardTests
             "openspec/changes/reshape-developer-facing-interfaces/artifacts/task-8-10-cases.json")));
         var compiledCatalogIds = task810.RootElement.GetProperty("criteria").EnumerateObject().Select(row => row.Name);
 
+        var reserved = DeferredAcceptanceCriteria(repoRoot);
+        taggedIds.Intersect(reserved).Should().BeEmpty("deferred surfaces cannot receive positive v1 credit");
+        compiledCatalogIds.Intersect(reserved).Should().BeEmpty();
         catalogIds
+            .Except(reserved, StringComparer.Ordinal)
             .Except(compiledCatalogIds, StringComparer.Ordinal)
             .Except(taggedIds, StringComparer.Ordinal)
             .Except(AcceptanceCriterionWaivers.Keys, StringComparer.Ordinal)
@@ -517,15 +523,96 @@ public sealed partial class RepositoryGuardTests
             .ToHashSet(StringComparer.Ordinal);
     }
 
+    private static HashSet<string> DeferredAcceptanceCriteria(string repoRoot)
+    {
+        var source = File.ReadAllText(Path.Combine(repoRoot, "docs", "specs", "12-acceptance-criteria.md"));
+        var reserved = new HashSet<string>(StringComparer.Ordinal);
+        AddReservations("## Deferred saga scenario reservations", "## Management & operations", 401, 9);
+        AddReservations("The following IDs are explicit **deferred-surface reservations**",
+            "No v1 positive fixture", 512, 6);
+        return reserved;
+
+        void AddReservations(string from, string until, int start, int count)
+        {
+            var begin = source.IndexOf(from, StringComparison.Ordinal);
+            Assert.True(begin >= 0, $"Missing reservation heading {from}");
+            var end = source.IndexOf(until, begin, StringComparison.Ordinal);
+            Assert.True(end > begin);
+            var block = source[begin..end];
+            Assert.Contains("excluded from v1 gates", block, StringComparison.Ordinal);
+            var ids = AcceptanceCatalogRegex().Matches(block).Select(m => m.Groups[1].Value).ToArray();
+            Assert.Equal(Enumerable.Range(start, count).Select(n => $"AC-{n}"), ids);
+            reserved.UnionWith(ids);
+        }
+    }
+
+    [Fact]
+    [Trait("AC", "AC-686")]
+    public void GroupingComparison_HasPairedMeasuredPathsAndSettledAttemptsForEveryProvider()
+    {
+        // This guards the measured comparison. Reproducing the workload and assessing
+        // latency, CPU and fairness remain separate from running the unit suite.
+        var lines = File.ReadAllLines(Path.Combine(FindRepoRoot(), "openspec", "changes",
+            "bound-durable-continuation-grouping", "artifacts", "measurements", "samples.csv"));
+        var header = lines[0].Split(',');
+        var samples = lines.Skip(1).Select(line => line.Split(',')).Select(fields =>
+        {
+            Assert.Equal(header.Length, fields.Length);
+            return header.Zip(fields).ToDictionary(pair => pair.First, pair => pair.Second);
+        }).ToArray();
+        foreach (var provider in new[] { "InMemory", "PostgreSql", "SqlServer" })
+        {
+            var series = samples.Where(s => s["series"] == provider).ToArray();
+            Assert.NotEmpty(series);
+            var groups = series.Where(s => s["profile"].StartsWith("grouped/", StringComparison.Ordinal)).ToArray();
+            var singles = series.Where(s => s["profile"].StartsWith("disabled/", StringComparison.Ordinal)).ToArray();
+            Assert.NotEmpty(groups);
+            Assert.Equal(groups.Select(s => s["calls"]).Order(), singles.Select(s => s["calls"]).Order());
+            Assert.Contains(groups, s => Number(s, "peak") > Number(s, "peak_keys"));
+            foreach (var row in singles)
+            {
+                Assert.Equal(0, Number(row, "extras"));
+                Assert.Equal(Number(row, "peak_keys"), Number(row, "peak"));
+            }
+            foreach (var row in groups.Concat(singles))
+            {
+                Assert.Equal(provider, row["provider"]);
+                Assert.Equal(row["calls"], row["profile"].Split('/')[1]);
+                Assert.True(Number(row, "req") > 0);
+                Assert.Equal(row["req"], row["grouped"]);
+                Assert.Equal(row["rows"], row["tagged"]);
+                Assert.Equal(Number(row, "rows"), Number(row, "marks") + Number(row, "rel"));
+                Assert.Equal(0, Number(row, "held"));
+                Assert.InRange(Number(row, "peak_keys"), 1, 8);
+                Assert.InRange(Number(row, "peak"), 1, row["profile"].StartsWith("grouped/", StringComparison.Ordinal) ? 12 : 8);
+            }
+        }
+
+        static int Number(Dictionary<string, string> row, string name) =>
+            int.Parse(row[name], System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private static IReadOnlySet<string> TaggedAcceptanceCriteria(string repoRoot)
     {
-        return Directory
-            .EnumerateFiles(Path.Combine(repoRoot, "tests"), "*.cs", SearchOption.AllDirectories)
-            .Where(file => !IsBuildOutput(file))
-            .Select(File.ReadAllText)
-            .SelectMany(source => AcceptanceTraitRegex().Matches(source))
-            .Select(match => match.Groups[1].Value)
-            .ToHashSet(StringComparer.Ordinal);
+        var ordinary = new HashSet<string>(StringComparer.Ordinal);
+        var maintenance = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in OrcaCore.Verification.TestSourceOwnership.Evaluate(repoRoot))
+        {
+            var source = File.ReadAllText(Path.Combine(repoRoot, item.Source));
+            if (!source.Contains("Trait(", StringComparison.Ordinal)) continue;
+            var symbols = item.Symbols.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var syntax = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(preprocessorSymbols: symbols));
+            var ids = item.Maintenance ? maintenance : ordinary;
+            foreach (var attribute in syntax.GetRoot().DescendantNodes().OfType<AttributeSyntax>())
+            {
+                var match = AcceptanceTraitRegex().Match(attribute.ToString());
+                if (match.Success) ids.Add(match.Groups[1].Value);
+            }
+        }
+        // Only the two DAG maintenance criteria may rely exclusively on the opt-in build.
+        Assert.Equal(new[] { "AC-680", "AC-681" }, maintenance.Except(ordinary).Order(StringComparer.Ordinal));
+        ordinary.UnionWith(maintenance);
+        return ordinary;
     }
 
     private static IReadOnlySet<string> CatalogedIntegrationScenarios(string repoRoot)

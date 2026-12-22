@@ -16,7 +16,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Recovery.cs",
-      "sha256": "4adb9f7fc4695bae572096a9d9cf52fc384d5260364e09cc954958dc805a051e"
+      "sha256": "97d2ec558f7f1ac3b9441765539269ec14c82127d723771ec08c6b4e28738aa1"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.Resize.cs",
@@ -48,15 +48,19 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "95ccb7358012406aae026895b4f242a842cbbf4e316e579ec6f0e4ad51a02be5"
+      "sha256": "25283cd34b7f419d1e4b12d8e90a76d9a8df5e846ea2158f80d08fc48411d1c6"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "58fa4c2884840fd82ce0cde9843023c8582777c9d6fcb2cb1988f9c96b654297"
+      "sha256": "31425bce49c6915b8fedb73c92ab02501d8cb5cc70b1029bfe96c54fbc1861b7"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/DagEventStoreProbe.cs",
       "sha256": "cd72b0f847570d459a5f70e20af020e2cce5de98299924ce505a814958698761"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",
+      "sha256": "806b60f3f8ac0318acc56b52430c48be7487881aac78dd068f1986da2aeb44ec"
     }
   ],
   "providers": [

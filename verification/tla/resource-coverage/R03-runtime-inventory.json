@@ -28,7 +28,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs",
-      "sha256": "26a85515317b43b7088b3b24355b2345d387c9becd94584540cdc5a2ad29a18a"
+      "sha256": "b5bd717668fc90fa7461c362ae7e9f8966226729cfe559dfa00e82b4ead4601f"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
@@ -108,7 +108,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
-      "sha256": "e14db385a90a6fe5ba7712ac93886136963e52e7f5bd4588b70f0257b90e39a2"
+      "sha256": "25283cd34b7f419d1e4b12d8e90a76d9a8df5e846ea2158f80d08fc48411d1c6"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlResourceGovernanceCertificationTests.cs",
@@ -124,7 +124,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "23ff4c59961e0c7fedbc26560402b142559d34bace5e906867657c5385b0f421"
+      "sha256": "31425bce49c6915b8fedb73c92ab02501d8cb5cc70b1029bfe96c54fbc1861b7"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipProcessTests.cs",
@@ -140,7 +140,15 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "b9ab6ad9f529a0d26acd05892eae1db671cb7ee61817760b7e52d714050503ed"
+      "sha256": "40e52b01dee3033379de42e98decad6d1fd691126c0562508959d6577a97e030"
+    },
+    {
+      "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",
+      "sha256": "806b60f3f8ac0318acc56b52430c48be7487881aac78dd068f1986da2aeb44ec"
+    },
+    {
+      "path": "src/OrcaCore.Engine.Durable/Diagnostics/OrcaCoreDurableDiagnostics.cs",
+      "sha256": "ca10d05a9599f79f3ab03d2b96702414b6bf6b13bdebd2d651b42dbc961e23c9"
     }
   ],
   "providers": [

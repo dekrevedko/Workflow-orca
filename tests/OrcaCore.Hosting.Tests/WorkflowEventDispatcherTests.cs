@@ -243,6 +243,7 @@ public sealed class WorkflowEventDispatcherTests
 
     [Fact]
     [Trait("AC", "AC-119")]
+    [Trait("AC", "DR-AC-030")]
     public async Task PublicOutboxPump_RetryRedispatchesTheSameOutboundEventIdentity()
     {
         var services = new ServiceCollection();

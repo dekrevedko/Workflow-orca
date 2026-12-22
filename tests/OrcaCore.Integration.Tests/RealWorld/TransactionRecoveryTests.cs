@@ -271,6 +271,7 @@ public sealed class TransactionRecoveryTests(JobDatabase database) : IClassFixtu
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-024")]
     public async Task RetryBackoffSurvivesShutdownAfterAbortedImport()
     {
         using var budget = Budget();

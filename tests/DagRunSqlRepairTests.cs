@@ -297,6 +297,10 @@ public sealed partial class DagRunSqlVerificationTests
     // before taking a protected copy, retaining intentional pending duties on the earlier stops.
     private async Task WaitForSettledClaimsAsync(bool terminal, CancellationToken token)
     {
+        // The storage worker runs in real time. Bound the wait even without a test cancellation deadline.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        token = deadline.Token;
         await using var connection = Connect();
         await connection.OpenAsync(token);
         await using var command = connection.CreateCommand();
@@ -311,7 +315,7 @@ public sealed partial class DagRunSqlVerificationTests
                    terminal && row.Write.DagRunOwner is not null && row.Write.RecipientHostId is null &&
                    row.State is OutboxRecordState.Pending or OutboxRecordState.Retryable))
 #endif
-            await Task.Delay(20, token);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token);
     }
 
     private async Task InvokeMaintenanceAsync(Target target, string backupSchema, string plan, bool apply)

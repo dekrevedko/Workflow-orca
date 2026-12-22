@@ -1,0 +1,27 @@
+<Project>
+  <!-- Evaluate both configurations in one process without building, restoring or writing into the projects. -->
+  <Target Name="Collect" Returns="@(_Source)" KeepDuplicateOutputs="true">
+    <XmlPeek XmlInputPath="$(MSBuildThisFileDirectory)../../OrcaCore.slnx" Query="/Solution//Project[starts-with(@Path,'tests/')]/@Path">
+      <Output TaskParameter="Result" ItemName="_Path" />
+    </XmlPeek>
+    <ItemGroup>
+      <_Project Include="@(_Path->'../../%(Identity)')" />
+    </ItemGroup>
+    <Error Condition="'@(_Project)' == ''" Text="No solution test projects found." />
+    <MSBuild Projects="@(_Project)" Targets="CollectTestCompile" Properties="Configuration=Release;DagMaintenance=false;CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileFullPath)">
+      <Output TaskParameter="TargetOutputs" ItemName="_Source" />
+    </MSBuild>
+    <MSBuild Projects="@(_Project)" Targets="CollectTestCompile" Properties="Configuration=Release;DagMaintenance=true;CustomAfterMicrosoftCommonTargets=$(MSBuildThisFileFullPath)">
+      <Output TaskParameter="TargetOutputs" ItemName="_Source" />
+    </MSBuild>
+  </Target>
+
+  <Target Name="CollectTestCompile" Returns="@(_Compile)" KeepDuplicateOutputs="true">
+    <ItemGroup>
+      <_Compile Include="@(Compile->'%(FullPath)')" KeepDuplicates="true">
+        <Maintenance>$(DagMaintenance)</Maintenance>
+        <Symbols>$(DefineConstants)</Symbols>
+      </_Compile>
+    </ItemGroup>
+  </Target>
+</Project>

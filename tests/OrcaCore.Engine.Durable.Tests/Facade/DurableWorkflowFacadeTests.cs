@@ -153,6 +153,7 @@ public sealed class DurableWorkflowFacadeTests
     }
 
     [Fact]
+    [Trait("AC", "AC-503")]
     public async Task Registry_StartsReopensAndReturnsCommittedTypedOutput()
     {
         var services = CreateFacade();

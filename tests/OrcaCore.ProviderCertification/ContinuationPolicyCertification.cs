@@ -21,6 +21,7 @@ public sealed class InMemoryContinuationPolicyTests
     [InlineData(3)]
     [InlineData(5)]
     [InlineData(9)]
+    [Trait("AC", "DR-AC-027")]
     public async Task ReplacementUsesTheRecordedDueTime(int failures)
     {
         await using var root = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
@@ -160,6 +161,9 @@ public static class ContinuationPolicyCertification
                 var parked = Assert.Single(history.OfType<WorkflowParkedEvent>());
                 Assert.Equal(clock.Provider, parked.OccurredAt);
                 Assert.Equal(ordinal, parked.FailedAttemptCount);
+                Assert.Equal(DurableParkReason.Poison, parked.Reason);
+                Assert.NotNull(parked.PositionStreamVersion);
+                Assert.False(string.IsNullOrWhiteSpace(parked.ErrorSummary));
                 Assert.Equal(ordinal - 1, recorded.Length);
                 await using var replacement = await Build(int.MaxValue);
                 await replacement.GetRequiredService<DurableContinuationPump>().PumpOnceAsync(request, token);

@@ -6,6 +6,7 @@ using OrcaCore.Providers.InMemory;
 
 namespace OrcaCore.Integration.Tests.CurrentSurface;
 
+[Trait("AC", "AC-682")]
 public sealed class ContinuationGroupingRegistrationTests
 {
     [Fact]

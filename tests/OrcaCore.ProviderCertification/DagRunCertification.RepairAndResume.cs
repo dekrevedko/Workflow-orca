@@ -90,7 +90,7 @@ public static partial class DagRunCertification
                     var outbox = worker.Services.GetRequiredService<IWorkflowOutboxStore>();
                     var start = Assert.Single(original.OutboxRecords, o => o.Kind == "dag-child-start-v1");
                     while ((await outbox.GetStateAsync(start.OutboxRecordId, token)).Value != OutboxRecordState.Dispatched)
-                        await Task.Delay(10, token);
+                        await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
                     if (waitForSettledClaims is not null) await waitForSettledClaims(false, token);
                 }
                 finally { await StopFacadeHost(worker); }
@@ -113,7 +113,7 @@ public static partial class DagRunCertification
                     var events = worker.Services.GetRequiredService<IWorkflowEventStore>();
                     while (!(await events.LoadTailAsync(new WorkflowStreamId(childId), StreamVersion.Empty, token))
                            .OfType<WorkflowCompletedEvent>().Any())
-                        await Task.Delay(20, token);
+                        await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, token);
                     if (waitForSettledClaims is not null) await waitForSettledClaims(false, token);
                 }
                 finally { await StopFacadeHost(worker); }

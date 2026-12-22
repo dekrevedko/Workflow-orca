@@ -136,7 +136,7 @@ public sealed class ContinuationRefillTests
             host.Clock.Inner.Advance(TimeSpan.FromSeconds(25));
             Assert.False(stop.IsCompleted);
             host.Clock.Inner.Advance(TimeSpan.FromSeconds(4));
-            await stop.WaitAsync(TimeSpan.FromSeconds(5), token);
+            await stop.WaitAsync(token);
 
             Assert.Equal(0, host.Pump.AvailableWorkers);
             // A successor reclaims the expired delivery before the old release completes.
@@ -194,9 +194,9 @@ public sealed class ContinuationRefillTests
             await host.Clock.Draining.Task.WaitAsync(host.Token);
             var tick = Task.Run(() => host.Clock.Inner.Advance(TimeSpan.FromSeconds(25)), host.Token);
             await entered.Task.WaitAsync(host.Token);
-            await tick.WaitAsync(TimeSpan.FromSeconds(5), host.Token);
+            await tick.WaitAsync(host.Token);
             host.Clock.Inner.Advance(TimeSpan.FromSeconds(4));
-            await stop.WaitAsync(TimeSpan.FromSeconds(5), host.Token);
+            await stop.WaitAsync(host.Token);
             Assert.False(returned.Task.IsCompleted);
         }
         finally

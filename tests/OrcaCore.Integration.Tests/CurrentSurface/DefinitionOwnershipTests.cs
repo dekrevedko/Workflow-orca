@@ -11,6 +11,8 @@ namespace OrcaCore.Integration.Tests.CurrentSurface;
 public sealed class DefinitionOwnershipTests
 {
     [Fact]
+    [Trait("AC", "AC-307")]
+    [Trait("AC", "DR-AC-009")]
     public async Task Issue124_ConflictingCatalogCannotPoisonAnotherWorkersContinuationOrBindAPartialBatch()
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);

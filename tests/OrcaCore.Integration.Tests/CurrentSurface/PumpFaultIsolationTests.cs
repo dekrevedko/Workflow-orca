@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
+using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
@@ -17,6 +19,7 @@ public sealed class PumpFaultIsolationTests
     public Task Issue122_OnlyTheFailedTimerNeedsAnotherClaim() => RunBatchAsync(timer: true);
 
     [Fact]
+    [Trait("AC", "DR-AC-004")]
     public Task Issue123_FailedContinuationMarkDoesNotCancelOrSkipOtherCharges() => RunBatchAsync(timer: false);
 
     private static async Task RunBatchAsync(bool timer)
@@ -68,9 +71,12 @@ public sealed class PumpFaultIsolationTests
             await callbacks.StartAsync(ct);
             var ingress = callbacks.Services.GetRequiredService<IWorkflowEventIngress>();
             for (var n = 0; n < count; n++)
-                Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(
-                    WorkflowInboundEvent<int>.Create(paid, EventId.Create($"payment-{n}"), Invoice(n), null,
-                        DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(ids[n]), n), ct));
+            {
+                var message = WorkflowInboundEvent<int>.Create(paid, EventId.Create($"payment-{n}"), Invoice(n),
+                    null, DateTimeOffset.UtcNow, new WorkflowEventRoute.Direct(ids[n]), n);
+                Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.AcceptAsync(message, ct));
+                Assert.IsType<WorkflowEventAcceptanceResult.Duplicate>(await ingress.AcceptAsync(message, ct));
+            }
             await callbacks.StopAsync(ct);
         }
 
@@ -129,6 +135,15 @@ public sealed class PumpFaultIsolationTests
                     """, sql);
                 while (await drained.ExecuteScalarAsync(budget.Token) is not true)
                     await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, budget.Token);
+
+                var store = worker.Services.GetRequiredService<IWorkflowEventStore>();
+                foreach (var id in ids)
+                {
+                    var facts = await store.LoadTailAsync(new(id), StreamVersion.Empty, ct);
+                    Assert.Single(facts.OfType<WorkflowWaitMatchedEvent>());
+                    Assert.Single(facts.OfType<WorkflowStepCompletedEvent>());
+                    Assert.Single(facts.OfType<WorkflowCompletedEvent>());
+                }
             }
         }
         finally

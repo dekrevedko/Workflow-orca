@@ -14,6 +14,7 @@ public sealed class RemoteCancellationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    [Trait("AC", "DR-AC-025")]
     public Task Issue90_LiveOwnerRollsBackBeforeCancellationFinalizes(bool remote) =>
         CancelDuringPostAsync(remote, loseSession: false);
 

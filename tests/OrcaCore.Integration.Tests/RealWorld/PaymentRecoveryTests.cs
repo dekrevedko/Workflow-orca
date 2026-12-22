@@ -131,6 +131,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-013")]
     public async Task DynamicBankWaitPreservesStateAndTypedPaymentAcrossReplacement()
     {
         using var budget = Budget();
@@ -238,6 +239,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
     }
 
     [Fact]
+    [Trait("AC", "AC-505")]
     public async Task TerminatedInvoiceRejectsLatePaymentAndReleasesCorrelation()
     {
         using var budget = Budget();
@@ -269,6 +271,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
     }
 
     [Fact]
+    [Trait("AC", "DR-AC-020")]
     public async Task ExpiredPaymentWaitCannotConsumeSubsequentInvoicePayment()
     {
         using var budget = Budget();
@@ -433,6 +436,7 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
 
     [Fact]
     [Trait("KnownIssue", "116")]
+    [Trait("AC", "DR-AC-011")]
     public async Task ContinuationDrainDeadlineReleasesClaimedButUnenteredInvoiceImports()
     {
         using var budget = Budget();

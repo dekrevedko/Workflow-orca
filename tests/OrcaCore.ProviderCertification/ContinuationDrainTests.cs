@@ -10,6 +10,7 @@ public sealed class ContinuationDrainTests
     [Fact]
     [Trait("AC", "AC-651")]
     [Trait("AC", "AC-677")]
+    [Trait("AC", "DR-AC-011")]
     public async Task StopDrainsRecoveryWithoutClaimingOrStartingTheWaitingKey()
     {
         await using var host = new ContinuationHost(1);

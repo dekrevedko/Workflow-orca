@@ -73,9 +73,13 @@ def strict_inventory(repo, log):
         'change/support-typed-event-subscriptions',
         'change/manage-workflow-dead-letters',
         'change/define-protected-execution-lifecycle',
+        'change/unify-durable-continuation-scheduling',
+        'change/rebuild-dag-run-projections',
+        'change/bound-durable-continuation-grouping',
+        'change/configure-durable-host-policies',
     }
     expected = retained | additions
-    require(len(retained) == 49 and len(expected) == 55, 'exact OpenSpec inventory')
+    require(len(retained) == 49 and len(expected) == 59, 'exact OpenSpec inventory')
     rows = re.findall(r'^([\u2713\u2717]) ((?:change|spec)/\S+)$', log, re.MULTILINE)
     passed = {name for status, name in rows if status == '\u2713'}
     require(len(rows) == len(expected) and passed == expected, 'exact strict OpenSpec identities')

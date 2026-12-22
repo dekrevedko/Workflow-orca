@@ -352,6 +352,68 @@ public sealed class DurableCoherentLoadTests(ITestOutputHelper output)
             $"events={events.Count}; addedPositionEvents={positions.Length}; addedEventJsonBytes={addedBytes}; addedCommits=0");
     }
 
+    [Fact]
+    [Trait("AC", "DR-AC-018")]
+    public async Task CheckpointWithoutExecutionPositionIsQuarantinedInsteadOfReplayingInit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new InMemoryWorkflowProvider();
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(v => new State(v)).Delay(TimeSpan.FromDays(1)).End().Build();
+        var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store),
+            new DurableDefinitionRegistry(), TimeProvider.System);
+        runtime.RegisterDefinition(definition);
+        var id = (await runtime.StartOrGetAsync<string, State>("missing-position", definition.DefinitionId,
+            definition.DefinitionVersion, "original", token)).InstanceId;
+        var checkpoint = (await store.LoadCheckpointAsync(id, token)).Value;
+        var outer = new InterleavingStore(store, _ => Task.CompletedTask)
+        {
+            ForcedCheckpoint = checkpoint with { ContentType = "application/json", Payload = "{}"u8.ToArray() }
+        };
+        var replacement = new DurableWorkflowRuntime(new DurableCommandProcessor(outer),
+            new DurableDefinitionRegistry(), TimeProvider.System);
+        replacement.RegisterDefinition(definition);
+        var result = await replacement.DriveAsync(id, token);
+        Assert.Equal(DurableSegmentOutcome.Parked, result.Outcome);
+        var tail = await store.LoadTailAsync(new(id), checkpoint.StreamVersion, token);
+        var diagnostic = Assert.IsType<WorkflowParkedEvent>(Assert.Single(tail));
+        Assert.Equal(DurableParkReason.RuntimeStateVersion, diagnostic.Reason);
+        Assert.Contains("execution-position envelope", diagnostic.ErrorSummary);
+        Assert.Equal(checkpoint.StreamVersion, diagnostic.PositionStreamVersion);
+        Assert.Equal(checkpoint.Payload, (await store.LoadCheckpointAsync(id, token)).Value.Payload);
+    }
+
+    public sealed record OrderInput(string Customer, int[] Lines);
+
+    [Fact]
+    [Trait("AC", "DR-AC-023")]
+    public async Task ReplacementUsesCommittedInputAfterStartBeforeInitialization()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var store = new InMemoryWorkflowProvider();
+        var definition = Workflow.Durable<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<OrderInput>(order => new State(order.Customer + "-" + order.Lines.Sum()))
+            .End(state => state.Value.Value).Build();
+        var original = new OrderInput("customer", [7, 11]);
+        var input = DurableStartInput.Capture(original);
+        var start = await new DurableStartService(new DurableCommandProcessor(store)).StartOrGetAsync(
+            new StartOrGetRequest("committed-order", definition.DefinitionId, definition.DefinitionVersion,
+                definition.DefinitionFingerprint.Value, input.Fingerprint.Value, input.Payload, DateTimeOffset.UtcNow), token);
+        var id = start.InstanceId!;
+        Assert.IsType<WorkflowStartedEvent>(Assert.Single(await store.LoadTailAsync(new(id), StreamVersion.Empty, token)));
+        Assert.False((await store.LoadCheckpointAsync(id, token)).HasValue);
+        original.Lines[0] = -1;
+
+        var processor = new DurableCommandProcessor(store);
+        var replacement = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(), TimeProvider.System);
+        replacement.RegisterDefinition(definition);
+        var pump = new DurableContinuationPump(store, replacement, processor);
+        Assert.True(await pump.PumpOnceAsync(new(8, default, TimeSpan.FromMinutes(1)), token) > 0);
+        var final = DurableExecutionEnvelopeV2.Deserialize((await store.LoadCheckpointAsync(id, token)).Value.Payload);
+        Assert.Equal(DurableStartInput.Capture("customer-18").Payload.Payload, final.Output!.Payload);
+        Assert.Single((await store.LoadTailAsync(new(id), StreamVersion.Empty, token)).OfType<WorkflowCompletedEvent>());
+    }
+
     public sealed record State(string Value);
     public sealed class LoopState { public int Count { get; set; } }
     public sealed class Increment : IStep<LoopState>

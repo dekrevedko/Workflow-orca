@@ -86,6 +86,7 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
 
     [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
+    [Trait("AC", "DR-AC-015")]
     public Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule) =>
         DurableContinuationCertification.RunAsync(() => new SqlServerProviderCertificationFixture(
             new SqlServerWorkflowStore(new SqlServerStateDocumentStore(container.ConnectionString, certificationDocuments!.Schema), TimeProvider.System)), schedule);
@@ -422,6 +423,7 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
         StartOrDeliverInboxCertification.RunAsync(CreateFixture());
 
     [Fact]
+    [Trait("AC", "AC-312")]
     public Task OperationalStatisticsAndMaintenance_AreProviderAuthoritativeAndReferenceSafe()
     {
         var store = certificationStore

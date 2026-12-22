@@ -99,6 +99,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
 
     [Theory]
     [ClassData<DurableContinuationCertification.Schedules>]
+    [Trait("AC", "DR-AC-015")]
     public async Task DurableContinuation_StaleOwner(DurableContinuationCertification.Schedule schedule)
     {
         var actors = new List<PostgreSqlWorkflowStore>();
@@ -467,6 +468,7 @@ public sealed class PostgreSqlProviderCertificationTests : ContinueAsNewCertific
         StartOrDeliverInboxCertification.RunAsync(CreateFixture());
 
     [Fact]
+    [Trait("AC", "AC-312")]
     public async Task OperationalStatisticsAndMaintenance_AreProviderAuthoritativeAndReferenceSafe()
     {
         var store = certificationStore ??

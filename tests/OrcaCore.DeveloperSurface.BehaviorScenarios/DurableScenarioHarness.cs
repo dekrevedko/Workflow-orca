@@ -2,6 +2,7 @@ using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Providers.Dag;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
@@ -545,6 +546,50 @@ internal sealed class DurableScenarioRuntime : IDisposable
         var instance = started.GetHandleOrThrow();
         instances[instance.InstanceId] = instance;
         return new DurableScenarioStartResult(instance.InstanceId, instance);
+    }
+
+    // StartOrGet can yield at a protected exit. Run the real hosted scheduler
+    // over committed continuations before checking the final lease evidence.
+    internal async Task CompleteScheduledVisitsAsync(DurableScenarioProvider provider, WorkflowInstanceHandle instance)
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var terminal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        static bool IsTerminal(WorkflowInstanceStatus status) => status is
+            WorkflowInstanceStatus.Completed or WorkflowInstanceStatus.Failed or
+            WorkflowInstanceStatus.Cancelled or WorkflowInstanceStatus.Terminated or
+            WorkflowInstanceStatus.TimedOut;
+
+        void ObserveCommit(ProviderCommitBatch batch)
+        {
+            if (batch.StreamId.InstanceId.Equals(instance.InstanceId) &&
+                batch.ProjectionOperations.Any(operation => operation.InstanceSnapshot is { } snapshot && IsTerminal(snapshot.Status)))
+            {
+                terminal.TrySetResult();
+            }
+        }
+
+        if (!IsTerminal((await instance.GetSnapshotAsync(deadline.Token)).Status))
+        {
+            var hosted = services.GetServices<IHostedService>().ToArray();
+            provider.AfterSuccessfulAppend += ObserveCommit;
+            try
+            {
+                await Task.WhenAll(hosted.Select(service => service.StartAsync(deadline.Token)));
+                if (!IsTerminal((await instance.GetSnapshotAsync(deadline.Token)).Status))
+                    await terminal.Task.WaitAsync(deadline.Token);
+            }
+            finally
+            {
+                provider.AfterSuccessfulAppend -= ObserveCommit;
+                await Task.WhenAll(hosted.Reverse().Select(service => service.StopAsync(CancellationToken.None)));
+            }
+        }
+
+        var snapshot = await instance.GetSnapshotAsync(deadline.Token);
+        if (snapshot.Status != WorkflowInstanceStatus.Completed)
+        {
+            throw new InvalidOperationException($"Expected lease workflow completion, got {snapshot.Status}.");
+        }
     }
 
     internal async ValueTask<ProcessLocalEventRouteResult> RaiseEventAsync(

@@ -128,7 +128,7 @@ public sealed class NormalReleaseHostedWakeTests
             // the promoted child's committed business wait before stopping this host.
             while (!(await second.GetSnapshotAsync(ct)).ActiveWaits.Any(wait =>
                 wait.CorrelationId?.Value == "second"))
-                await Task.Delay(10, ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
         }
         finally { await service.StopAsync(ct); }
         var successorWait = Assert.Single((await second.GetSnapshotAsync(ct)).ActiveWaits);

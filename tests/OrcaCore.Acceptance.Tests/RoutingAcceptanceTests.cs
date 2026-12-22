@@ -11,6 +11,7 @@ public sealed class RoutingAcceptanceTests
 
     [Fact]
     [Trait("AC", "AC-106")]
+    [Trait("AC", "AC-115")]
     public async Task CorrelationTargetedEvent_ResumesExactlyOne()
     {
         using var provider = PublicAcceptanceHost.CreateEphemeralProvider();
@@ -73,6 +74,7 @@ public sealed class RoutingAcceptanceTests
     }
 
     [Fact]
+    [Trait("AC", "AC-115")]
     public async Task CorrelationDelivery_IsScopedToTheTargetDefinition()
     {
         using var provider = PublicAcceptanceHost.CreateEphemeralProvider();

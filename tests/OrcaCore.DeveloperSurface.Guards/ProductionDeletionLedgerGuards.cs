@@ -48,7 +48,19 @@ public sealed class ProductionDeletionLedgerInfrastructureGuards
         var recordedCompileRemoves = ReadCompileRemoves(families);
         recordedCompileRemoves.Should().HaveCount(expectedCounts.GetProperty("compileExcludedEntries").GetInt32());
         recordedCompileRemoves.Should().OnlyHaveUniqueItems();
-        recordedCompileRemoves.Should().Equal(ReadProductionCompileRemoves(root));
+        // The historical deletion ledger predates opt-in DAG maintenance. These files
+        // remain compiled by maintenance builds and do not represent retired code.
+        const string memory = "src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj";
+        string[] maintenance = ["InMemoryWorkflowProvider.DagRepair.cs", "InMemoryWorkflowProvider.DagVerification.cs"];
+        var project = XDocument.Load(ToAbsolutePath(root, memory));
+        foreach (var source in maintenance)
+        {
+            var remove = project.Descendants("Compile").Single(element => (string?)element.Attribute("Remove") == source);
+            ((string?)remove.Parent!.Attribute("Condition")).Should().Be("'$(DagMaintenance)' != 'true'");
+            File.Exists(ToAbsolutePath(root, $"src/OrcaCore.Providers.InMemory/{source}")).Should().BeTrue();
+        }
+        recordedCompileRemoves.Concat(maintenance.Select(source => $"{memory}|{source}"))
+            .Order(StringComparer.Ordinal).Should().Equal(ReadProductionCompileRemoves(root));
 
         var recordedOrphanedRoots = ReadFamilyStrings(families, "orphanedRoots");
         recordedOrphanedRoots.Should().HaveCount(expectedCounts.GetProperty("orphanedProductionRoots").GetInt32());
