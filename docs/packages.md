@@ -12,6 +12,17 @@ Version `1.0.0-rc.1` is published as a prerelease on NuGet.org and GitHub Packag
 PostgreSQL is the v1 production storage target. SQL Server is experimental.
 Both providers run the real-storage correctness suites.
 
+### SQL Server source build
+
+The current source build stores workflow facts and indexed records in a new SQL Server
+schema. Pool and governance data still use separate shared documents. This change
+does not qualify a throughput or latency target or alter the published RC1 packages.
+
+For a new deployment, choose an unused schema and use matching host and provider
+packages. For existing data, first check the [offline conversion guide](../openspec/changes/isolate-workflow-storage-contention/artifacts/cutover.md).
+Only a verified `045b4caa` store is eligible. The converter is a separate maintenance
+build. Installing the package cannot convert an existing database.
+
 ## Install in another project
 
 Install the engine role you need directly from NuGet.org:

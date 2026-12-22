@@ -3,7 +3,7 @@ using OrcaCore.Abstractions.Ids;
 
 namespace OrcaCore.Abstractions.Providers;
 
-// Owned by one workflow transaction (the InMemory gate or SQL Server document).
+// One workflow transaction owns the index under the InMemory gate or SQL Server locks.
 // Index keys distinguish wildcard correlation from a specific correlation without
 // assigning any special meaning to an application string.
 internal sealed record SubscriptionRegistration(InstanceId Instance, DefinitionId Definition,

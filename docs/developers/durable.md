@@ -173,7 +173,9 @@ ownership. Session locks require a stable backend connection.
 
 PostgreSQL is the v1 production storage target. Register it with
 `AddOrcaCorePostgreSqlDurableProvider(new PostgreSqlDurableProviderOptions(connectionString, schema))`.
-SQL Server is experimental. Use the in-memory provider for development and
+SQL Server is experimental. Before deploying the new source build against an
+existing store, check the [offline conversion requirements](../../openspec/changes/isolate-workflow-storage-contention/artifacts/cutover.md).
+Use the in-memory provider for development and
 tests in a single process. OrcaCore is prerelease. Check qualification for
 the package version and environment you deploy. The application owns network
 endpoints, credentials, broker integration, and operator authorization.

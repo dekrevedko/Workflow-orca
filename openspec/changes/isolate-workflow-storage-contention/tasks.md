@@ -29,6 +29,6 @@
 
 ## 5. Qualify and activate
 
-- [ ] 5.1 Run comparative independent and same-key profiles, retained history, pressure, repeated 96-start tests in one schema and real multi-host recovery. Publish every outcome, resource use, plans, wait chains, p95 and p99 with sample sizes and support limitations.
-- [ ] 5.2 Run complete provider, package consumer, hosting, DAG, governance, fault and deployment suites. Port all predecessor triggers and restart inspections to the new records. Verify PostgreSQL and InMemory behavior and record any independent gaps. File-provider qualification remains with the SQLite proposal.
-- [ ] 5.3 After independent review, activate only the complete compatible target, verify all registration paths reject mismatches, refresh documentation and rehearse restoration. Checkpoint without changing support tier. Track governance storage and PostgreSQL contention follow-ups separately.
+- [x] 5.1 Run comparative independent and same-key profiles, retained history, pressure, repeated 96-start tests in one schema and real multi-host recovery. Publish every outcome, resource use, plans, wait chains, p95 and p99 with sample sizes and support limitations.
+- [x] 5.2 Run complete provider, package consumer, hosting, DAG, governance, fault and deployment suites. Port all predecessor triggers and restart inspections to the new records. Verify PostgreSQL and InMemory behavior and record any independent gaps. File-provider qualification remains with the SQLite proposal.
+- [x] 5.3 After independent review, activate only the complete compatible target, verify all registration paths reject mismatches, refresh documentation and rehearse restoration. Checkpoint without changing support tier. Track governance storage and PostgreSQL contention follow-ups separately.

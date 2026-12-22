@@ -114,9 +114,13 @@ internal static class OpenSpec24History
         ReadAmendments("storage-isolation-canonical.json",
             "8c07dc827b65aec341da287eef4e4be36e64e7db105447251d601dccb28c42b5"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> StorageActivation = new(() =>
+        ReadAmendments("storage-activation-guides.json",
+            "0b6b69d73ae1e0bf039bb439f45f650241369e4cb645a6ed802d3683e59522da"));
+
     internal static void VerifyStorageIsolation()
     {
-        foreach (var path in StorageIsolation.Value.Keys)
+        foreach (var path in StorageIsolation.Value.Keys.Union(StorageActivation.Value.Keys))
             _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
@@ -173,7 +177,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(StorageIsolation.Value, path, live);
+        var reviewed = Revert(StorageActivation.Value, path, live);
+        reviewed = Revert(StorageIsolation.Value, path, reviewed);
         reviewed = Revert(PreRcDocumentation.Value, path, reviewed);
         reviewed = Revert(DurableGroupingAndHostPolicy.Value, path, reviewed);
         reviewed = Revert(LocalExecutionAndDagReplay.Value, path, reviewed);
@@ -188,6 +193,7 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        StorageActivation.Value.ContainsKey(path) ||
         StorageIsolation.Value.ContainsKey(path) ||
         PreRcDocumentation.Value.ContainsKey(path) ||
         DurableGroupingAndHostPolicy.Value.ContainsKey(path) || LocalExecutionAndDagReplay.Value.ContainsKey(path) ||

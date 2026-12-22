@@ -181,7 +181,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         IReadOnlyList<WorkflowStreamState> Streams,
         IReadOnlyList<StoredTimerSchedule> Timers)
     {
-        // SQL verifies the recovery object on each save. Emit it before potentially large histories.
+        // Preserve the recovery-first ordering when serializing a complete offline snapshot.
         [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
         public RecoveryLedger Recovery { get; init; } = new();
         public SubscriptionRegistration[] Subscriptions { get; init; } = [];

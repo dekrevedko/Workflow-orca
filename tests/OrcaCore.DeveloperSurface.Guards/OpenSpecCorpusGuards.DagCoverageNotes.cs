@@ -8,6 +8,8 @@ public sealed partial class OpenSpecCorpusGuards
     private static string BeforeDagCoveragePrereleaseNotes(string root, string path, string current, bool requireCurrent = false)
     {
         if (path != "docs/prerelease-notes.md") return current;
+        if (current == NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))))
+            current = OpenSpec24History.BeforeOwnership(path, current);
         current = BeforeProviderWriteLifetimePrereleaseNotes(root, path, current, requireCurrent);
         current = BeforeDagCreationTimePrereleaseNotes(root, path, current, requireCurrent);
         const string manifest = "verification/tla/dag-coverage/G06-prerelease-note-successor.json";

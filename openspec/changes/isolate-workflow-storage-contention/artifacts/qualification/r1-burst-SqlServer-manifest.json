@@ -1,0 +1,11 @@
+{
+  "revision": "cea5fddb11b16250a98ccfe6baad70296328f401",
+  "sources": {
+    "Grouping.csproj.in": "fe66b43ee6268966a07788099b0d9fb435b84d99a179813519ebe3e29522f478",
+    "Program.cs": "cf5dcd4699abb6081c344320493efb6243ebd8ada783a6eca365da2cd3b81c9c",
+    "ContinuationMeter.cs": "66cdfa969fd24cca1356f10cb74d836381bb50d31bf3eae738588a0c6571367e",
+    "instrumentedPump": "b94295fea7ccc71ce8bbc57c57c121190a53d1580c7852b2133c09346daaa0db"
+  },
+  "processors": "3",
+  "sdk": "10.0.403"
+}

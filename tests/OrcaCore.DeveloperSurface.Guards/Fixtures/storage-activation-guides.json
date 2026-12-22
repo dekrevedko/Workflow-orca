@@ -1,0 +1,77 @@
+{
+  "README.md": {
+    "Current": "28645c6b2c9d1a589a7bd54aeffe9c4a21633b45b29ff6177d9b25e8e5e7ff45",
+    "Original": "ac156aaa9f5e35e2bb534c2749579c51e05bccfb3693b21f329ef52da56b02ed",
+    "Edits": [
+      {
+        "Start": 7916,
+        "Length": 361,
+        "Previous": "Each deployment needs its own access and alert checks."
+      }
+    ]
+  },
+  "docs/packages.md": {
+    "Current": "37b31b584f83bf9f34b839ac33ec557c947a08bf2c9b408a9661ffb6c32be037",
+    "Original": "878621fe8947553ec75efee29e3c9c7469f9d2c14e03563ecc9dbdb5de98e21d",
+    "Edits": [
+      {
+        "Start": 993,
+        "Length": 725,
+        "Previous": "Both providers run the real-storage correctness suites."
+      }
+    ]
+  },
+  "docs/production-readiness.md": {
+    "Current": "5e545ead83261aed8aa9ef3b398f669f4744582a7b329882aa4eaea24b1e3929",
+    "Original": "3a564c71db47a495d8ade86b319a2199111e875341f342e1f7b4c86fbd32b9a4",
+    "Edits": [
+      {
+        "Start": 22521,
+        "Length": 864,
+        "Previous": "SQL Server remains experimental. The [keyed storage contract](specs/10-provider-model-and-extensibility.md#independent-workflow-storage-and-conversion) requires a new schema and an offline verified conversion for populated predecessors. Until activation the current document provider remains in use. Do not run mixed writers or upgrade an existing journal in place. Approval of the requirements does not qualify a release or a scale envelope."
+      },
+      {
+        "Start": 3024,
+        "Length": 750,
+        "Previous": "PostgreSQL is the v1 production storage target. SQL Server is experimental. Its ordinary\nworkflow and governance mutations serialize within each shared document, and a read can\ntransfer unrelated workflow state or retained governance history. DAG streams use dedicated\nrelational tables. Both providers run the correctness and restart lanes. Production support\nfor SQL Server depends on native indexed workflow and governance storage plus measurement\nagainst a defined mixed-load latency and throughput target."
+      }
+    ]
+  },
+  "docs/prerelease-notes.md": {
+    "Current": "7fec1d6f6df5fba72db524285d77b86d9191b52cae4d12e16faa75d5768bf8eb",
+    "Original": "f5c0a9d6df48d7e6a310d4edbf8abfff037f07aa5cb39bdb016bc24d71e843db",
+    "Edits": [
+      {
+        "Start": 13740,
+        "Length": 69,
+        "Previous": "Experimental SQL Server still\ntransfers the whole JSON document"
+      },
+      {
+        "Start": 12475,
+        "Length": 613,
+        "Previous": "no qualified scale envelope. Its ordinary workflow and governance stores use shared documents. DAG storage uses separate relational tables."
+      },
+      {
+        "Start": 566,
+        "Length": 18,
+        "Previous": "governance document writes."
+      },
+      {
+        "Start": 54,
+        "Length": 30,
+        "Previous": "SQL Server document writes now preserve"
+      }
+    ]
+  },
+  "docs/developers/durable.md": {
+    "Current": "3c66e7d977bc1b4e66ed5940c29c04dfbde92a5b1af965b770997332afc87ca6",
+    "Original": "8949db34880967f9e35c6ce7f4444f284187bd420abfcd4f34310d9c7692d8c0",
+    "Edits": [
+      {
+        "Start": 10508,
+        "Length": 265,
+        "Previous": "SQL Server is experimental. Use the in-memory provider for development and"
+      }
+    ]
+  }
+}

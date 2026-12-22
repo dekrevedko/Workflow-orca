@@ -129,6 +129,10 @@ cannot fully control that cancellation path.
 and [package evidence](docs/releases/1.0.0-rc.1/README.md). PostgreSQL 17 is the durable
 target. SQL Server remains experimental. Each deployment needs its own access and alert checks.
 
+**SQL Server users building from source** should review the [offline conversion guide](openspec/changes/isolate-workflow-storage-contention/artifacts/cutover.md)
+before replacing a worker. The new workflow storage format requires a fresh target.
+Keep older writers isolated and preserve a verified backup.
+
 [Run the checks](verification/engines/README.md) · [Build a durable worker](docs/developers/durable.md) · [Track release readiness](docs/v1-acceptance-checklist.md)
 
 ## How it compares

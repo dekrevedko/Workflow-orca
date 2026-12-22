@@ -5987,10 +5987,10 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforePostRc1Guides(string root, string path, string current)
     {
-        // Earlier projections can already carry the published readiness guide.
-        if (path == "docs/production-readiness.md" &&
+        // Earlier projections can already carry the published guides.
+        if ((path is "docs/production-readiness.md" or "docs/packages.md" or "README.md") &&
             current == NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path))))
-            return OpenSpec24History.BeforeOwnership(path, current);
+            current = OpenSpec24History.BeforeOwnership(path, current);
         if (path != "README.md") return current;
         if (Sha256(current) == PreRcReadmeSha256)
         {
@@ -6054,7 +6054,8 @@ public sealed partial class OpenSpecCorpusGuards
         {
             var current = NormalizeLineEndings(File.ReadAllText(Path.Combine(root, path)));
             if (path == "README.md")
-                Sha256(current).Should().Be(PreRcReadmeSha256, "the current source and published package scopes are pinned");
+                Sha256(OpenSpec24History.BeforeOwnership(path, current))
+                    .Should().Be(PreRcReadmeSha256, "the pre-activation source and published package scopes are pinned");
             Sha256(BeforePostRc1Guides(root, path, current))
                 .Should().Be(hash, $"the RC1 publication update for {path} is pinned");
         }

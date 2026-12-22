@@ -1,6 +1,6 @@
 # Isolated SQL Server candidate
 
-This branch is an unpublished staging area. The integration branch retains the predecessor provider until conversion, verification, independent review and local activation. The new schema is incompatible. Never run this initializer against a predecessor deployment to upgrade it.
+These notes describe the isolated implementation checkpoint. The [qualification report](qualified.md) records the later local activation decision. The new schema is incompatible. Never run this initializer against a predecessor deployment to upgrade it. Follow the [offline conversion and recovery procedure](cutover.md).
 
 ## Transaction boundaries
 

@@ -1,13 +1,13 @@
 ## Unreleased — SQL Server write failure diagnostics
 
-SQL Server document writes now preserve a native SQL exception from the acquired
+SQL Server writes now preserve a native SQL exception from the acquired
 transaction body when transaction or connection cleanup also fails. The original
 exception object and stack remain visible. When the diagnostic slot is available,
 cleanup attempts and secondary errors are attached under
 `OrcaCore.SqlServer.DocumentWriteCleanup.v1` in its `Data`.
 Acquisition failures, cancellation, domain failures and standalone cleanup failures
 retain their existing exception precedence. This affects workflow, pool and
-governance document writes. It adds no automatic retry or commit-outcome guarantee.
+governance writes. It adds no automatic retry or commit-outcome guarantee.
 
 ## Unreleased — DAG recovery and durable snapshot origin
 
@@ -200,7 +200,16 @@ progression and SQL certification remain with the DAG track.
 
 ## Unreleased — SQL Server support
 
-PostgreSQL is the v1 production storage target. The SQL Server package stays available as an experimental provider with real-database correctness certification and no qualified scale envelope. Its ordinary workflow and governance stores use shared documents. DAG storage uses separate relational tables.
+PostgreSQL is the v1 production storage target. The SQL Server package stays available as an experimental provider with real-database correctness certification and no qualified scale envelope.
+
+This source build replaces the shared workflow document with immutable workflow facts,
+stream heads and indexed records. DAG storage uses separate relational tables.
+Resource pools and governance each retain a shared document.
+
+This format requires a fresh target. The [offline conversion guide](../openspec/changes/isolate-workflow-storage-contention/artifacts/cutover.md)
+covers verified `045b4caa` stores, writer exclusion, checked backup and restore,
+and recovery after an uncertain switch. Do not mix writers or upgrade the journal
+in place. Leave any unsupported source intact.
 
 ## Unreleased — durable resource governance
 
@@ -213,7 +222,7 @@ positive version, the record sequence must equal that version. The existing
 The runtime uses the latest v1 record for startup, management reads and mutation
 retries. A damaged current record stops recovery. Use the full-history read to
 check earlier record sequences and checksums. Experimental SQL Server still
-transfers the whole JSON document on a read and rewrites it on a mutation.
+transfers the whole governance document on a read and rewrites it on a mutation.
 
 ## Unreleased — shared workflow value codec
 

@@ -1,5 +1,7 @@
 # Storage comparison protocol
 
+The [candidate results](qualified.md) include all measured trials, failures, reruns and limitations.
+
 Run the predecessor at `045b4caa` and compare a reviewed candidate with identical inputs. The [initial measurements](measurements.md), [raw observations](results.json) and [two-host schedule](lab/Pairs.cs) record the baseline. The first comparisons are exploratory. Protocol frozen before building the target. Reproduce the predecessor with the [lab commands](measurements.md#reproduction). Use Docker on Windows with SDK 10.0.403. The paired lab uses these local images.
 
 | Image | Content digest |
