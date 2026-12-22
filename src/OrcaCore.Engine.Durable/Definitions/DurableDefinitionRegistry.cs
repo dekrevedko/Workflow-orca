@@ -246,9 +246,6 @@ internal sealed class DurableDefinitionRegistry
 
     internal void EnsureInstalled() => _ = InstalledDefinitions;
 
-    internal bool OwnsDefinition(DefinitionId definitionId) =>
-        InstalledDefinitions.Keys.Any(key => key.DefinitionId.Equals(definitionId));
-
     internal CompiledWorkflowPlan? ResolvePlan(DefinitionId id, DefinitionVersion version) =>
         TryVerified(new(id, version), out var definition) ? definition.Plan : null;
 

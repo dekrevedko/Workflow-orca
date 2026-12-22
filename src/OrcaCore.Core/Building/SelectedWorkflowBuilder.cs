@@ -856,8 +856,4 @@ internal sealed class DurableWorkflowBuilder<TState>
             lifecycle);
     }
 
-    private void AddNode(SelectedAuthoringNode<TState> node)
-    {
-        AddDurableNode(node);
-    }
 }

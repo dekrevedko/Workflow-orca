@@ -5,22 +5,22 @@
     {
       "id": "OrcaCore",
       "project": "src/OrcaCore.Abstractions/OrcaCore.csproj",
-      "sourceSha256": "4414fcf4e0d71cf74bc1dc40a2cdb1025ad8bdb39037ade66cd504ca8cb9a94f"
+      "sourceSha256": "bb7e1937a58465c22ce174fc48b9266c8dd863cf20beec53ea34f685b8b42c00"
     },
     {
       "id": "OrcaCore.Core",
       "project": "src/OrcaCore.Core/OrcaCore.Core.csproj",
-      "sourceSha256": "1b8266584903ce711452abfd2a1a7e3f3b0ad4d607073354c3b8ac78c12e1c0c"
+      "sourceSha256": "c3be6ddf9d0851dd638f89542a8fee001465186a9e8c8adcf922ebd6d7d09a83"
     },
     {
       "id": "OrcaCore.Dag",
       "project": "src/OrcaCore.Dag/OrcaCore.Dag.csproj",
-      "sourceSha256": "ac6f92967a5b8bbc7a0691a6dc5610f6203005029fe6b923a99401e2129e7625"
+      "sourceSha256": "36d84d3385d97c39aaa63bfeff26893b4333109227671e2d263ac8f6baee31f9"
     },
     {
       "id": "OrcaCore.Dag.Hosting",
       "project": "src/OrcaCore.Dag.Hosting/OrcaCore.Dag.Hosting.csproj",
-      "sourceSha256": "b74055109fe84af422951ae8d50e04485bcfb32fc7c43475f9cbe96111bc459a"
+      "sourceSha256": "3feeb95c34e0bbbc15f3aaf15b211d9cbdfaebb79dc6ae4fd1aa19b6a35ec1e9"
     },
     {
       "id": "OrcaCore.Durable.Hosting",
@@ -30,12 +30,12 @@
     {
       "id": "OrcaCore.Engine.Durable",
       "project": "src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj",
-      "sourceSha256": "90ce2c93d72223a1d4f72ac4ad2d0fe7ca75170259979d97bd860f6221862f9d"
+      "sourceSha256": "64f0328c518706a529dd3a54eb5a8e5cb546386d9d575f4437cb368d7b32c959"
     },
     {
       "id": "OrcaCore.Engine.Ephemeral",
       "project": "src/OrcaCore.Engine.Ephemeral/OrcaCore.Engine.Ephemeral.csproj",
-      "sourceSha256": "11ca03b86c6d9409ceaa86e64ba797263d21a2f704f9a0c7f937e9410c634e87"
+      "sourceSha256": "7da842e66199b9b4ae58bda54781311d8eb95940716e4e60d9870909f380a0e5"
     },
     {
       "id": "OrcaCore.Provider.Abstractions",
@@ -45,17 +45,17 @@
     {
       "id": "OrcaCore.Providers.InMemory",
       "project": "src/OrcaCore.Providers.InMemory/OrcaCore.Providers.InMemory.csproj",
-      "sourceSha256": "158094f093aee9eab28619e9c4ce0d5b7014232b53f36fbf7d208fa4911e40f1"
+      "sourceSha256": "dd2be678ca0c40e6282e8ed678141573a3c2be7ede81918896aaab613976a607"
     },
     {
       "id": "OrcaCore.Providers.PostgreSql",
       "project": "src/OrcaCore.Providers.PostgreSql/OrcaCore.Providers.PostgreSql.csproj",
-      "sourceSha256": "1c95691f0ea968ae704e69bb264d0b7facc504a095dc9bda220915db86400714"
+      "sourceSha256": "5fee55ee396bb2d84c1b661a096263158fea31caf0206197445547be2165a2b0"
     },
     {
       "id": "OrcaCore.Providers.SqlServer",
       "project": "src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj",
-      "sourceSha256": "a0bfb0126eb0477aabee58c9174c56f1297cb6f20c6ff17b7e71bc40f5214dff"
+      "sourceSha256": "80b7aaeabfea1f046697948dad492842561df1efa4dfb282dc2b512f782e8920"
     },
     {
       "id": "OrcaCore.Runtime.Protocol",

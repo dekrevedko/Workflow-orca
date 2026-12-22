@@ -168,19 +168,6 @@ internal sealed partial class DurableCommandProcessor
         ? DurableScopedReservationRecovery.SettleAsync(eventStore, resourcePoolStore, checkpoint, now, cancellationToken)
         : Task.FromResult(checkpoint.StreamVersion);
 
-    internal Task<ResourcePoolReleaseResult> ReleaseConfirmedResourceHolderAsync(
-        InstanceId instanceId,
-        string holderKey,
-        DateTimeOffset releasedAt,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(instanceId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(holderKey);
-        return RequiredResourcePoolStore().ReleaseAsync(
-            new ResourcePoolReleaseRequest(instanceId, holderKey, releasedAt),
-            cancellationToken);
-    }
-
     internal Task<Option<ResourcePoolReleaseEvidence>> GetResourceReleaseEvidenceAsync(
         LeaseProtectionToken protectionToken,
         CancellationToken cancellationToken)

@@ -29,46 +29,6 @@ internal sealed record EphemeralActiveWaitSnapshot
     internal long WaitSequence { get; init; }
 }
 
-internal sealed record EphemeralCompositionBranchOutcomeSnapshot
-{
-    internal required string CompositionId { get; init; }
-    internal required string BranchId { get; init; }
-    internal required string Status { get; init; }
-    internal required DateTimeOffset RecordedAt { get; init; }
-}
-
-internal enum EphemeralForEachWorkItemStatus
-{
-    Pending,
-    Active,
-    Completed,
-    Failed,
-    Cancelled
-}
-
-internal sealed record EphemeralForEachWorkItemSnapshot
-{
-    internal required int Index { get; init; }
-    internal required IReadOnlyList<object?> Items { get; init; }
-    internal required EphemeralForEachWorkItemStatus Status { get; init; }
-    internal DateTimeOffset? StartedAt { get; init; }
-    internal DateTimeOffset? CompletedAt { get; init; }
-    internal string? ErrorSummary { get; init; }
-}
-
-internal sealed record EphemeralForEachGroupSnapshot
-{
-    internal required string GroupId { get; init; }
-    internal required int TotalItems { get; init; }
-    internal required int WorkItemCount { get; init; }
-    internal int? MaxConcurrency { get; init; }
-    internal required int ActiveCount { get; init; }
-    internal required int CompletedCount { get; init; }
-    internal required int FailedCount { get; init; }
-    internal required int CancelledCount { get; init; }
-    internal required IReadOnlyList<EphemeralForEachWorkItemSnapshot> WorkItems { get; init; }
-}
-
 internal sealed record EphemeralLifecycleEventSnapshot
 {
     internal required InstanceId InstanceId { get; init; }
@@ -98,7 +58,5 @@ internal sealed record EphemeralWorkflowInstanceSnapshot
     internal string? EndOutcomeName { get; init; }
     internal IReadOnlyList<EphemeralActiveWaitSnapshot> ActiveWaits { get; init; } = [];
     internal EphemeralActiveStepSnapshot? ActiveStep { get; init; }
-    internal IReadOnlyList<EphemeralCompositionBranchOutcomeSnapshot> CompositionOutcomes { get; init; } = [];
-    internal IReadOnlyList<EphemeralForEachGroupSnapshot> ForEachGroups { get; init; } = [];
     internal IReadOnlyList<EphemeralLifecycleEventSnapshot> LifecycleEvents { get; init; } = [];
 }

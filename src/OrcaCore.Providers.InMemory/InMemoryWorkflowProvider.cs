@@ -1591,13 +1591,6 @@ internal sealed partial class InMemoryWorkflowProvider :
                 !(record.Envelope?.Route.Kind == InboxRouteKinds.Subscriptions && record.Route is null))
             .Concat(definitionFanoutTargets.Values);
 
-    private IReadOnlyList<InstanceId> LoadDefinitionFanoutTargetIds(EventId eventId) =>
-        definitionFanoutTargets.Keys
-            .Where(key => key.EventId.Equals(eventId))
-            .Select(key => key.InstanceId)
-            .OrderBy(instanceId => instanceId.Value)
-            .ToArray();
-
     private static DurableEventEnvelope? CloneEnvelope(DurableEventEnvelope? envelope)
     {
         return envelope is null
@@ -1887,13 +1880,6 @@ internal sealed partial class InMemoryWorkflowProvider :
             global::OrcaCore.WorkflowInstanceStatus.TimedOut or
             global::OrcaCore.WorkflowInstanceStatus.Cancelled or
             global::OrcaCore.WorkflowInstanceStatus.Terminated;
-
-    private bool HasClaimedOutbox(InstanceId instanceId)
-    {
-        return outbox.Values.Any(record =>
-            record.InstanceId.Equals(instanceId) &&
-            record.State == OutboxRecordState.Claimed);
-    }
 
     private void DeleteInstanceData(InstanceId instanceId)
     {
