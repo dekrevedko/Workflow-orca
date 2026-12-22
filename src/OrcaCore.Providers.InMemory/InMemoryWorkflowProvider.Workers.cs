@@ -70,7 +70,7 @@ internal sealed partial class InMemoryWorkflowProvider : IWorkerInboxSelection, 
                 : pending.Where(row => row.AcceptanceSequence > after).OrderBy(row => row.AcceptanceSequence);
             return Task.FromResult<IReadOnlyList<InboxRecord>>(selected
                 .ThenBy(row => row.EventId.Value, StringComparer.Ordinal)
-                .Take(limit).Select(CloneInboxRecord).ToArray());
+                .Take(limit).Select(InboxStoreRules.CloneInboxRecord).ToArray());
         }
     }
 

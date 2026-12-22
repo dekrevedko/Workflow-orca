@@ -42,7 +42,7 @@ internal sealed partial class SqlServerWorkflowStateEngine
     private void RefuseUnsafeRedrives(OutboxClaimRequest request, DateTimeOffset now)
     {
         foreach (var entry in outbox.Values.Where(row => row.Write.Generation > 0 &&
-                     row.Write.Kind == OutboxKinds.WorkflowEvent && IsOutboxClaimable(row, now) &&
+                     row.Write.Kind == OutboxKinds.WorkflowEvent && OutboxStoreRules.IsOutboxClaimable(row.State, row.ClaimedUntil, now) &&
                      RecoveryRules.CanClaim(row.Write, request.Capabilities, now) &&
                      CanClaim(row, request.Capabilities)).ToArray())
         {

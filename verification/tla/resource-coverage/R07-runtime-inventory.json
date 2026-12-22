@@ -64,11 +64,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "47720755de916b9135a12296add2925f9e19ffd572f7a3e3a2aabfd85a4e6740"
+      "sha256": "79f9b711d1d6dcce8822d6d1608edb9b9f54769762892c7662211d08d4b8b78f"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "9dd566fa2686db5e72a67bae13de010d3099a751e56dfb456f826b79b7af479e"
+      "sha256": "4d2e3231bcdd2dafe17e410e45714ee02b2a1e4b45327e436d6c7efb9bb7f877"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -291,8 +291,16 @@
       "sha256": "c52fbc5c977c6325db2ac5f0f2feaade955806593fbb6cafbe522a278ddc7fbc"
     },
     {
+      "path": "src/OrcaCore.Provider.Abstractions/InboxStoreRules.cs",
+      "sha256": "c5397f101fe1ed6d9d82df2f7a855166956e95ff249df4446df5139a9f06cf5a"
+    },
+    {
       "path": "src/OrcaCore.Provider.Abstractions/InstanceAuthority.cs",
       "sha256": "b57f642f019db9f0ee74d2c424613e98578da905a6384895b67b8b6e02549424"
+    },
+    {
+      "path": "src/OrcaCore.Provider.Abstractions/OutboxStoreRules.cs",
+      "sha256": "e747d5167fa9760bdc106360275019b4677328024acbb84261e6512eb291d8a8"
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs",
@@ -308,7 +316,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.cs",
-      "sha256": "1d5ccb88a716bd2a08215f3262c6ebb3b98ac49c7a92aa7a74474d291f902784"
+      "sha256": "80080d7c04256c3d9471adb6f91b0ac243e7e86b49f02834bdb75fa8cb2c7b8f"
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/Migrations/001_initial.sql",
@@ -376,7 +384,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "a733fa57dbc01402c59c63206c5f5436d1a8e233099b8450772bad20266e7a84"
+      "sha256": "050ac0fa6d20405fa77209928a856ab98dfea58fad9c1b3f5ff843226ef771a5"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
