@@ -10,8 +10,8 @@
 
 ## 3. Compare write candidates
 
-- [ ] 3.1 Map result dependencies and prove the existing cross-path lock order against stock writers for same-key starts, pending intents, inbox routes, membership changes and DAG identity races. Trial bounded independent writes inside existing transactions. Verify all row counts, failures, cancellation boundaries and pool reuse.
-- [ ] 3.2 Check the live exclusion arbiter and exact input identity. Compare a prepared, conditional new-start subset only where legal. Retain ordered fallback for other paths. Measure fenced appends separately and reject any loss of required authority evidence. Review and checkpoint.
+- [x] 3.1 Map result dependencies and prove the existing cross-path lock order against stock writers for same-key starts, pending intents, inbox routes, membership changes and DAG identity races. Trial bounded independent writes inside existing transactions. Verify all row counts, failures, cancellation boundaries and pool reuse.
+- [x] 3.2 Check the live exclusion arbiter and exact input identity. Compare a prepared, conditional new-start subset only where legal. Retain ordered fallback for other paths. Measure fenced appends separately and reject any loss of required authority evidence. Review and checkpoint.
 
 ## 4. Compare discovery and qualify
 

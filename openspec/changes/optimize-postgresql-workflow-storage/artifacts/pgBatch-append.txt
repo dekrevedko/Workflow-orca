@@ -1,0 +1,16 @@
+PostgreSql-linux pg-large1 start 22 6.36 0.1796
+PostgreSql-linux pg-large1 fenced 21 6.08 0.1648
+PostgreSql-linux pg-large2 start 22 6.2273 0.1643
+PostgreSql-linux pg-large2 fenced 21 5.9497 0.1693
+PostgreSql-linux pg-small1 start 22 6.3858 0.1758
+PostgreSql-linux pg-small1 fenced 21 5.9341 0.1751
+PostgreSql-linux pg-small2 start 22 6.3109 0.1616
+PostgreSql-linux pg-small2 fenced 21 6.0112 0.1691
+PostgreSql-win pg-large1 start 22 53.051 0.4137
+PostgreSql-win pg-large1 fenced 21 55.0812 0.4118
+PostgreSql-win pg-large2 start 22 53.5773 0.4142
+PostgreSql-win pg-large2 fenced 21 54.0725 0.4112
+PostgreSql-win pg-small1 start 22 11.7909 0.4174
+PostgreSql-win pg-small1 fenced 21 10.9521 0.4173
+PostgreSql-win pg-small2 start 22 10.8427 0.4068
+PostgreSql-win pg-small2 fenced 21 10.4127 0.4081
