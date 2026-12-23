@@ -987,3 +987,12 @@ Each assertion remains a source/package/native obligation, with both retention m
 ### SQL Server optimization evidence
 
 - **AC-698** Compare the experimental SQL Server provider with each optimization under the same supported isolation, timeout and durability settings. Prove activation, identity, exclusion, lock failure, pooled session cleanup, clock, stale authority and commit reconciliation across blocked and cancelled operations and reopens. Compare driver trips, database work, log and lock waits, CPU, handle and output latency and final persisted settlement by placement, payload size and queue distribution. Include failed schedules and withhold candidates with unresolved timeouts, integrity errors or missed gain or regression criteria. Verify unchanged offline conversion and restore behavior.
+
+## Ordinary execution resources
+
+- **AC-699** workflow-authoring. Eight builders, exact defaults, same normalized identity, repeated occurrences, unchanged unbound fingerprints, illegal composition and trimming
+- **AC-700** developer-facing-surface. Immutable catalogs, sorted registration failures, no partial startup, policy fault and stale decision
+- **AC-701** runtime-resource-governance. Physical peak, slow class, independent hosts, rolling burst at the boundary, lanes, non-barging and cancellation
+- **AC-702** durable-persistence-and-outbox. Exact decision replay, lock order, no partial debit, recoverable wait and cleanup
+- **AC-703** durable-runtime. Freeze at irreversible stop, no protected release, bounded discovery after lost signals, ninth unrelated job progresses
+- **AC-704** quality-and-verification. Per-policy samples, independent #77 negative and verified-stop controls, provider measurements and release review

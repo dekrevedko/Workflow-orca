@@ -793,3 +793,7 @@ When disposition cannot be verified, keep the original outcome private, the affe
 ### MG-084 Hosted inactivity observations
 
 Use `OperationalSweepInterval` for hosted operational observation and the associated scoped reservation maintenance sweep. Use `StuckDetectionThreshold` for hosted inactivity statistics and related diagnostics. An explicit statistics request SHALL retain its own threshold. Observation alone SHALL NOT authorize state changes. Preserve independent heartbeat, timeout, release, recovery and lifecycle requirements.
+
+## Ordinary execution resources
+
+Validate immutable resource profiles at host registration. Reject incompatible workers before installation or claim. Local counters belong to one host and reset on replacement. Distributed counts survive replacement. Report faults, capacity, oldest eligible age and possible residual work separately.

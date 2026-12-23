@@ -296,3 +296,7 @@ The [change](../openspec/changes/isolate-workflow-storage-contention/proposal.md
 |---|---|---|---|---|
 | `quality-and-verification` | AC-697 | [PR-088 and PR-089](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | PostgreSQL workflow optimizations qualify native plans against real decisions | [Tasks](../openspec/changes/optimize-postgresql-workflow-storage/tasks.md) 2.1 through 4.3, real PostgreSQL |
 | `quality-and-verification` | AC-698 | [PR-088 and PR-089, plus PR-090](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | SQL Server workflow optimizations qualify protected operations under contention | [Tasks](../openspec/changes/optimize-sqlserver-workflow-storage/tasks.md) 2.1 through 5.1, real SQL Server |
+
+## Ordinary execution resources
+
+[AC-699 through AC-704](specs/12-acceptance-criteria.md#ordinary-execution-resources) map the six canonical capabilities to [numbered sources, activation and measurement gates](../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-contract.md). Existing throttles, transient pools and protected execution retain separate contracts.

@@ -351,3 +351,7 @@ Every runnable commit SHALL retain its own durable continuation obligation under
 ### DU-088 Operating policy follows the worker
 
 The worker SHALL use its frozen local operating policy for new decisions. Host replacement SHALL preserve current execution authority, committed obligations, prior dispositions, active leases, recorded eligibility times, failure counts and external workflow publication limits. A setting change SHALL NOT be a workflow version, a compatibility signal, a source of execution authority or an excuse to replay a completed effect. Apply DR-087–089 and PR-086–087.
+
+## Ordinary execution resources
+
+For an ordinary bound step commit the attempt and dispatch authority with admission, or park with no fresh attempt or deadline. Resolve a lost reply by decision identity. Freeze distributed renewal only at an irreversible publication fence. No ordinary transition settles protected work.

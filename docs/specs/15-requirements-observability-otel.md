@@ -501,3 +501,7 @@ Record an immutable operational audit with trusted actor and time, scope, action
 ### OB-092 Protected disposition evidence
 
 Report pending and blocked duties, oldest age, reconciliation attempts, latency and disposition transitions by bounded provider, purpose, reason and result. Distinguish a pending close, inconsistent evidence, outstanding physical invocation and externally uncertain effect. Preserve existing capacity and quarantine observations. Do not charge business, delivery or poison budgets for repair deferrals. Keep high-cardinality identities outside metrics. Restrict exact occurrence, ticket, evidence, dispatch, election, intent and revision correlations to authorized redacted diagnostics. Exclude business payloads, credentials and raw exception text. Audit privileged access, denials and every repair transition with actor, provider time, scope, reason, original and resulting revision and outcome. Retain audit evidence through the governing recovery and retention windows.
+
+## Ordinary execution resources
+
+Distinguish wait reasons, admissions, expired grants, stale or faulted policy results and suspected physical overlap. Use bounded dimensions. Keep occurrence and dispatch identities out of metric labels and redact policy inputs.

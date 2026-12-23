@@ -2,44 +2,14 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 382,
-  "recordBytes": 100608,
-  "recordSha256": "545d7b323e65d48bf440aa357a6eade17e515287afd127df58cfa2fe397c4019",
+  "recordBytes": 101208,
+  "recordSha256": "e0d5f3a5ad3257d60bca0e2485806ab4b434aa07f9a8f813829dfe64157b9b20",
   "semanticApprovalEligible": false,
   "pendingCanonicalOperations": [
     {
-      "capability": "developer-facing-surface",
-      "count": 1,
-      "turnsGreenChange": "add-shared-execution-resource-limits",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "durable-persistence-and-outbox",
-      "count": 2,
-      "turnsGreenChange": "add-shared-execution-resource-limits",
-      "turnsGreenTask": "1.2"
-    },
-    {
       "capability": "durable-runtime",
-      "count": 4,
-      "turnsGreenChange": "add-shared-execution-resource-limits",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "quality-and-verification",
-      "count": 1,
-      "turnsGreenChange": "add-shared-execution-resource-limits",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "runtime-resource-governance",
-      "count": 3,
-      "turnsGreenChange": "add-shared-execution-resource-limits",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "workflow-authoring",
-      "count": 1,
-      "turnsGreenChange": "add-shared-execution-resource-limits",
+      "count": 2,
+      "turnsGreenChange": "plan-resource-aware-scheduling",
       "turnsGreenTask": "1.2"
     },
     {
@@ -288,8 +258,8 @@
   "capabilityDirectoryCount": 121,
   "capabilityDirectoryBytes": 9856,
   "capabilityDirectorySha256": "3d119ad5e8a5e1e1d6f1a8bdd25809626a1d38a05f3d362b1ca34befab779a8e",
-  "artifactPath": "openspec/changes/add-shared-execution-resource-limits/artifacts/pending-openspec-provenance-2026-12-22.md",
-  "artifactNormalizedSha256": "bf9915ffeca0a23835a5bce08fcdf0ea04fb85ea4fc7359f440beb732fd99f47",
+  "artifactPath": "openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-openspec-provenance-2026-12-23.md",
+  "artifactNormalizedSha256": "f0a31e37fb9f447e6903442a03af0d3a644f330db964d5ad113ac79e34023b86",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

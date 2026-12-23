@@ -1,0 +1,286 @@
+{
+  "docs/normative-source-map.md": {
+    "Current": "c0ccccfd2c89ffbc6fabe0e04fcc2f9eb16bc3f6cfbef1720838237f202a0021",
+    "Original": "8aa0142517d343164c2acf91c652283dea8208c6b0ac38c3a536ee45eee7b75e",
+    "Edits": [
+      {
+        "Start": 21172,
+        "Length": 388,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/03-domain-model-and-glossary.md": {
+    "Current": "aefc968c4eeb5258ca238eb54402105f46042e6a6e083ec1c54446e94df2798e",
+    "Original": "cacc8c960c46fb4f6bf0e50c3a8fe5197381d7c5fca9aebf2feae4df9d6467c0",
+    "Edits": [
+      {
+        "Start": 37699,
+        "Length": 294,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/04-requirements-core-runtime.md": {
+    "Current": "798e443e2a0107ddc0e155c382a16c7fe8222e6041ed7bcd31e954a291ac0568",
+    "Original": "ca8918a13ffc0ca5f1cbd3567ff9f63ad7edbb7dfcb23dd3f7cfe624ce4e3cd8",
+    "Edits": [
+      {
+        "Start": 43986,
+        "Length": 385,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "eb921419a80481786d07b0fe2d57ee5d529a07835f58e7fb9b159699a5099479",
+    "Original": "da23af2727c688f49a4b4db59cc8f78a54f4312589f4484d029f8655ec526fde",
+    "Edits": [
+      {
+        "Start": 33223,
+        "Length": 322,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/08-requirements-composition.md": {
+    "Current": "dde02f778fa0dc5cc6bf730ab98650b061ddfca4929edc8232f5dba028c9588c",
+    "Original": "82a61a36c0ec51c32bc028fec02c18989392fe6225506a7b16a82ddfce54f07e",
+    "Edits": [
+      {
+        "Start": 27296,
+        "Length": 308,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "bcd16f54039fc258b7dcf536846fac14eebe9a5bb5099c1b4747e8c6c19b1a60",
+    "Original": "8eb99a5cfb98c8d10b4f717ff523c81ed791beacd8111450436649a4a4cc2c2e",
+    "Edits": [
+      {
+        "Start": 62199,
+        "Length": 335,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "11ac14304f92a1174c54ca003b9c9dcfd5c14452b53cd7579a04b490dcb56d03",
+    "Original": "c3a9180d56b62043b48167d1b8e79463145d1bf45bca80d75e6f32e2633514ce",
+    "Edits": [
+      {
+        "Start": 52804,
+        "Length": 357,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/11-non-functional-requirements.md": {
+    "Current": "7ee8e10963c5bd5305797b749bb9359d70359ecb96964a4f6b8338a98e7adcfe",
+    "Original": "7cd81ff34e8b15b4bf3fbd9e08b356babd941e1d955f449234fd2c8aa09b0e7b",
+    "Edits": [
+      {
+        "Start": 17604,
+        "Length": 379,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "bc6a627dfd5f4f5fc64bbc74575308a3545584dc52ed3baa0ff56ccbbba4e01d",
+    "Original": "4bcb84ea6a0738aaf95c2361a5fdd61d8baf1839864650002883aae352e7ab08",
+    "Edits": [
+      {
+        "Start": 98295,
+        "Length": 938,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/15-requirements-observability-otel.md": {
+    "Current": "ed16d194feebd01fd66eccb22afc8587c1f7afe810c4a89ab9806238a643dd2d",
+    "Original": "377e78227a6c530cffcbe3ef1c656b2e8db758923da48c92e2d057361b8ca6d2",
+    "Edits": [
+      {
+        "Start": 29710,
+        "Length": 263,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/16-requirements-durable-driver.md": {
+    "Current": "62e67e2846bf0d2742a408041f8c2e9c61c1d0b15964a0ac90eb75530c2dce5c",
+    "Original": "c60a472f63d673089afffe7f615f058046d57c99e2bec89476c73c194a339537",
+    "Edits": [
+      {
+        "Start": 83749,
+        "Length": 334,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-public-authoring-contract.cs": {
+    "Current": "1eb96842c62e5c9adecd96dc3e28687e982b2c04af7b7e4d971aa2c34b03f749",
+    "Original": "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a",
+    "Edits": [
+      {
+        "Start": 33744,
+        "Length": 179,
+        "Previous": ""
+      },
+      {
+        "Start": 30507,
+        "Length": 181,
+        "Previous": ""
+      },
+      {
+        "Start": 28125,
+        "Length": 181,
+        "Previous": ""
+      },
+      {
+        "Start": 25399,
+        "Length": 183,
+        "Previous": ""
+      },
+      {
+        "Start": 22010,
+        "Length": 180,
+        "Previous": ""
+      },
+      {
+        "Start": 19499,
+        "Length": 182,
+        "Previous": ""
+      },
+      {
+        "Start": 13848,
+        "Length": 182,
+        "Previous": ""
+      },
+      {
+        "Start": 9170,
+        "Length": 184,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "64b07b364ed07c0e065ca481b46421354107107897487e1ba24f81ca22b77c87",
+    "Original": "f9fc85ab1e6fa1132616aa45fe3b717fbf898e699de834aeed4cb88617460658",
+    "Edits": [
+      {
+        "Start": 215831,
+        "Length": 714,
+        "Previous": ""
+      },
+      {
+        "Start": 165196,
+        "Length": 138,
+        "Previous": ""
+      },
+      {
+        "Start": 6423,
+        "Length": 175,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/developer-facing-surface/spec.md": {
+    "Current": "ead32a17b7f7091f76f77d7216f3316e39bca7ccfbfc8dc6699a5cffa4786b39",
+    "Original": "c46438719dba26042a87a131bb04048489d40830f786d1dbb6bd4d0e5b5d3297",
+    "Edits": [
+      {
+        "Start": 93105,
+        "Length": 2930,
+        "Previous": ""
+      },
+      {
+        "Start": 146,
+        "Length": 79,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "cd81ca6ba3a036a51b63a53716c698a1bad42315e55e726c93ec27b93df9a597",
+    "Original": "46c272c16d679a174550d7f662e07a2ab66dfd7005f7cff951bc51495cad55fd",
+    "Edits": [
+      {
+        "Start": 73131,
+        "Length": 5196,
+        "Previous": ""
+      },
+      {
+        "Start": 126,
+        "Length": 72,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-runtime/spec.md": {
+    "Current": "cd68e1e6bc0a7c3112826f3611761d61f64d3917bf28366af0c830b34c8cbd5a",
+    "Original": "43389d87f1f8f03ef0c58548378a3af299e25d760cd9c16db465e6731cafbb36",
+    "Edits": [
+      {
+        "Start": 119005,
+        "Length": 4527,
+        "Previous": ""
+      },
+      {
+        "Start": 162,
+        "Length": 93,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Current": "3baf3434019be1aa50971c579d57f7b58bdf6f94775375a0fec56bf4aa8419f0",
+    "Original": "b73be8583c83d19708e40f8347a5ce2917c098c12ff1e9f370612abe70c8de3b",
+    "Edits": [
+      {
+        "Start": 93948,
+        "Length": 2370,
+        "Previous": ""
+      },
+      {
+        "Start": 172,
+        "Length": 89,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/runtime-resource-governance/spec.md": {
+    "Current": "b2d9135efc678f66cec362afc7281b32dc6e1586dca2e5effb80996e60154e2a",
+    "Original": "fbc6644cb0ed07371baa8e751a988165833d64458e4113db41098a7583c96e68",
+    "Edits": [
+      {
+        "Start": 19867,
+        "Length": 5041,
+        "Previous": ""
+      },
+      {
+        "Start": 269,
+        "Length": 176,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/workflow-authoring/spec.md": {
+    "Current": "50d2084c13caf7a56b3be707b882107ba8a922543fe2f33ff6fb579b944b1425",
+    "Original": "e10ef0b1c3e055c1f67aef655f5f620b5725f171914d2fe1c5b72e714c6f901e",
+    "Edits": [
+      {
+        "Start": 39269,
+        "Length": 1862,
+        "Previous": ""
+      },
+      {
+        "Start": 152,
+        "Length": 80,
+        "Previous": ""
+      }
+    ]
+  }
+}
