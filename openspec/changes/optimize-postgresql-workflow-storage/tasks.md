@@ -15,6 +15,6 @@
 
 ## 4. Compare discovery and qualify
 
-- [ ] 4.1 Compare existing, ordered prefix and complete native fallback queries under varied skew, active cardinality and plan reuse. Check typed filters, excluded siblings, timed eligibility, empty reads and stable tie order against a reference.
-- [ ] 4.2 Exercise concurrent mixed, direct and grouped selectors, the locked A/B prefix with later C ahead of B extras, untagged heads, partial release, generation changes, extras, recovery and trigger-independent wakes. Prove progress, revalidation and no persistent late work after stop. Review and checkpoint.
+- [x] 4.1 Compare existing, ordered prefix and complete native fallback queries under varied skew, active cardinality and plan reuse. Check typed filters, excluded siblings, timed eligibility, empty reads and stable tie order against a reference.
+- [x] 4.2 Exercise concurrent mixed, direct and grouped selectors, the locked A/B prefix with later C ahead of B extras, untagged heads, partial release, generation changes, extras, recovery and trigger-independent wakes. Prove progress, revalidation and no persistent late work after stop. Review and checkpoint.
 - [ ] 4.3 Publish matched evidence for each candidate and combination with all failures. Run provider, Durable, DAG, installation, recovery and cross-provider controls. Retain only independently reviewed qualifying candidates. Document rejection, PR-080/084 overlap or drain and fence evidence, rollback and operator implications, then checkpoint and close the change after final review.

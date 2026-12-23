@@ -32,6 +32,7 @@ public sealed class PostgreSqlWorkerSelectionTests
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
+    [Trait("AC", "AC-694")]
     [Trait("AC", "AC-697")]
     public async Task GroupedContinuations_RefillLockedHeadBeforeTakingEarlierExtras(int maxCount)
     {

@@ -1,0 +1,2084 @@
+{
+  "image": "sha256:dc17045ccfd343b49600570ea734b9c4991cf1c3f3302e67df51e3b402dd55c4",
+  "migration": "1c23040bc7a6c8d6f891fb723990f958e66c4710f822745f63ebd7a5724aaf1a",
+  "script": "3928f47f2dfe7b38f0172a35059f3967c3bafd44eddd00182b5964c6b7a82594",
+  "results": [
+    {
+      "size": 1024,
+      "skew": "hot",
+      "controls": {
+        "0/none": {
+          "full": [],
+          "prefix": []
+        },
+        "0/v2": {
+          "full": [
+            2
+          ],
+          "prefix": [
+            2
+          ]
+        },
+        "1/v1": {
+          "full": [
+            1,
+            8,
+            11,
+            12,
+            14,
+            513,
+            514,
+            515
+          ],
+          "prefix": [
+            1,
+            8,
+            11,
+            12,
+            14
+          ]
+        },
+        "0/v1": {
+          "full": [
+            11,
+            12,
+            14,
+            513,
+            514,
+            515,
+            516,
+            517
+          ],
+          "prefix": [
+            11,
+            12,
+            14
+          ]
+        }
+      },
+      "executions": 164,
+      "preparedGenericCustom": {
+        "stock": [
+          78,
+          5
+        ],
+        "prefix": [
+          37,
+          5
+        ],
+        "seek": [
+          37,
+          5
+        ]
+      },
+      "plans": {
+        "stock": {
+          "Shared Hit Blocks": 2055,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.011,
+          "Execution Time": 1.996,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              1013,
+              1
+            ],
+            [
+              "Hash Join",
+              null,
+              1014,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              1018,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              265,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              265,
+              1
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1014
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              259,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              259,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              1013,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              1013,
+              1
+            ]
+          ]
+        },
+        "prefix": {
+          "Shared Hit Blocks": 2055,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 3,
+          "Planning Time": 0.012,
+          "Execution Time": 1.659,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              3,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              64,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              1013,
+              1
+            ],
+            [
+              "Hash Join",
+              null,
+              1014,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              1018,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              265,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              265,
+              1
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1014
+            ],
+            [
+              "Sort",
+              null,
+              3,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              3,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              3,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              64,
+              1
+            ]
+          ]
+        },
+        "seek": {
+          "Shared Hit Blocks": 1039,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.013,
+          "Execution Time": 1.528,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Append",
+              null,
+              351,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              264,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              265,
+              1
+            ],
+            [
+              "Materialize",
+              null,
+              1,
+              265
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              258,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              264,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              1,
+              264
+            ],
+            [
+              "Sort",
+              null,
+              1,
+              264
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_worker_instance",
+              3,
+              264
+            ],
+            [
+              "Hash Join",
+              null,
+              93,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              93,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              264,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              264,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              259,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              259,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              351,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              351,
+              1
+            ]
+          ]
+        }
+      },
+      "timings": {
+        "stock": {
+          "median": 1.9825,
+          "p95": 2.344,
+          "ms": [
+            2.079,
+            2.089,
+            2.344,
+            1.86,
+            2.256,
+            2.126,
+            1.95,
+            1.955,
+            1.958,
+            1.976,
+            2.032,
+            2.232,
+            1.973,
+            2.052,
+            1.911,
+            1.944,
+            1.901,
+            2.361,
+            1.876,
+            2.055,
+            1.975,
+            2.138,
+            1.975,
+            1.893,
+            1.992,
+            1.974,
+            1.991,
+            2.051,
+            2.005,
+            1.925,
+            1.882,
+            1.989
+          ]
+        },
+        "prefix": {
+          "median": 3.6075,
+          "p95": 4.412,
+          "ms": [
+            3.498,
+            4.613,
+            3.37,
+            3.777,
+            4.019,
+            3.654,
+            3.547,
+            3.586,
+            3.571,
+            3.622,
+            4.412,
+            3.733,
+            3.543,
+            3.719,
+            3.518,
+            3.613,
+            3.596,
+            3.724,
+            3.602,
+            3.956,
+            3.693,
+            3.642,
+            3.543,
+            3.412,
+            3.529,
+            3.58,
+            3.634,
+            3.59,
+            3.593,
+            3.41,
+            3.997,
+            3.925
+          ]
+        },
+        "seek": {
+          "median": 1.9805,
+          "p95": 2.877,
+          "ms": [
+            1.474,
+            2.792,
+            1.5,
+            2.704,
+            1.596,
+            2.4,
+            1.598,
+            2.47,
+            1.548,
+            2.435,
+            1.434,
+            2.877,
+            1.435,
+            2.713,
+            1.373,
+            2.417,
+            1.424,
+            3.421,
+            1.363,
+            2.635,
+            1.42,
+            2.383,
+            1.465,
+            2.501,
+            1.421,
+            2.434,
+            1.367,
+            2.363,
+            1.457,
+            2.444,
+            1.379,
+            2.477
+          ]
+        }
+      }
+    },
+    {
+      "size": 65536,
+      "skew": "hot",
+      "controls": {
+        "0/none": {
+          "full": [],
+          "prefix": []
+        },
+        "0/v2": {
+          "full": [
+            2
+          ],
+          "prefix": [
+            2
+          ]
+        },
+        "1/v1": {
+          "full": [
+            1,
+            8,
+            11,
+            12,
+            14,
+            32769,
+            32770,
+            32771
+          ],
+          "prefix": [
+            1,
+            8,
+            11,
+            12,
+            14
+          ]
+        },
+        "0/v1": {
+          "full": [
+            11,
+            12,
+            14,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773
+          ],
+          "prefix": [
+            11,
+            12,
+            14
+          ]
+        }
+      },
+      "executions": 164,
+      "preparedGenericCustom": {
+        "stock": [
+          78,
+          5
+        ],
+        "prefix": [
+          37,
+          5
+        ],
+        "seek": [
+          0,
+          42
+        ]
+      },
+      "plans": {
+        "stock": {
+          "Shared Hit Blocks": 1137,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 402,
+          "Temp Written Blocks": 802,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.027,
+          "Execution Time": 56.03,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Hash Join",
+              null,
+              65526,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              65530,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              265,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              265,
+              1
+            ],
+            [
+              "Materialize",
+              null,
+              1,
+              65526
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              259,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              259,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              65525,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              65525,
+              1
+            ]
+          ]
+        },
+        "prefix": {
+          "Shared Hit Blocks": 1137,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 3,
+          "Planning Time": 0.021,
+          "Execution Time": 26.246,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              3,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              64,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Hash Join",
+              null,
+              65526,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              65530,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              265,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              265,
+              1
+            ],
+            [
+              "Materialize",
+              null,
+              1,
+              65526
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              3,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              3,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              3,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              64,
+              1
+            ]
+          ]
+        },
+        "seek": {
+          "Shared Hit Blocks": 32619,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.466,
+          "Execution Time": 26.478,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Append",
+              null,
+              6215,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              264,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              265,
+              1
+            ],
+            [
+              "Materialize",
+              null,
+              1,
+              265
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              258,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              264,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              1,
+              264
+            ],
+            [
+              "Sort",
+              null,
+              1,
+              264
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_worker_instance",
+              226,
+              264
+            ],
+            [
+              "Hash Join",
+              null,
+              5957,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              5957,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              264,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              264,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              259,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              259,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              6215,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              6215,
+              1
+            ]
+          ]
+        }
+      },
+      "timings": {
+        "stock": {
+          "median": 39.871,
+          "p95": 46.784,
+          "ms": [
+            40.207,
+            39.735,
+            37.736,
+            39.075,
+            41.073,
+            43.558,
+            39.666,
+            38.29,
+            38.154,
+            41.934,
+            40.007,
+            42.979,
+            40.433,
+            40.58,
+            41.584,
+            44.341,
+            50.54,
+            41.805,
+            39.357,
+            38.224,
+            40.172,
+            46.784,
+            37.834,
+            38.429,
+            39.728,
+            39.615,
+            39.243,
+            40.109,
+            39.079,
+            42.712,
+            38.685,
+            38.006
+          ]
+        },
+        "prefix": {
+          "median": 55.4685,
+          "p95": 63.279,
+          "ms": [
+            60.544,
+            54.69,
+            54.329,
+            52.902,
+            55.613,
+            57.372,
+            55.324,
+            53.302,
+            53.123,
+            56.13,
+            56.631,
+            63.279,
+            57.653,
+            58.702,
+            57.784,
+            59.259,
+            68.432,
+            53.897,
+            53.186,
+            53.514,
+            58.282,
+            56.3,
+            53.822,
+            53.345,
+            52.294,
+            58.289,
+            54.171,
+            56.064,
+            54.93,
+            53.952,
+            54.935,
+            57.499
+          ]
+        },
+        "seek": {
+          "median": 24.7125,
+          "p95": 31.576,
+          "ms": [
+            24.427,
+            26.901,
+            26.444,
+            24.907,
+            24.712,
+            27.023,
+            23.893,
+            23.626,
+            22.871,
+            24.803,
+            31.725,
+            24.713,
+            24.135,
+            28.667,
+            24.195,
+            27.412,
+            31.576,
+            28.838,
+            23.802,
+            25.098,
+            23.301,
+            25.793,
+            23.423,
+            23.625,
+            23.019,
+            29.759,
+            23.739,
+            26.182,
+            23.458,
+            25.653,
+            23.083,
+            24.22
+          ]
+        }
+      }
+    },
+    {
+      "size": 65536,
+      "skew": "flat",
+      "controls": {
+        "0/none": {
+          "full": [],
+          "prefix": []
+        },
+        "0/v2": {
+          "full": [
+            2
+          ],
+          "prefix": [
+            2
+          ]
+        },
+        "1/v1": {
+          "full": [
+            1,
+            8,
+            11,
+            12,
+            14,
+            15,
+            16,
+            17
+          ],
+          "prefix": [
+            1,
+            8,
+            11,
+            12,
+            14,
+            15,
+            16,
+            17
+          ]
+        },
+        "0/v1": {
+          "full": [
+            11,
+            12,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ],
+          "prefix": [
+            11,
+            12,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        }
+      },
+      "executions": 127,
+      "preparedGenericCustom": {
+        "stock": [
+          0,
+          46
+        ],
+        "prefix": [
+          0,
+          42
+        ],
+        "seek": [
+          0,
+          42
+        ]
+      },
+      "plans": {
+        "stock": {
+          "Shared Hit Blocks": 3298,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 402,
+          "Temp Written Blocks": 802,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.445,
+          "Execution Time": 106.812,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Gather",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Hash Join",
+              null,
+              32762,
+              2
+            ],
+            [
+              "Hash Join",
+              null,
+              32763,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              32765,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              32766,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              32766,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              1,
+              2
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              2
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              65525,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              65525,
+              1
+            ]
+          ]
+        },
+        "prefix": {
+          "Shared Hit Blocks": 3313,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.79,
+          "Execution Time": 72.71,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              64,
+              1
+            ],
+            [
+              "Gather Merge",
+              null,
+              64,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              2
+            ],
+            [
+              "Hash Join",
+              null,
+              32762,
+              2
+            ],
+            [
+              "Hash Join",
+              null,
+              32763,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              32765,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              32766,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              32766,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              1,
+              2
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              2
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              64,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              64,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              64,
+              1
+            ]
+          ]
+        },
+        "seek": {
+          "Shared Hit Blocks": 259405,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 402,
+          "Temp Written Blocks": 802,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.552,
+          "Execution Time": 328.306,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Append",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              65530,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              65531,
+              1
+            ],
+            [
+              "Materialize",
+              null,
+              1,
+              65531
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              59568,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              65530,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              1,
+              65530
+            ],
+            [
+              "Sort",
+              null,
+              1,
+              65530
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_worker_instance",
+              1,
+              65530
+            ],
+            [
+              "Hash Join",
+              null,
+              5957,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              5957,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              65530,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              65530,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              65525,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              65525,
+              1
+            ]
+          ]
+        }
+      },
+      "timings": {
+        "stock": {
+          "median": 91.7225,
+          "p95": 160.707,
+          "ms": [
+            87.008,
+            89.276,
+            86.902,
+            89.819,
+            88.58,
+            92.47,
+            97.696,
+            89.64,
+            87.001,
+            88.038,
+            85.513,
+            89.799,
+            90.975,
+            136.909,
+            160.707,
+            171.251,
+            103.454,
+            101.183,
+            118.965,
+            94.862,
+            97.324,
+            99.808,
+            92.876,
+            88.64,
+            86.17,
+            97.048,
+            97.476,
+            90.196,
+            90.217,
+            87.734,
+            101.492,
+            95.17
+          ]
+        },
+        "prefix": {
+          "median": 68.539,
+          "p95": 89.472,
+          "ms": [
+            66.21,
+            64.779,
+            63.513,
+            69.054,
+            75.401,
+            69.538,
+            66.948,
+            69.463,
+            67.099,
+            64.936,
+            64.855,
+            72.269,
+            69.583,
+            72.859,
+            118.624,
+            89.472,
+            87.531,
+            86.902,
+            80.046,
+            74.807,
+            68.735,
+            74.806,
+            67.695,
+            67.237,
+            65.165,
+            67.891,
+            68.343,
+            68.335,
+            65.769,
+            68.204,
+            65.203,
+            70.595
+          ]
+        },
+        "seek": {
+          "median": 278.7225,
+          "p95": 357.744,
+          "ms": [
+            252.151,
+            265.005,
+            264.538,
+            346.525,
+            269.163,
+            275.302,
+            267.852,
+            269.976,
+            258.938,
+            268.114,
+            243.878,
+            263.471,
+            276.997,
+            357.744,
+            354.601,
+            354.178,
+            348.734,
+            329.939,
+            292.106,
+            277.828,
+            284.904,
+            378.365,
+            350.322,
+            279.617,
+            265.701,
+            282.782,
+            288.673,
+            310.707,
+            250.573,
+            280.162,
+            268.548,
+            291.214
+          ]
+        }
+      }
+    },
+    {
+      "size": 65536,
+      "skew": "mixed",
+      "controls": {
+        "0/none": {
+          "full": [],
+          "prefix": []
+        },
+        "0/v2": {
+          "full": [
+            2
+          ],
+          "prefix": [
+            2
+          ]
+        },
+        "1/v1": {
+          "full": [
+            1,
+            8,
+            11,
+            12,
+            14,
+            32769,
+            32770,
+            32771
+          ],
+          "prefix": [
+            1,
+            8,
+            11,
+            12,
+            14
+          ]
+        },
+        "0/v1": {
+          "full": [
+            11,
+            12,
+            14,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773
+          ],
+          "prefix": [
+            11,
+            12,
+            14
+          ]
+        }
+      },
+      "executions": 164,
+      "preparedGenericCustom": {
+        "stock": [
+          0,
+          83
+        ],
+        "prefix": [
+          0,
+          42
+        ],
+        "seek": [
+          0,
+          42
+        ]
+      },
+      "plans": {
+        "stock": {
+          "Shared Hit Blocks": 2241,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 402,
+          "Temp Written Blocks": 802,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.577,
+          "Execution Time": 73.418,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Gather",
+              null,
+              65525,
+              1
+            ],
+            [
+              "Hash Join",
+              null,
+              32762,
+              2
+            ],
+            [
+              "Hash Join",
+              null,
+              32763,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              32765,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              16388,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              16388,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              1,
+              2
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              2
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              32771,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              32771,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              65525,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              65525,
+              1
+            ]
+          ]
+        },
+        "prefix": {
+          "Shared Hit Blocks": 2256,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 3,
+          "Planning Time": 0.356,
+          "Execution Time": 42.926,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              3,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              64,
+              1
+            ],
+            [
+              "Gather Merge",
+              null,
+              64,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              2
+            ],
+            [
+              "Hash Join",
+              null,
+              32762,
+              2
+            ],
+            [
+              "Hash Join",
+              null,
+              32763,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              32765,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              16388,
+              2
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              16388,
+              2
+            ],
+            [
+              "Hash",
+              null,
+              1,
+              2
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              2
+            ],
+            [
+              "Sort",
+              null,
+              3,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              3,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              3,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              64,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              64,
+              1
+            ]
+          ]
+        },
+        "seek": {
+          "Shared Hit Blocks": 131083,
+          "Shared Read Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "WAL Bytes": 0,
+          "Actual Rows": 8,
+          "Planning Time": 0.449,
+          "Execution Time": 159.82,
+          "JIT ms": null,
+          "nodes": [
+            [
+              "Limit",
+              null,
+              8,
+              1
+            ],
+            [
+              "Append",
+              null,
+              35748,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              32776,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_instance_authority",
+              32777,
+              1
+            ],
+            [
+              "Materialize",
+              null,
+              1,
+              32777
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_dag_recipient",
+              1,
+              1
+            ],
+            [
+              "Nested Loop",
+              null,
+              29791,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              32776,
+              1
+            ],
+            [
+              "Limit",
+              null,
+              1,
+              32776
+            ],
+            [
+              "Sort",
+              null,
+              1,
+              32776
+            ],
+            [
+              "Index Scan",
+              "ix_orcacore_outbox_worker_instance",
+              2,
+              32776
+            ],
+            [
+              "Hash Join",
+              null,
+              5957,
+              1
+            ],
+            [
+              "Seq Scan",
+              "orcacore_outbox",
+              5957,
+              1
+            ],
+            [
+              "Hash",
+              null,
+              32776,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              32776,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              8,
+              1
+            ],
+            [
+              "Subquery Scan",
+              null,
+              32771,
+              1
+            ],
+            [
+              "Unique",
+              null,
+              32771,
+              1
+            ],
+            [
+              "Sort",
+              null,
+              35748,
+              1
+            ],
+            [
+              "CTE Scan",
+              null,
+              35748,
+              1
+            ]
+          ]
+        }
+      },
+      "timings": {
+        "stock": {
+          "median": 63.4035,
+          "p95": 71.112,
+          "ms": [
+            60.395,
+            70.971,
+            68.05,
+            63.758,
+            60.834,
+            66.685,
+            60.165,
+            62.132,
+            62.306,
+            64.803,
+            67.82,
+            70.117,
+            64.304,
+            61.072,
+            61.238,
+            61.647,
+            61.302,
+            61.831,
+            59.991,
+            69.169,
+            71.112,
+            63.049,
+            69.846,
+            69.718,
+            71.487,
+            64.565,
+            64.447,
+            67.455,
+            62.361,
+            60.988,
+            61.515,
+            61.858
+          ]
+        },
+        "prefix": {
+          "median": 102.894,
+          "p95": 110.384,
+          "ms": [
+            109.14,
+            105.734,
+            104.015,
+            102.185,
+            97.984,
+            99.865,
+            98.225,
+            105.309,
+            100.018,
+            102.425,
+            101.276,
+            107.611,
+            106.463,
+            110.875,
+            101.55,
+            101.355,
+            98.095,
+            98.689,
+            102.005,
+            103.479,
+            109.403,
+            108.43,
+            107.596,
+            105.682,
+            110.384,
+            108.274,
+            101.522,
+            108.099,
+            103.363,
+            98.9,
+            97.872,
+            99.76
+          ]
+        },
+        "seek": {
+          "median": 136.803,
+          "p95": 165.98,
+          "ms": [
+            165.98,
+            178.849,
+            142.897,
+            135.847,
+            122.461,
+            138.28,
+            135.051,
+            140.76,
+            127.877,
+            147.527,
+            130.952,
+            150.259,
+            148.652,
+            140.635,
+            124.692,
+            137.359,
+            126.845,
+            134.867,
+            128.257,
+            143.417,
+            153.909,
+            144.97,
+            134.783,
+            155.792,
+            136.247,
+            144.552,
+            129.512,
+            135.707,
+            125.099,
+            140.662,
+            126.177,
+            133.983
+          ]
+        }
+      }
+    }
+  ],
+  "server": "17.10"
+}

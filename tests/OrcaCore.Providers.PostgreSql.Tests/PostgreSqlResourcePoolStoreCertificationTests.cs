@@ -110,7 +110,7 @@ public sealed class PostgreSqlResourcePoolStoreCertificationTests :
                     throw new InvalidOperationException("Inspection completed before reaching the ticket read barrier.");
                 }
 
-                await Task.Delay(TimeSpan.FromMilliseconds(20), ct);
+                await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, ct);
             }
 
             var expired = await writer.ExpireTicketsAsync(now.AddMinutes(5), ct);

@@ -43,7 +43,7 @@ public sealed class PostgreSqlStorageReservationTests
             while (await sample.ExecuteScalarAsync(token) is not true)
             {
                 Assert.False(attempt.IsCompleted, "The peer finished without waiting for the held authority.");
-                await Task.Delay(10, token);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
             }
         }
 
@@ -220,7 +220,7 @@ public sealed class PostgreSqlStorageReservationTests
             while ((long)(await query.ExecuteScalarAsync(deadline.Token))! != tasks.Length)
             {
                 Assert.All(tasks, task => Assert.False(task.IsCompleted));
-                await Task.Delay(10, deadline.Token);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, deadline.Token);
             }
         }
 
@@ -415,7 +415,7 @@ public sealed class PostgreSqlStorageReservationTests
                         {
                             wait = await observe.ExecuteScalarAsync(token) as string;
                             if (wait is not null) break;
-                            await Task.Delay(10, token);
+                            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
                         }
                     }
                     finally { resume.SetResult(); }
