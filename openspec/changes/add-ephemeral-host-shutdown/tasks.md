@@ -20,9 +20,9 @@
 
 ## 4. Publication and next issue
 
-- [ ] 4.1 Bind the actual approved implementation checkpoint/verdict and completed task states through Git using only the mechanical scope authorized by that verdict. Push and open a PR against refreshed master only with explicit authorization; retain review/checkpoint ancestry with merge commits.
+- [x] 4.1 Bind the actual approved implementation checkpoint/verdict and completed task states through Git using only the mechanical scope authorized by that verdict. Push and open a PR against refreshed master only with explicit authorization; retain review/checkpoint ancestry with merge commits.
 Issue #1 follow-up (separate later maintenance target): archive the completed
 `add-ephemeral-terminal-retention` change, update active-path readers and refreeze
 its provenance through independent review; no archive movement in this target.
 
-- [ ] 4.2 After the owner authorizes the PR merge and issue #2 closure, refresh GitHub and start issue #3 on its own branch from the then-current synced default branch. Do not stack unrelated issue work on this branch.
+- [x] 4.2 After the owner authorizes the PR merge and issue #2 closure, refresh GitHub and start issue #3 on its own branch from the then-current synced default branch. Do not stack unrelated issue work on this branch.
