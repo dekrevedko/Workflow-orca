@@ -10,7 +10,7 @@
 
 ## 3. Reduce commands safely
 
-- [ ] 3.1 Inventory transaction lifetimes, timeouts, lock modes, result and failure contracts. Trial transaction-local shared admission and activation for eligible paths. Prove every negative check, synchronous and asynchronous call, pool reuse and conversion exclusion.
+- [x] 3.1 Inventory transaction lifetimes, timeouts, lock modes, result and failure contracts. Trial transaction-local shared admission and activation for eligible paths. Prove every negative check, synchronous and asynchronous call, pool reuse and conversion exclusion.
 - [ ] 3.2 Independently trial aggregate reservation, guarded initialization and locked read. Cover simultaneous first writes, collision, damaged rows and independent progress.
 - [ ] 3.3 Prove or reject locked-row reuse per append path. Preserve fresh database time, control and obligation checks after waits, rollback and independent settlement commits. Review and checkpoint each eligible write candidate separately.
 
