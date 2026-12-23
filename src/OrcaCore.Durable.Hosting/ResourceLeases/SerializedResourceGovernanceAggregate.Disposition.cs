@@ -91,32 +91,39 @@ internal sealed partial class SerializedResourceGovernanceAggregate
             row.DispositionReceipts.GetValueOrDefault(proof.Token) == identity, token).ConfigureAwait(false);
     }
 
-    private async Task<(DispositionReceipt Receipt, ProtectedPosition Position)?> ReadDetachedAsync(GovernanceDocument state,
+    private readonly record struct DetachedGrant(DispositionReceipt Receipt, ProtectedPosition Position);
+
+    private async Task<(bool Retry, DetachedGrant? Match)> ReadDetachedAsync(GovernanceDocument state,
         ResourcePoolStopConfirmationRequest request, CancellationToken token)
     {
-        if (workflows is null) return null;
+        if (workflows is null) return default;
         var saved = await workflows.LoadCheckpointAsync(request.HolderInstanceId, token).ConfigureAwait(false);
-        if (!saved.HasValue || saved.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) return null;
+        if (!saved.HasValue || saved.Value.ContentType != DurableExecutionEnvelopeV2.ContentType) return default;
         var checkpoint = saved.Value;
         var envelope = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload);
         var lease = envelope.OwnedObligations.SingleOrDefault(o => o.Kind == DurableOwnedObligationKind.Resource &&
             o.ProtectionToken == request.ProtectionToken.Value && o.HolderKey == request.HolderKey);
-        if (lease is not { LeasePhase: "Quarantined" } || !envelope.InstanceId.Equals(request.HolderInstanceId)) return null;
+        if (lease is not { LeasePhase: "Quarantined" } || !envelope.InstanceId.Equals(request.HolderInstanceId)) return default;
         var position = ProtectedPosition.From(checkpoint);
-        // Reject damaged checkpoint bytes before the FIFO scan, then recheck
-        // this exact binding under the committing authority lock.
-        if ((authorityPort ?? workflows as IInstanceAuthorityStore) is { } authority &&
-            !await authority.UpdateAuthorityAsync(request.HolderInstanceId.Value, (row, _) =>
-                row.ProtectedHead == position && row.EvidenceCheckAt is null, token).ConfigureAwait(false)) return null;
+        if ((authorityPort ?? workflows as IInstanceAuthorityStore) is { } authority)
+        {
+            var (head, pending) = await authority.UpdateAuthorityAsync(request.HolderInstanceId.Value,
+                (row, _) => (row.ProtectedHead, row.EvidenceCheckAt is not null), token).ConfigureAwait(false);
+            // Parent progress can carry a quarantined child across checkpoints.
+            // Restart the whole decision, including the confirmation binding and
+            // governance snapshot. A same-version digest mismatch is still invalid.
+            if (head?.Version > position.Version) return (true, null);
+            if (pending || head != position) return default;
+        }
         var original = await DurableLeaseGrantAuthority.ResolveAsync(workflows, request.HolderInstanceId,
             checkpoint.StreamVersion, envelope, lease, checkpoint.RuntimeState.ActiveResourceTickets, token)
             .ConfigureAwait(false);
         var grant = ExactOriginal(state, envelope, lease, original);
-        if (grant is null) return null;
+        if (grant is null) return default;
         var tail = await workflows.LoadTailAsync(new(request.HolderInstanceId), checkpoint.StreamVersion, token)
             .ConfigureAwait(false);
-        return (Receipt(grant, checkpoint.StreamVersion.Value, checked(checkpoint.StreamVersion.Value + tail.Count), "Confirm"),
-            position);
+        var receipt = Receipt(grant, position.Version, checked(position.Version + tail.Count), "Confirm");
+        return (false, new DetachedGrant(receipt, position));
     }
 
     private static LeaseProofDocument? ExactOriginal(GovernanceDocument state, DurableExecutionEnvelopeV2 envelope,

@@ -12,7 +12,7 @@
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.cs",
-      "sha256": "8725f052f155e98e418614066701ade7feac33eaaba8a3687ed56642e6800649"
+      "sha256": "ac369bf60b3da1a1d6c4cb1e7673b1eabd86c2a52f5c64d3441f4ee5c8574654"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ScopedReservationPromotionQueue.cs",
