@@ -1,0 +1,19 @@
+diff --git a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs
+index 43f2d164..5575ad8e 100644
+--- a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs
++++ b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs
+@@ -230,7 +230,13 @@ internal sealed partial class SqlServerWorkflowRecords
+             end;
+             if @changed<>@expected throw 51000,'Stale workflow record revision.',1;
+             """);
+-        command.Parameters.Add(TextParameter("@changes", Json(changes)));
++        using var buffer = new System.IO.MemoryStream();
++        using (var gzip = new System.IO.Compression.GZipStream(buffer,
++                   System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
++            gzip.Write(System.Text.Encoding.Unicode.GetBytes(Json(changes)));
++        command.CommandText = "declare @changes nvarchar(max)=convert(nvarchar(max),decompress(@batch)); " +
++                              command.CommandText;
++        command.Parameters.Add("@batch", System.Data.SqlDbType.VarBinary, -1).Value = buffer.ToArray();
+         command.Parameters.AddWithValue("@expected", changes.Count);
+         await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+     }

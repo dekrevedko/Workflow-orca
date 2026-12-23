@@ -1,0 +1,64 @@
+diff --git a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs
+index 43f2d164..97a6379e 100644
+--- a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs
++++ b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.Write.cs
+@@ -170,6 +170,30 @@ internal sealed partial class SqlServerWorkflowRecords
+
+     private async Task WriteChangesAsync(List<Change> changes, CancellationToken token)
+     {
++        var remove = changes.Any(x => x.Delete) ? $"""
++            if exists(select 1 from @rows where removed=1)
++            begin
++                delete r from @rows x inner loop join {prefix}orcacore_workflow_records r
++                    on r.family=x.family and r.key_digest=x.digest and r.revision=x.prior
++                    where x.removed=1;
++                set @changed=@@rowcount;
++            end;
++            """ : string.Empty;
++        var update = changes.Any(x => !x.Delete && x.Prior.HasValue) ? $"""
++            if exists(select 1 from @rows where removed=0 and prior is not null)
++            begin
++                update r set revision=r.revision+1,instance_id=x.instance_id,record_id=x.record_id,state=x.state,
++                    lane=x.lane,due_at=x.due_at,claimed_until=x.claimed_until,worker_turn=x.worker_turn,
++                    generation=x.generation,attempt=x.attempt,timer_attempt=x.timer_attempt,recipient_id=x.recipient_id,
++                    subscription_id=x.subscription_id,worker_instance=x.worker_instance,writer_key=x.writer_key,
++                    destination=x.destination,route_digest=x.route_digest,start_digest=x.start_digest,
++                    acceptance=x.acceptance,payload_json=x.payload_json
++                from @rows x inner loop join {prefix}orcacore_workflow_records r
++                    on r.family=x.family and r.key_digest=x.digest and r.revision=x.prior
++                    where x.removed=0;
++                set @changed=@changed+@@rowcount;
++            end;
++            """ : string.Empty;
+         await using var command = Command($"""
+             declare @rows table(
+                 pos int primary key, family varchar(20) collate Latin1_General_100_BIN2, digest binary(32),
+@@ -196,26 +220,8 @@ internal sealed partial class SqlServerWorkflowRecords
+                 start_digest varchar(64) '$.item.start',acceptance bigint '$.item.acceptance',
+                 payload_json nvarchar(max) '$.item.payload') v;
+             declare @changed int=0;
+-            if exists(select 1 from @rows where removed=1)
+-            begin
+-                delete r from @rows x inner loop join {prefix}orcacore_workflow_records r
+-                    on r.family=x.family and r.key_digest=x.digest and r.revision=x.prior
+-                    where x.removed=1;
+-                set @changed=@@rowcount;
+-            end;
+-            if exists(select 1 from @rows where removed=0 and prior is not null)
+-            begin
+-                update r set revision=r.revision+1,instance_id=x.instance_id,record_id=x.record_id,state=x.state,
+-                    lane=x.lane,due_at=x.due_at,claimed_until=x.claimed_until,worker_turn=x.worker_turn,
+-                    generation=x.generation,attempt=x.attempt,timer_attempt=x.timer_attempt,recipient_id=x.recipient_id,
+-                    subscription_id=x.subscription_id,worker_instance=x.worker_instance,writer_key=x.writer_key,
+-                    destination=x.destination,route_digest=x.route_digest,start_digest=x.start_digest,
+-                    acceptance=x.acceptance,payload_json=x.payload_json
+-                from @rows x inner loop join {prefix}orcacore_workflow_records r
+-                    on r.family=x.family and r.key_digest=x.digest and r.revision=x.prior
+-                    where x.removed=0;
+-                set @changed=@changed+@@rowcount;
+-            end;
++            {remove}
++            {update}
+             if exists(select 1 from @rows where prior is null)
+             begin
+                 insert {prefix}orcacore_workflow_records

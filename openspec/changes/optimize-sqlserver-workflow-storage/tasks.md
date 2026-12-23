@@ -16,8 +16,8 @@
 
 ## 4. Compare read and transport candidates
 
-- [ ] 4.1 Compare deterministic full-order selection under backlog, skew, locked or incompatible prefixes and partial settlement. Verify ordinary and worker ordering, untagged and mismatched targets, locked membership, clock rollback, deferred missing-activation repair beside sustained nonempty claims, full sibling expiry, grouped limits, live exclusion, timers, stale attempts and recovery under competing hosts.
-- [ ] 4.2 Isolate payload and transport effects across clients. Verify exact record round trips, rollback, CPU, allocation and tail behavior. Preserve settings and physical schema. Review and checkpoint.
+- [x] 4.1 Compare deterministic full-order selection under backlog, skew, locked or incompatible prefixes and partial settlement. Verify ordinary and worker ordering, untagged and mismatched targets, locked membership, clock rollback, deferred missing-activation repair beside sustained nonempty claims, full sibling expiry, grouped limits, live exclusion, timers, stale attempts and recovery under competing hosts.
+- [x] 4.2 Isolate payload and transport effects across clients. Verify exact record round trips, rollback, CPU, allocation and tail behavior. Preserve settings and physical schema. Review and checkpoint.
 
 ## 5. Qualify and decide
 
