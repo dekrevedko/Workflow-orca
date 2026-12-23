@@ -1,12 +1,12 @@
 ## 1. Review and contract adoption
 
 - [x] 1.1 Independently review the exact proposal, measurements, design, delta, AC-697 mapping, evidence and pending provenance. Resolve findings and checkpoint the reviewed planning changes before synchronization.
-- [ ] 1.2 After explicit approval, coordinate the pending `quality-and-verification` (2) inventory with [SQL Server task 1.2](../optimize-sqlserver-workflow-storage/tasks.md). Synchronize the approved PostgreSQL addition (1), AC-697, traceability, registry and proven historical guard transition. If both are approved, synchronize both together. Otherwise rebind the remaining open operation to its owning task and refreeze the actual count. Check the entire crosswalk including every capability, mapped file and explicit Document 11 exclusion. Record the exact synchronization diff and approval evidence. Validate, independently review and checkpoint the synchronized contracts before any product work.
+- [x] 1.2 After explicit approval, coordinate the pending `quality-and-verification` (2) inventory with [SQL Server task 1.2](../optimize-sqlserver-workflow-storage/tasks.md). Synchronize the approved PostgreSQL addition (1), AC-697, traceability, registry and proven historical guard transition. If both are approved, synchronize both together. Otherwise rebind the remaining open operation to its owning task and refreeze the actual count. Check the entire crosswalk including every capability, mapped file and explicit Document 11 exclusion. Record the exact synchronization diff and approval evidence. Validate, independently review and checkpoint the synchronized contracts before any product work.
 
 ## 2. Establish the comparison
 
-- [ ] 2.1 Pin the baseline and matched PostgreSQL profiles, payloads, statement and trip instrumentation, negative controls, plan captures and quantitative adoption rule described in the design. Reproduce the real start, append and eligible-claim paths before prototyping.
-- [ ] 2.2 Add real-session controls for duplicate and conflicting keys, missing bindings, rotation, rollback, lost acknowledgement, takeover, cancellation and clock rollback. Verify Durable and DAG invariants after reopen. Review and checkpoint.
+- [x] 2.1 Pin the baseline and matched PostgreSQL profiles, payloads, statement and trip instrumentation, negative controls, plan captures and quantitative adoption rule described in the design. Reproduce the real start, append and eligible-claim paths before prototyping.
+- [x] 2.2 Add real-session controls for duplicate and conflicting keys, missing bindings, rotation, rollback, lost acknowledgement, takeover, cancellation and clock rollback. Verify Durable and DAG invariants after reopen. Review and checkpoint.
 
 ## 3. Compare write candidates
 

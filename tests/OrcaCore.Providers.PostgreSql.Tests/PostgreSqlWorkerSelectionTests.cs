@@ -30,6 +30,64 @@ public sealed class PostgreSqlWorkerSelectionTests
     }
 
     [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [Trait("AC", "AC-697")]
+    public async Task GroupedContinuations_RefillLockedHeadBeforeTakingEarlierExtras(int maxCount)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await database.StartAsync(token);
+        await using var host = new ServiceCollection()
+            .AddOrcaCorePostgreSqlDurableProvider(new(database.GetConnectionString(), "public")).BuildServiceProvider();
+        var store = host.GetRequiredService<IWorkflowOutboxStore>();
+        var events = host.GetRequiredService<IWorkflowEventStore>();
+        const string execution = "plan/v1";
+        var request = GroupedContinuationProbe.Request(host, execution,
+            workers: 2, extras: maxCount - 1, perInstance: maxCount, maxCount: maxCount);
+
+        async Task<OutboxWrite[]> SeedAsync(int count)
+        {
+            var id = InstanceId.Parse(Guid.CreateVersion7().ToString());
+            var rows = Enumerable.Range(0, count)
+                .Select(_ => new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1])).ToArray();
+            Assert.True((await events.AppendAsync(GroupedContinuationProbe.Batch(id, execution, rows), token)).IsSuccess);
+            return rows;
+        }
+
+        // In worker-turn order A and B form the first two distinct heads.
+        // B alone can fill the page, but C must take a slot before any B extra.
+        var locked = await SeedAsync(2);
+        var earlier = await SeedAsync(maxCount);
+        var later = Assert.Single(await SeedAsync(1));
+        await using var db = new NpgsqlConnection(database.GetConnectionString());
+        await db.OpenAsync(token);
+        await using (var tx = await db.BeginTransactionAsync(token))
+        {
+            await using var hold = new NpgsqlCommand(
+                "select outbox_record_id from orcacore_outbox where outbox_record_id = @head for update", db, tx);
+            hold.Parameters.AddWithValue("head", locked[0].OutboxRecordId.Value);
+            Assert.Equal(locked[0].OutboxRecordId.Value, await hold.ExecuteScalarAsync(token));
+            var selected = await store.ClaimAsync(request, token);
+            Assert.Equal(maxCount, selected.Count);
+            Assert.Contains(selected, row => row.OutboxRecordId == later.OutboxRecordId);
+            foreach (var expected in earlier.Take(maxCount - 1))
+                Assert.Contains(selected, row => row.OutboxRecordId == expected.OutboxRecordId);
+            await tx.RollbackAsync(token);
+        }
+
+        // Both B and C still have live leases. A retained its original head
+        // and sibling, and neither consumed an attempt while the lock was held.
+        var afterUnlock = await store.ClaimAsync(request, token);
+        Assert.Equal(2, afterUnlock.Count);
+        Assert.All(locked, expected => Assert.Contains(afterUnlock,
+            row => row.OutboxRecordId == expected.OutboxRecordId && row.DispatchAttempt == 1));
+        Assert.Empty(await store.ClaimAsync(request, token));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     [Trait("AC", "AC-684")]

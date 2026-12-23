@@ -13,6 +13,84 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 public sealed class PostgreSqlStorageReservationTests
 {
     [Fact]
+    [Trait("AC", "AC-697")]
+    public async Task AuthorityReservation_RecoversAfterRollbackAndBlockedCancellationAndRejectsRotation()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(2));
+        var token = deadline.Token;
+        await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await database.StartAsync(token);
+        var settings = new NpgsqlConnectionStringBuilder(database.GetConnectionString())
+            { ApplicationName = "reservation-peer", MaxPoolSize = 1, Timeout = 5 };
+        await using var peer = new PostgreSqlWorkflowStore(settings.ConnectionString);
+        await peer.InitializeAsync(token);
+        await using var holder = new NpgsqlConnection(database.GetConnectionString());
+        await using var observer = new NpgsqlConnection(database.GetConnectionString());
+        await holder.OpenAsync(token);
+        await observer.OpenAsync(token);
+        var id = Guid.NewGuid();
+
+        // Sample from outside the holding transaction so each poll sees fresh activity.
+        async Task WaitForBlockAsync(Task attempt)
+        {
+            await using var sample = new NpgsqlCommand("""
+                select exists (select 1 from pg_stat_activity
+                    where application_name = 'reservation-peer' and wait_event_type = 'Lock'
+                      and @holder = any(pg_blocking_pids(pid)))
+                """, observer);
+            sample.Parameters.AddWithValue("holder", holder.ProcessID);
+            while (await sample.ExecuteScalarAsync(token) is not true)
+            {
+                Assert.False(attempt.IsCompleted, "The peer finished without waiting for the held authority.");
+                await Task.Delay(10, token);
+            }
+        }
+
+        await using (var transaction = await holder.BeginTransactionAsync(token))
+        {
+            await using var insert = new NpgsqlCommand(
+                "insert into orcacore_instance_authority(instance_id) values (@id)", holder, transaction);
+            insert.Parameters.AddWithValue("id", id);
+            Assert.Equal(1, await insert.ExecuteNonQueryAsync(token));
+            var attempt = StorageReservationProbe.TakeAsync(peer, id, token);
+            await WaitForBlockAsync(attempt);
+            await transaction.RollbackAsync(token);
+            Assert.True(await attempt);
+        }
+
+        await using var read = new NpgsqlCommand(
+            "select payload from orcacore_instance_authority where instance_id = @id", observer);
+        read.Parameters.AddWithValue("id", id);
+        var original = Assert.IsType<string>(await read.ExecuteScalarAsync(token));
+        await using (var transaction = await holder.BeginTransactionAsync(token))
+        {
+            await using var hold = new NpgsqlCommand(read.CommandText + " for update", holder, transaction);
+            hold.Parameters.AddWithValue("id", id);
+            Assert.Equal(original, await hold.ExecuteScalarAsync(token));
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var attempt = StorageReservationProbe.TakeAsync(peer, id, cancel.Token);
+            await WaitForBlockAsync(attempt);
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => attempt);
+            // The only pool slot must be usable even before the original lock is released.
+            Assert.True(await StorageReservationProbe.TakeAsync(peer, Guid.NewGuid(), token));
+            await transaction.CommitAsync(token);
+        }
+        Assert.Equal(original, await read.ExecuteScalarAsync(token));
+
+        await using var rotate = new NpgsqlCommand(
+            "update orcacore_execution_store set incarnation = gen_random_uuid()", holder);
+        Assert.Equal(1, await rotate.ExecuteNonQueryAsync(token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => StorageReservationProbe.TakeAsync(peer, id, token));
+        Assert.Equal(original, await read.ExecuteScalarAsync(token));
+        var absent = Guid.NewGuid();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => StorageReservationProbe.TakeAsync(peer, absent, token));
+        read.Parameters["id"].Value = absent;
+        Assert.Null(await read.ExecuteScalarAsync(token));
+    }
+
+    [Fact]
     public async Task EmptyExistingAuthorityNeverResetsAnEpoch()
     {
         var token = TestContext.Current.CancellationToken;
