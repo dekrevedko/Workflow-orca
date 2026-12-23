@@ -1,0 +1,47 @@
+## 1. Contract review and synchronization
+
+- [x] 1.1 Review the [design](design.md#stage-22-review-disposition), [examples](artifacts/examples.md), [provider handoff](artifacts/provider-integration.md) and [qualification plan](artifacts/qualification.md) against `d2affd49`. Specify the frozen stop horizon, preflight result, scope identity and proposed public signatures. Record the candidate amendments below for review before adoption.
+- [ ] 1.2 Reconcile the combined pending inventory for `durable-runtime` (4). After explicit approval, record post-gate amendments and synchronize exactly ten v1 additions across `developer-facing-surface` (1), `workflow-authoring` (1), `runtime-resource-governance` (3), `durable-persistence-and-outbox` (2), `quality-and-verification` (1) and the two A+B runtime requirements. Transfer the other two runtime operations to [future scheduling task 1.2](../plan-resource-aware-scheduling/tasks.md) and leave the three managed-integration additions pending. Recompute the inventory without adopting either future change.
+- [ ] 1.3 Reconcile numbered sources 03, 04, 06, 08–12 and 15–17, capability purposes, matrix, public authoring contract, acceptance IDs, source map, guard baselines and previous decisions. Review the §17 compatibility payload, provider lock order and stop/return transitions. Freeze provider-specific performance budgets, review the unresolved verified-stop observation, validate strict OpenSpec and pending provenance, and obtain independent contract review before implementation.
+
+## 2. Authoring and policy contracts
+
+- [ ] 2.1 Add failing consumer and fingerprint tests for A, B, both, conflicts, repeated step types, invalid placement, missing configuration, unsupported providers and unsafe combinations. Preserve existing opt-out fingerprints.
+- [ ] 2.2 Implement typed keys, normalized descriptors and role-specific immutable policy catalogs. Exercise dynamic registration, duplicate profiles, readiness, worker capability matching and trim-safe Ephemeral registration.
+- [ ] 2.3 Add deterministic clock tests for total and per-lane limits, bursts, class caps, oldest eligible order and rate-only configurations. Implement the common decision logic and versioned advanced policy interface with stale and fault diagnostics.
+
+## 3. Local coordination and execution
+
+- [ ] 3.1 Model the grant, wait, return, expiry, admission replay and stop races. Check single-writer authority, no partial grants, conservation, no stale release and eventual progress under stated assumptions.
+- [ ] 3.2 Implement host-local accounting and cancellation-safe wake registration for both engines. Test timeouts with uncooperative bodies, local restart, drain and distinct hosts.
+- [ ] 3.3 Cover simultaneous path limits, ForEach membership, DAG children, legacy throttle conflicts, multiple waiters per instance and sibling progress. Verify no capacity wait holds a worker.
+
+## 4. Durable admission and storage
+
+- [ ] 4.1 Define provider decision, lookup, return, wait, reconciliation and due-selection operations. Document transaction boundaries, lock graph, clock floor, indexes, history retention, mixed-version fence and rollback. Extend the integrated access map and conversion plan before introducing schema changes in 4.2 or 4.3.
+- [ ] 4.2 Add provider certification cases before implementation. Implement the shared InMemory test model and PostgreSQL transactions. Inject failures at every boundary in the qualification matrix.
+- [ ] 4.3 Implement SQL Server equivalents with ordered exact-key transaction reservations including absent keys, database time and independent connections. Keep experimental status and reject unsupported configuration before mutation.
+- [ ] 4.4 Couple confirmation to attempt and physical dispatch authorization. Preserve existing attempt deadlines on re-entry. Test ambiguous commits, fresh dispatches, exact-once charging per decision and rollback of tentative local grants.
+- [ ] 4.5 Connect physical activity, return, expiry and approved stop-fence handling. Verify isolated lost activity, live hangs, multiple failures, delayed writes and strict separation from protected execution.
+- [ ] 4.6 Verify the integrated reservation order across owners, head and authority operations, conversion checks and discovery contracts in the [provider handoff](artifacts/provider-integration.md). Prove disjoint progress with actual workflow appends, catalog initialization, wait cancellation and recovery.
+
+## 5. Durable waiting and wake-up
+
+- [ ] 5.1 Commit per-occurrence queue state with continuation disposition. Release the visit, path and owner before waiting. Test the caller-visible owner loss from the raw prototype.
+- [ ] 5.2 Add bounded oldest-eligible selection with class and lane fairness. Verify cursor progress, non-barging, compatible replacement and inactive partitions under sustained arrivals.
+- [ ] 5.3 Atomically mark eligible work due, signal the existing scheduler after commit and support timed discovery after loss of every local signal. Test duplicate claims, rate-only eligibility and host loss around the commit.
+- [ ] 5.4 Reconcile cancellation, branch loss, generation retirement, workflow deadline, terminal cleanup, index repair and shutdown. Prove no ghost grant, missed successor or stale re-entry.
+- [ ] 5.5 Publish bounded counters, wait reasons, due time, pressure, stale outcomes, renewal uncertainty and possible physical overlap. Verify operational redaction and cardinality.
+
+## 6. Documentation and runnable examples
+
+- [ ] 6.1 Publish an app guide for A and B, policy selection, splitting long steps and migration. Publish an operator runbook for clock faults, partitions, hung steps, incompatible workers and recovery.
+- [ ] 6.2 Ship the host-local orders and distributed bank examples with executable assertions, two different named step types and a replacement-host script.
+- [ ] 6.3 Ship total-rate, per-lane, combined and slow-class examples with virtual-time tests plus a real-time smoke run. Show separate resource keys as a contrast to a sublimit.
+- [ ] 6.4 Ship the advanced allocation and protected render examples. Document provider-independent extension constraints, effect evidence and when to retain AcquireResources. Run every example against the packaged API.
+
+## 7. Qualification and release
+
+- [ ] 7.1 Run the existing #77 controls, #126 isolation case, #76 fairness workload, cancellation, lost acknowledgement and stale-dispatch matrix without weakening any original assertion. Record control failures separately.
+- [ ] 7.2 Run the PostgreSQL and SQL Server fault and contention matrix against identified builds. Record provider-specific failures and block unsupported claims.
+- [ ] 7.3 Execute the per-provider endurance protocol, reconcile all outputs and queues, archive raw measurements, verify rollback and obtain independent release review. Recheck documentation, OpenSpec and all required solution gates.

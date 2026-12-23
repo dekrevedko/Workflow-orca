@@ -1,11 +1,54 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 367,
-  "recordBytes": 97364,
-  "recordSha256": "2997ea63836826d0b7db8dcf92f7bd54171745451a8f8b3e354cf725991de464",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 382,
+  "recordBytes": 100608,
+  "recordSha256": "545d7b323e65d48bf440aa357a6eade17e515287afd127df58cfa2fe397c4019",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "developer-facing-surface",
+      "count": 1,
+      "turnsGreenChange": "add-shared-execution-resource-limits",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "durable-persistence-and-outbox",
+      "count": 2,
+      "turnsGreenChange": "add-shared-execution-resource-limits",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "durable-runtime",
+      "count": 4,
+      "turnsGreenChange": "add-shared-execution-resource-limits",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "quality-and-verification",
+      "count": 1,
+      "turnsGreenChange": "add-shared-execution-resource-limits",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "runtime-resource-governance",
+      "count": 3,
+      "turnsGreenChange": "add-shared-execution-resource-limits",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "workflow-authoring",
+      "count": 1,
+      "turnsGreenChange": "add-shared-execution-resource-limits",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "workflow-contracts",
+      "count": 3,
+      "turnsGreenChange": "add-managed-resource-integration",
+      "turnsGreenTask": "1.2"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -242,11 +285,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 113,
-  "capabilityDirectoryBytes": 9199,
-  "capabilityDirectorySha256": "2ff0468da4e13eb31a2cca43117caa75cb3839bb64cbf3490d226546e5033aaa",
-  "artifactPath": "openspec/changes/isolate-workflow-storage-contention/artifacts/strict-openspec-provenance-2026-12-22.md",
-  "artifactNormalizedSha256": "efa784670a99aa5f935608bb5164bf0b18df00f53df73e80d35098079248f58e",
+  "capabilityDirectoryCount": 121,
+  "capabilityDirectoryBytes": 9856,
+  "capabilityDirectorySha256": "3d119ad5e8a5e1e1d6f1a8bdd25809626a1d38a05f3d362b1ca34befab779a8e",
+  "artifactPath": "openspec/changes/add-shared-execution-resource-limits/artifacts/pending-openspec-provenance-2026-12-22.md",
+  "artifactNormalizedSha256": "bf9915ffeca0a23835a5bce08fcdf0ea04fb85ea4fc7359f440beb732fd99f47",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",
