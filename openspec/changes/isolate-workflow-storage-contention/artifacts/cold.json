@@ -1,0 +1,164 @@
+[
+  {
+    "mode": "range",
+    "same": false,
+    "trial": 0,
+    "early": false,
+    "wait": "LCK_M_RS_U",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "range",
+    "same": false,
+    "trial": 1,
+    "early": false,
+    "wait": "LCK_M_RS_U",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "range",
+    "same": false,
+    "trial": 2,
+    "early": false,
+    "wait": "LCK_M_RS_U",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "range",
+    "same": true,
+    "trial": 0,
+    "early": false,
+    "wait": "LCK_M_U",
+    "owner": 1,
+    "conflict": 0
+  },
+  {
+    "mode": "range",
+    "same": true,
+    "trial": 1,
+    "early": false,
+    "wait": "LCK_M_U",
+    "owner": 1,
+    "conflict": 0
+  },
+  {
+    "mode": "range",
+    "same": true,
+    "trial": 2,
+    "early": false,
+    "wait": "LCK_M_U",
+    "owner": 1,
+    "conflict": 0
+  },
+  {
+    "mode": "key",
+    "same": false,
+    "trial": 0,
+    "early": true,
+    "wait": "",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "key",
+    "same": false,
+    "trial": 1,
+    "early": true,
+    "wait": "",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "key",
+    "same": false,
+    "trial": 2,
+    "early": true,
+    "wait": "",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "key",
+    "same": true,
+    "trial": 0,
+    "early": false,
+    "wait": "LCK_M_X",
+    "owner": 1,
+    "conflict": 0
+  },
+  {
+    "mode": "key",
+    "same": true,
+    "trial": 1,
+    "early": false,
+    "wait": "LCK_M_X",
+    "owner": 1,
+    "conflict": 0
+  },
+  {
+    "mode": "key",
+    "same": true,
+    "trial": 2,
+    "early": false,
+    "wait": "LCK_M_X",
+    "owner": 1,
+    "conflict": 0
+  },
+  {
+    "mode": "unique",
+    "same": false,
+    "trial": 0,
+    "early": true,
+    "wait": "",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "unique",
+    "same": false,
+    "trial": 1,
+    "early": true,
+    "wait": "",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "unique",
+    "same": false,
+    "trial": 2,
+    "early": true,
+    "wait": "",
+    "owner": 2,
+    "conflict": 0
+  },
+  {
+    "mode": "unique",
+    "same": true,
+    "trial": 0,
+    "early": false,
+    "wait": "LCK_M_X",
+    "owner": 1,
+    "conflict": 2627
+  },
+  {
+    "mode": "unique",
+    "same": true,
+    "trial": 1,
+    "early": false,
+    "wait": "LCK_M_X",
+    "owner": 1,
+    "conflict": 2627
+  },
+  {
+    "mode": "unique",
+    "same": true,
+    "trial": 2,
+    "early": false,
+    "wait": "LCK_M_X",
+    "owner": 1,
+    "conflict": 2627
+  }
+]

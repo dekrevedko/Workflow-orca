@@ -45,7 +45,7 @@ var consumer = Workflow.Durable<int>(DefinitionId.Parse("bc9949c8-4e6b-48bb-95a2
     .Init<int>(value => value).End(state => state.Value + 1).Build();
 var services = new ServiceCollection();
 if (settings.Provider == "PostgreSQL") services.AddOrcaCorePostgreSqlDurableProvider(new(connection, "public"));
-else if (settings.Provider == "SQLServer") services.AddOrcaCoreSqlServerDurableProvider(new(connection, "dbo"));
+else if (settings.Provider == "SQLServer") services.AddOrcaCoreSqlServerDurableProvider(new(connection, "g06"));
 else throw new InvalidOperationException("unknown provider");
 // The signal-only wait does not declare a wire schema for ingress.
 services.AddOrcaCoreEventReader(release);

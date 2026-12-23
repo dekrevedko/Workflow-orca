@@ -266,11 +266,32 @@ public static partial class PromotionRecoveryCertification
         {
             await using var connection = connect();
             var frame = await ProviderNativeFaultCertification.FrameAsync(connection, schema, sqlServer, Token);
-            var key = sqlServer ? "doc:workflow:outbox" : "orcacore_outbox";
+            var key = sqlServer ? "orcacore_workflow_records" : "orcacore_outbox";
             Assert.True(frame.TryGetValue(key, out var rows), $"Missing native {key}.");
+            if (sqlServer)
+            {
+                rows = rows.Where(raw => JsonSerializer.Deserialize<JsonElement>(raw).GetProperty("family").GetString() == "outbox")
+                    .ToArray();
+            }
             var selected = new SortedDictionary<string, string[]>(StringComparer.Ordinal) { [key] = rows };
             root.Log.Write("native-outbox", new { digest = ProviderNativeFaultCertification.Digest(selected), rows });
-            return new NativeOutbox(sqlServer, rows);
+            return new NativeOutbox(sqlServer, sqlServer ? rows.Select(VerifyPayload).ToArray() : rows);
+
+            static string VerifyPayload(string raw)
+            {
+                var record = JsonSerializer.Deserialize<JsonElement>(raw);
+                var json = record.GetProperty("payload_json").GetString()!;
+                var payload = JsonSerializer.Deserialize<JsonElement>(json);
+                var write = ProviderNativeFaultFrameAssertions.Outbox(payload, true);
+                Assert.Equal(write.OutboxRecordId.Value, record.GetProperty("record_id").GetGuid());
+                Assert.Equal(write.Kind, record.GetProperty("lane").GetString());
+                Assert.Equal(write.DispatchAttempt, record.GetProperty("attempt").GetInt32());
+                Assert.Equal(payload.GetProperty("instanceId").GetGuid(), record.GetProperty("instance_id").GetGuid());
+                Assert.Equal(payload.GetProperty("state").GetInt32(), record.GetProperty("state").GetInt32());
+                Assert.Equal(payload.GetProperty("claimedUntil").Deserialize<DateTimeOffset?>(),
+                    record.GetProperty("claimed_until").Deserialize<DateTimeOffset?>());
+                return json;
+            }
         }
 
         internal async Task AssertCommittedAsync(Root root, InstanceId instance, ProviderCommitBatch batch, OutboxWrite continuation,

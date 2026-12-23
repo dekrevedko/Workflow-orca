@@ -1,0 +1,48 @@
+diff --git a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.Dag.cs b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.Dag.cs
+index 8267eeb7..147d24a4 100644
+--- a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.Dag.cs
++++ b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.Dag.cs
+@@ -19,6 +19,7 @@ internal sealed partial class SqlServerWorkflowStore
+     {
+         WorkflowCatalogKey? waitKey = null;
+         InstanceAuthority? authority = null;
++        SqlTransaction? protectedBy = null;
+         DateTimeOffset observed = default;
+         var admitted = false;
+         try
+@@ -39,14 +40,20 @@ internal sealed partial class SqlServerWorkflowStore
+                     command.Parameters.Add(new SqlParameter("@id", batch.StreamId.InstanceId.Value));
+                     if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
+                         throw new DagAggregateCollisionException();
+-                    var (row, now) = await Authority.LockAsync(connection, transaction,
+-                        batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+-                    authority = row;
+-                    observed = now;
+-                    admitted = row.Allows(batch, now);
++                    if (authority is null || protectedBy != transaction || transaction.Connection != connection ||
++                        authority.Instance != batch.StreamId.InstanceId.Value)
++                        throw new InvalidOperationException("Missing transaction-local authority.");
++                    await Authority.VerifyStoreAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
++                    observed = await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
++                    admitted = authority.Allows(batch, observed);
+                 },
+                 beforeLock: async (connection, transaction) =>
+                 {
++                    // Routing rediscovery starts a new transaction, even on a pooled connection.
++                    authority = null;
++                    protectedBy = null;
++                    admitted = false;
++                    waitKey = null;
+                     if (batch.WaitContract is { } entry)
+                         waitKey = await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken)
+                             .ConfigureAwait(false);
+@@ -55,7 +62,8 @@ internal sealed partial class SqlServerWorkflowStore
+                 shouldSave: result => result.IsSuccess,
+                 load: (records, ct) => records.LoadAppendAsync(batch, async (connection, transaction) =>
+                 {
+-                    _ = await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, ct)
++                    protectedBy = transaction;
++                    (authority, _) = await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, ct)
+                         .ConfigureAwait(false);
+                 }, ct),
+                 beforeCommit: async (connection, transaction, result) =>

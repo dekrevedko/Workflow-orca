@@ -1,36 +1,25 @@
-if object_id(N'{{schema}}.[orcacore_provider_state]', N'U') is null
-begin
-    create table {{schema}}.[orcacore_provider_state]
-    (
-        [state_key] nvarchar(128) not null,
-        [state_revision] bigint not null,
-        [payload_format] int not null,
-        [payload_json] nvarchar(max) not null,
-        [updated_at] datetimeoffset(7) not null,
-        constraint [pk_orcacore_provider_state] primary key ([state_key]),
-        constraint [ck_orcacore_provider_state_revision] check ([state_revision] >= 0),
-        constraint [ck_orcacore_provider_state_payload_format] check ([payload_format] = 2),
-        constraint [ck_orcacore_provider_state_payload_json] check (isjson([payload_json]) = 1),
-        constraint [ck_orcacore_recovery_v1] check ([state_key] <> N'workflow' or
-            (json_query([payload_json], '$.recovery.episodes') is not null and
-             json_query([payload_json], '$.recovery.receipts') is not null and
-             json_query([payload_json], '$.recovery.audit') is not null))
-    );
-end;
+create table {{schema}}.[orcacore_provider_state] (
+    [state_key] nvarchar(128) not null,
+    [state_revision] bigint not null,
+    [payload_format] int not null,
+    [payload_json] nvarchar(max) not null,
+    [updated_at] datetimeoffset(7) not null,
+    constraint [pk_orcacore_provider_state] primary key ([state_key]),
+    constraint [ck_orcacore_provider_state_revision] check ([state_revision] >= 0),
+    constraint [ck_orcacore_provider_state_payload_format] check ([payload_format] = 2),
+    constraint [ck_orcacore_provider_state_payload_json] check (isjson([payload_json]) = 1),
+    constraint [ck_orcacore_provider_state_key] check (
+        [state_key] collate Latin1_General_100_BIN2 in (N'resource-pools', N'resource-governance')
+        and datalength([state_key]) = 2 * len([state_key]))
+);
 
-
-if object_id(N'{{schema}}.[orcacore_contract_bindings]', N'U') is null
-begin
-    create table {{schema}}.[orcacore_contract_bindings] (
-        key_digest binary(32) not null primary key,
-        key_bytes varbinary(max) not null,
-        canonical nvarchar(max) not null
-    );
-end;
+create table {{schema}}.[orcacore_contract_bindings] (
+    key_digest binary(32) not null primary key,
+    key_bytes varbinary(max) not null,
+    canonical nvarchar(max) not null
+);
 
 -- DAG run aggregate: complete first-create schema; no runtime upgrade path.
-if object_id(N'{{schema}}.[dag_runs]', N'U') is null
-begin
 create table {{schema}}.[dag_runs] (
     run_id uniqueidentifier primary key,
     start_key_digest char(64) collate Latin1_General_100_BIN2 not null unique check (len(start_key_digest) = 64 and start_key_digest not like '%[^0-9a-f]%'),
@@ -60,10 +49,7 @@ create table {{schema}}.[dag_runs] (
     check ((owner_id is null and lease_request_id is null and lease_granted_at is null and lease_expires_at is null and lease_hard_deadline is null) or (owner_id is not null and lease_request_id is not null and lease_granted_at is not null and lease_expires_at is not null and lease_hard_deadline is not null and owner_fence > 0 and lease_expires_at <= lease_hard_deadline and lease_hard_deadline = dateadd(second,15,lease_granted_at)))
 );
 create index ix_dag_runs_recovery on {{schema}}.[dag_runs] (state,creation_sequence);
-end;
 
-if object_id(N'{{schema}}.[dag_run_events]', N'U') is null
-begin
 create table {{schema}}.[dag_run_events] (
     run_id uniqueidentifier not null references {{schema}}.[dag_runs](run_id),
     stream_version bigint not null check (stream_version > 0),
@@ -76,10 +62,6 @@ create table {{schema}}.[dag_run_events] (
     primary key (run_id,stream_version)
 );
 
-end;
-
-if object_id(N'{{schema}}.[dag_run_operations]', N'U') is null
-begin
 create table {{schema}}.[dag_run_operations] (
     run_id uniqueidentifier not null references {{schema}}.[dag_runs](run_id),
     operation_id uniqueidentifier not null,
@@ -89,10 +71,6 @@ create table {{schema}}.[dag_run_operations] (
     primary key (run_id,operation_id)
 );
 
-end;
-
-if object_id(N'{{schema}}.[dag_run_nodes]', N'U') is null
-begin
 create table {{schema}}.[dag_run_nodes] (
     run_id uniqueidentifier not null references {{schema}}.[dag_runs](run_id),
     ordinal int not null check (ordinal >= 0),
@@ -122,10 +100,7 @@ create table {{schema}}.[dag_run_nodes] (
 );
 create unique index uq_dag_run_child on {{schema}}.[dag_run_nodes] (child_id) where child_id is not null;
 create index ix_dag_run_nodes_state on {{schema}}.[dag_run_nodes] (run_id,state,ordinal);
-end;
 
-if object_id(N'{{schema}}.[dag_run_lease_requests]', N'U') is null
-begin
 create table {{schema}}.[dag_run_lease_requests] (
     run_id uniqueidentifier not null references {{schema}}.[dag_runs](run_id),
     request_id uniqueidentifier not null,
@@ -143,10 +118,7 @@ create table {{schema}}.[dag_run_lease_requests] (
 );
 create unique index uq_dag_live_owner on {{schema}}.[dag_run_lease_requests] (run_id,owner_id) where state in ('Waiting','Granted');
 create index ix_dag_run_queue on {{schema}}.[dag_run_lease_requests] (run_id,state,queue_sequence,wait_expires_at);
-end;
 
-if object_id(N'{{schema}}.[dag_run_subscriptions]', N'U') is null
-begin
 create table {{schema}}.[dag_run_subscriptions] (
     subscription_id uniqueidentifier primary key,
     recipient_host_id uniqueidentifier not null,
@@ -156,24 +128,166 @@ create table {{schema}}.[dag_run_subscriptions] (
 );
 create index ix_dag_run_subscriptions_expiry on {{schema}}.[dag_run_subscriptions] (lease_expires_at,run_id);
 create index ix_dag_run_subscriptions_run on {{schema}}.[dag_run_subscriptions] (run_id,recipient_host_id);
-end;
 
-if object_id(N'{{schema}}.[orcacore_execution_store]', N'U') is null
+create table {{schema}}.[orcacore_execution_store] (
+    singleton bit not null primary key check (singleton = 1),
+    incarnation uniqueidentifier not null,
+    protocol int not null check (protocol = 2)
+);
+insert into {{schema}}.[orcacore_execution_store] values (1, newid(), 2);
+create table {{schema}}.[orcacore_instance_authority] (
+    instance_id uniqueidentifier not null primary key,
+    recover_at datetimeoffset(7) null,
+    payload nvarchar(max) null
+);
+create index ix_orcacore_instance_recovery on {{schema}}.[orcacore_instance_authority]
+    (recover_at, instance_id) where recover_at is not null;
+
+create table {{schema}}.[orcacore_stream_heads] (
+    instance_id uniqueidentifier not null primary key,
+    stream_version bigint not null check (stream_version >= 0)
+);
+
+create table {{schema}}.[orcacore_stream_events] (
+    instance_id uniqueidentifier not null,
+    stream_version bigint not null check (stream_version > 0),
+    event_type nvarchar(max) collate Latin1_General_100_BIN2 not null,
+    payload nvarchar(max) not null,
+    primary key (instance_id, stream_version),
+    constraint fk_orcacore_stream_events_head foreign key (instance_id)
+        references {{schema}}.[orcacore_stream_heads](instance_id)
+);
+
+-- OPENJSON retains unbounded lane text and distinguishes a missing claim from an explicit null.
+-- Require each indexed coordinate once with its expected JSON type. No nullable comparison can pass alone.
+GO
+create function {{schema}}.[orcacore_work_coordinates] (
+    @payload nvarchar(max), @instance uniqueidentifier, @record uniqueidentifier, @state int,
+    @lane nvarchar(max), @turn bigint, @until datetimeoffset(7)
+) returns bit with schemabinding
+as
 begin
-    create table {{schema}}.[orcacore_execution_store] (
-        singleton bit not null primary key check (singleton = 1),
-        incarnation uniqueidentifier not null,
-        protocol int not null check (protocol = 2)
-    );
-    insert into {{schema}}.[orcacore_execution_store] values (1, newid(), 2);
+    declare @valid bit;
+    select @valid = case when count(*) = 5
+        and count(case when [key] = N'instanceId' and [type] = 1 and datalength([value]) = 72
+            and try_convert(uniqueidentifier, [value]) = @instance then 1 end) = 1
+        and count(case when [key] = N'state' and [type] = 2 and try_convert(int, [value]) = @state then 1 end) = 1
+        and count(case when [key] = N'workerTurn' and [type] = 2 and try_convert(bigint, [value]) = @turn then 1 end) = 1
+        and count(case when [key] = N'claimedUntil' and (([type] = 0 and @until is null)
+            or ([type] = 1 and try_convert(datetimeoffset(7), [value], 127) = @until)) then 1 end) = 1
+        and count(case when [key] = N'write' and [type] = 5 then 1 end) = 1
+        then 1 else 0 end
+    from openjson(@payload)
+    where [key] in (N'instanceId', N'state', N'workerTurn', N'claimedUntil', N'write')
+        and datalength([key]) = 2 * len([key]);
+    if @valid = 0 return 0;
+
+    select @valid = case when count(*) = 2
+        and count(case when [key] = N'outboxRecordId' and [type] = 1 and datalength([value]) = 72
+            and try_convert(uniqueidentifier, [value]) = @record then 1 end) = 1
+        and count(case when [key] = N'kind' and [type] = 1 and datalength([value]) = datalength(@lane)
+            and [value] collate Latin1_General_100_BIN2 = @lane then 1 end) = 1
+        then 1 else 0 end
+    from openjson(@payload, '$.write')
+    where [key] in (N'outboxRecordId', N'kind') and datalength([key]) = 2 * len([key]);
+    return @valid;
 end;
-if object_id(N'{{schema}}.[orcacore_instance_authority]', N'U') is null
-begin
-    create table {{schema}}.[orcacore_instance_authority] (
-        instance_id uniqueidentifier not null primary key,
-        recover_at datetimeoffset(7) null,
-        payload nvarchar(max) null
-    );
-    create index ix_orcacore_instance_recovery on {{schema}}.[orcacore_instance_authority]
-        (recover_at, instance_id) where recover_at is not null;
-end;
+GO
+
+create table {{schema}}.[orcacore_workflow_records] (
+    family varchar(20) collate Latin1_General_100_BIN2 not null,
+    key_digest binary(32) not null,
+    key_text nvarchar(max) collate Latin1_General_100_BIN2 not null,
+    ordinal bigint identity(1,1) not null unique,
+    instance_id uniqueidentifier null,
+    record_id uniqueidentifier null,
+    state int null,
+    lane nvarchar(max) collate Latin1_General_100_BIN2 null,
+    lane_digest as convert(binary(32), hashbytes('SHA2_256', lane)) persisted,
+    worker_instance uniqueidentifier null,
+    writer_key nvarchar(max) collate Latin1_General_100_BIN2 null,
+    destination nvarchar(max) collate Latin1_General_100_BIN2 null,
+    due_at datetimeoffset(7) null,
+    claimed_until datetimeoffset(7) null,
+    worker_turn bigint null check (worker_turn >= 0),
+    generation bigint null check (generation >= 0),
+    attempt int null check (attempt >= 0),
+    timer_attempt uniqueidentifier null,
+    recipient_id uniqueidentifier null,
+    subscription_id uniqueidentifier null,
+    route_digest binary(32) null,
+    start_digest binary(32) null,
+    acceptance bigint null check (acceptance >= 0),
+    revision bigint not null default 0 check (revision >= 0),
+    payload_json nvarchar(max) not null,
+    primary key (family, key_digest),
+    constraint ck_orcacore_record_identity check (key_digest = hashbytes('SHA2_256', key_text)),
+    constraint ck_orcacore_record_family check (
+        datalength(family) = len(family) and family in (
+            'inbox','target','route','start','intent','outbox','dispatch','projection',
+            'history','summary','checkpoint','timer','subscription','episode','receipt','audit')),
+    constraint ck_orcacore_record_payload check (isjson(payload_json, value) = 1),
+    constraint ck_orcacore_work_coordinates check (
+        case when family = 'outbox' then {{schema}}.[orcacore_work_coordinates](
+            payload_json, instance_id, record_id, state, lane, worker_turn, claimed_until) else 1 end = 1)
+);
+create index ix_orcacore_records_instance on {{schema}}.[orcacore_workflow_records]
+    (family, instance_id, state, ordinal) include (record_id, claimed_until);
+create index ix_orcacore_records_membership on {{schema}}.[orcacore_workflow_records]
+    (family, instance_id, ordinal) include (lane_digest, record_id) where family = 'outbox';
+create index ix_orcacore_records_lane on {{schema}}.[orcacore_workflow_records]
+    (family, lane_digest, state, due_at, ordinal) include (worker_turn, record_id, worker_instance, instance_id, claimed_until);
+create index ix_orcacore_records_worker on {{schema}}.[orcacore_workflow_records]
+    (family, worker_instance, state, claimed_until, worker_turn) include (record_id, due_at, lane_digest, instance_id);
+create index ix_orcacore_records_record on {{schema}}.[orcacore_workflow_records]
+    (family, record_id, ordinal) where record_id is not null;
+create index ix_orcacore_records_route on {{schema}}.[orcacore_workflow_records]
+    (family, route_digest, state, acceptance, ordinal) where route_digest is not null;
+create index ix_orcacore_records_start on {{schema}}.[orcacore_workflow_records]
+    (family, start_digest, ordinal) where start_digest is not null;
+create index ix_orcacore_records_recipient on {{schema}}.[orcacore_workflow_records]
+    (family, recipient_id, subscription_id, instance_id) where recipient_id is not null;
+create index ix_orcacore_records_acceptance on {{schema}}.[orcacore_workflow_records]
+    (family, state, acceptance, ordinal) where acceptance is not null;
+create index ix_orcacore_records_expiry on {{schema}}.[orcacore_workflow_records]
+    (family, state, claimed_until, due_at, ordinal) include (record_id, worker_turn, instance_id, worker_instance);
+create index ix_orcacore_records_due on {{schema}}.[orcacore_workflow_records]
+    (family, state, due_at, ordinal) include (record_id, worker_turn, claimed_until, instance_id, worker_instance);
+
+create table {{schema}}.[orcacore_subscription_members] (
+    instance_id uniqueidentifier not null,
+    ordinal int not null check (ordinal >= 0),
+    event_name nvarchar(max) collate Latin1_General_100_BIN2 not null,
+    version int not null check (version > 0),
+    correlation nvarchar(max) collate Latin1_General_100_BIN2 null,
+    lookup_digest binary(32) not null,
+    primary key (instance_id, ordinal)
+);
+create unique index ix_orcacore_members_lookup on {{schema}}.[orcacore_subscription_members]
+    (lookup_digest, instance_id);
+
+create table {{schema}}.[orcacore_acceptance] (
+    singleton bit not null primary key check (singleton = 1),
+    high_water bigint not null check (high_water >= 0)
+);
+insert into {{schema}}.[orcacore_acceptance] values (1, 0);
+create sequence {{schema}}.[orcacore_worker_turn] as bigint start with 1 increment by 1 minvalue 1 no cycle no cache;
+
+-- Imported stores stay inaccessible until a separate offline transaction publishes the reconciliation proof.
+create table {{schema}}.[orcacore_activation] (
+    singleton bit not null primary key check (singleton = 1),
+    incarnation uniqueidentifier not null,
+    target_object int not null,
+    target_schema sysname not null,
+    target_database sysname not null,
+    journal_digest binary(32) not null,
+    shape_digest binary(32) not null,
+    source_incarnation uniqueidentifier null,
+    source_digest binary(32) null,
+    reconciliation_digest binary(32) null,
+    seal binary(32) null,
+    constraint ck_orcacore_activation check (
+        (source_incarnation is null and source_digest is null and reconciliation_digest is null and seal is not null)
+        or (source_incarnation is not null and source_incarnation <> incarnation and source_digest is not null and
+            ((reconciliation_digest is null and seal is null) or (reconciliation_digest is not null and seal is not null))))
+);

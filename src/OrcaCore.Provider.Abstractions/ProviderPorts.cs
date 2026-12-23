@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Providers.Dag;
 using OrcaCore.Abstractions.Durable;
@@ -739,7 +740,7 @@ public sealed record OutboxKindSelector
     public static OutboxKindSelector Including(params string[] kinds)
     {
         ArgumentNullException.ThrowIfNull(kinds);
-        return new OutboxKindSelector(new HashSet<string>(kinds, StringComparer.Ordinal), null);
+        return new OutboxKindSelector(kinds.ToFrozenSet(StringComparer.Ordinal), null);
     }
 
     /// <summary>
@@ -748,7 +749,7 @@ public sealed record OutboxKindSelector
     public static OutboxKindSelector Excluding(params string[] kinds)
     {
         ArgumentNullException.ThrowIfNull(kinds);
-        return new OutboxKindSelector(null, new HashSet<string>(kinds, StringComparer.Ordinal));
+        return new OutboxKindSelector(null, kinds.ToFrozenSet(StringComparer.Ordinal));
     }
 
     /// <summary>

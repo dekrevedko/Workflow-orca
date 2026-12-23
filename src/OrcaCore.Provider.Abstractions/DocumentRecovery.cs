@@ -3,8 +3,8 @@ using OrcaCore.Abstractions.Ids;
 
 namespace OrcaCore.Abstractions.Providers;
 
-// The SQL Server workflow document and InMemory gate own the same state transitions.
-// Callers hold both the workflow lock and the target authority (if one is involved).
+// InMemory and SQL Server share these recovery transitions. Callers hold the
+// provider mutation locks and any required target authority.
 internal sealed class DocumentRecovery(
     RecoveryLedger ledger,
     Dictionary<EventId, InboxRecord> roots,

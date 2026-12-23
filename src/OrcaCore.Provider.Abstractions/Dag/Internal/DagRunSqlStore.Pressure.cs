@@ -72,13 +72,13 @@ internal sealed partial class DagRunSqlStore
         await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
-        // A PostgreSQL UPDATE creates a new row version even when the value
-        // stays the same. Compare in the statement so both setting and clearing
-        // a flag remain atomic with the original eligibility check.
+        if (sqlServer)
+            await PinSqlServerAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        // Only write changed flags. Keep both setting and clearing a flag atomic
+        // with the eligibility check, including a concurrent run transition.
         var flag = $"case when {InactivePredicate} then {(sqlServer ? "1" : "true")} else {(sqlServer ? "0" : "false")} end";
-        var filter = sqlServer ? "" : $" where is_stuck <> ({flag})";
         await ExecuteAsync(connection, transaction,
-            $"update {Table("dag_runs")} set is_stuck={flag}{filter}",
+            $"update {Table("dag_runs")} set is_stuck={flag} where is_stuck <> ({flag})",
             cancellationToken, ("cutoff", request.ObservedAt.Subtract(request.StuckThreshold))).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }

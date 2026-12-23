@@ -63,6 +63,7 @@ internal sealed class WorkflowCatalogKey
 
     internal byte[] Bytes { get; }
     internal byte[] Digest { get; }
+    internal string Reservation => Convert.ToHexString(Digest);
 
     internal void Verify(byte[] stored)
     {
@@ -124,7 +125,10 @@ internal sealed class RelationalWorkflowContractCatalog(
         EnsureSchema();
         using var connection = createConnection();
         connection.Open();
+        using var transaction = postgres ? null : connection.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
+        if (transaction is not null) incarnation.Verify(SqlServerTransactionLocks.Pin(connection, transaction, prefix));
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         var predicate = key is null ? "1=0" : "b.key_digest=@digest";
         command.CommandText = $"""
             select s.incarnation, b.key_bytes, b.canonical
@@ -139,6 +143,27 @@ internal sealed class RelationalWorkflowContractCatalog(
         return (id, reader.GetString(2));
     }
 
+    private string PostgreSqlPin => $"select incarnation from {store} where protocol=2 for share";
+
+    // Bind and wait installation take exactly the same lock, whether or not the row exists.
+    // A PostgreSQL advisory hash collision serializes the two decisions. Only exact stored
+    // key bytes and the canonical value can establish equality.
+    private DbCommand Reservation(DbConnection connection, DbTransaction transaction, string digest)
+    {
+        if (!postgres)
+            return SqlServerTransactionLocks.Reservation(connection, transaction, bindings, "catalog", digest);
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            select pg_advisory_xact_lock(hashtextextended(@digest, 'orcacore_contract_bindings'::regclass::oid::bigint))
+            """;
+        Add(command, "digest", digest);
+        return command;
+    }
+
+    private string ReadBinding => $"select key_bytes, canonical from {bindings}" +
+        (postgres ? "" : " with (readcommittedlock,forceseek)") + " where key_digest=@digest";
+
     // A wait can discover a new event coordinate at runtime. Reserve its absence
     // before the instance lock. Some rejected appends still commit a clock fence,
     // so defer the insert itself until the wait has actually won the append.
@@ -147,13 +172,21 @@ internal sealed class RelationalWorkflowContractCatalog(
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = postgres
-            ? $"select incarnation from {store} where protocol=2 for update"
-            : $"select incarnation from {store} with (updlock,holdlock) where protocol=2";
-        incarnation.Verify(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
+        if (postgres)
+        {
+            command.CommandText = PostgreSqlPin;
+            incarnation.Verify(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
+        }
+        else
+        {
+            incarnation.Verify(await SqlServerTransactionLocks.PinAsync(connection, transaction, prefix, token)
+                .ConfigureAwait(false));
+        }
 
         var key = new WorkflowCatalogKey(entry.Key);
-        command.CommandText = $"select key_bytes, canonical from {bindings} where key_digest=@digest";
+        await using (var reserve = Reservation(connection, transaction, key.Reservation))
+            await reserve.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        command.CommandText = ReadBinding;
         Add(command, "digest", key.Digest);
         await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
         if (!await reader.ReadAsync(token).ConfigureAwait(false)) return key;
@@ -176,7 +209,8 @@ internal sealed class RelationalWorkflowContractCatalog(
 
     internal WorkflowCatalogConflict? Bind(IReadOnlyList<WorkflowCatalogEntry> entries)
     {
-        var batch = WorkflowCatalogEntry.Ordered(entries);
+        var batch = WorkflowCatalogEntry.Ordered(entries).Select(pair =>
+            (pair.Entry, pair.Index, Key: new WorkflowCatalogKey(pair.Entry.Key))).ToArray();
         if (batch.Length == 0)
         {
             _ = Incarnation;
@@ -191,17 +225,24 @@ internal sealed class RelationalWorkflowContractCatalog(
         using var transaction = connection.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        // SQL Server serializes catalog writers here to avoid overlapping key-range
-        // conversion deadlocks. PostgreSQL uses ordered insert-on-conflict below.
-        command.CommandText = postgres
-            ? $"select incarnation from {store} where protocol=2 for share"
-            : $"select incarnation from {store} with (updlock,holdlock) where protocol=2";
-        incarnation.Verify(command.ExecuteScalar());
-        foreach (var (entry, index) in batch)
+        if (postgres)
         {
-            var key = new WorkflowCatalogKey(entry.Key);
+            command.CommandText = PostgreSqlPin;
+            incarnation.Verify(command.ExecuteScalar());
+        }
+        else incarnation.Verify(SqlServerTransactionLocks.Pin(connection, transaction, prefix));
+        // Order reservations by digest before reading any bindings. Compare in the
+        // original catalog order to preserve conflict precedence and duplicate handling.
+        foreach (var digest in batch.Select(item => item.Key.Reservation).Distinct(StringComparer.Ordinal)
+                     .Order(StringComparer.Ordinal))
+        {
+            using var reserve = Reservation(connection, transaction, digest);
+            reserve.ExecuteNonQuery();
+        }
+        foreach (var (entry, index, key) in batch)
+        {
             command.Parameters.Clear();
-            command.CommandText = $"select key_bytes, canonical from {bindings} where key_digest=@digest";
+            command.CommandText = ReadBinding;
             Add(command, "digest", key.Digest);
             var existing = Existing(command, key);
             if (existing is null)
@@ -215,7 +256,7 @@ internal sealed class RelationalWorkflowContractCatalog(
                 // A concurrent PostgreSQL insert won. READ COMMITTED takes a
                 // fresh snapshot for this statement, including the winning row.
                 command.Parameters.Clear();
-                command.CommandText = $"select key_bytes, canonical from {bindings} where key_digest=@digest";
+                command.CommandText = ReadBinding;
                 Add(command, "digest", key.Digest);
                 existing = Existing(command, key) ?? throw new InvalidDataException("The contract binding disappeared.");
             }

@@ -277,3 +277,22 @@ The [grouping](../openspec/changes/bound-durable-continuation-grouping/artifacts
 | Continuation policy changes preserve durable failure history | durable-runtime | DU-088, DR-036, DR-089 | AC-690 |
 | Hosted work claims carry lane-specific limits through every provider | durable-persistence-and-outbox | DU-088, PR-087 | AC-691 |
 | Durable operational sweeps use a host-owned inactivity threshold | management-and-querying | MG-040, MG-084, 15 | AC-692 |
+
+## Independent workflow storage
+
+The [change](../openspec/changes/isolate-workflow-storage-contention/proposal.md) preserves the three supported roles. SQL Server needs a separately verified first-create and offline cutover. The current provider remains experimental.
+
+| Requirement | Capability | Numbered contract | Acceptance |
+| --- | --- | --- | --- |
+| First-release provider ownership and schemas are exact | durable-persistence-and-outbox | PR-024a, PR-088–090 | AC-693–696 |
+| Server workflow writes isolate unrelated instances | durable-persistence-and-outbox | PR-088 | AC-693 |
+| Indexed work selection preserves delivery boundaries | durable-persistence-and-outbox | PR-089 | AC-694 |
+| SQL Server format replacement preserves obligations offline | durable-persistence-and-outbox | PR-090 | AC-695 |
+| Storage qualification distinguishes independence from exclusion | quality-and-verification | PR-088–090 | AC-696 |
+
+## Provider optimization verification
+
+| Capability | Acceptance | Existing authority | Verification owner | Evidence |
+|---|---|---|---|---|
+| `quality-and-verification` | AC-697 | [PR-088 and PR-089](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | PostgreSQL workflow optimizations qualify native plans against real decisions | [Tasks](../openspec/changes/optimize-postgresql-workflow-storage/tasks.md) 2.1 through 4.3, real PostgreSQL |
+| `quality-and-verification` | AC-698 | [PR-088 and PR-089, plus PR-090](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | SQL Server workflow optimizations qualify protected operations under contention | [Tasks](../openspec/changes/optimize-sqlserver-workflow-storage/tasks.md) 2.1 through 5.1, real SQL Server |

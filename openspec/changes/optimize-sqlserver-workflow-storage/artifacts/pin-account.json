@@ -1,0 +1,138 @@
+{
+  "SqlServer-linux/sql-large1": {
+    "rawSha256": "099b9b0353362f1961f02d5ac503ac9cbd09d88494bf2c7c6af81ed550346a32",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 210.91666666666666
+  },
+  "SqlServer-linux/sql-large2": {
+    "rawSha256": "89468df8a7c38023a5485dd7ee523890652271e4cd0808d213365a751e6f474e",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 210.83333333333334
+  },
+  "SqlServer-linux/sql-small1": {
+    "rawSha256": "0802e2c03b19854ac4965923c2b6100e92567b6a2b89b6bc05b892f1e96d46d1",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 210.75
+  },
+  "SqlServer-linux/sql-small2": {
+    "rawSha256": "f3aba13662c61e8d638ec7fc51dacfede6633169ae968f17d518fd35a29ddc37",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 210.75
+  },
+  "SqlServer-win/sql-large1": {
+    "rawSha256": "284427314831d32a17867b85fe0b918568fccbe30919397786e4ac90918a4dd0",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 211.0
+  },
+  "SqlServer-win/sql-large2": {
+    "rawSha256": "6d8b32b55707a33d6067726d5cd65576e3609c5693189ddb24b6985ce29e9721",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 211.0
+  },
+  "SqlServer-win/sql-small1": {
+    "rawSha256": "6af6123bd0e3c38c000f059cf7c185e8e63cf040790172b6abf191fe047ea7be",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 211.0
+  },
+  "SqlServer-win/sql-small2": {
+    "rawSha256": "c1028e804b23cc1af522ec426a4ba5159a1544c35cb9f900c58381f9dd07e546",
+    "server": "16.0.4255.1",
+    "mode": "isolation=2,rcsi=0,recovery=FULL",
+    "callsPerStart": {
+      "RelationalInstanceAuthority.cs": 57.0,
+      "SqlServerTransactionLocks.cs": 50.0,
+      "SqlServerWorkflowRecords.Write.cs": 6.0,
+      "SqlServerWorkflowRecords.cs": 15.0,
+      "SqlServerWorkflowStore.Dag.cs": 2.0,
+      "SqlServerWorkflowStore.Transactions.cs": 15.0,
+      "WorkflowContractCatalog.cs": 6.0
+    },
+    "asyncCommitsPerStart": 22.0,
+    "driverTransactionsPerStart": 30.0,
+    "tripsPerStart": 211.0
+  }
+}

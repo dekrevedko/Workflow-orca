@@ -1329,93 +1329,75 @@ internal sealed partial class PostgreSqlWorkflowStore :
         ThrowIfInvalidLease(request.LeaseDuration);
         request.Grouping?.Validate(request);
 
+        // The advisory decision and the SQL predicate must describe exactly the
+        // same selector, including when a lock wait separates them.
+        var include = request.KindSelector?.Include is not null;
+        var kinds = (request.KindSelector?.Include ?? request.KindSelector?.Exclude)?.ToArray();
+        var canContinue = kinds is null || kinds.Contains(OutboxKinds.Continue) == include;
+        var continuationOnly = include && kinds is [OutboxKinds.Continue];
         await using var transaction = await connection
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken)
             .ConfigureAwait(false);
         if (request.Capabilities is { } capabilities)
-        {
             await VerifyWorkerAsync(connection, transaction, capabilities, cancellationToken).ConfigureAwait(false);
-            if (request.KindSelector?.Matches(OutboxKinds.Continue) != false)
-                await RepairWorkerActivationsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
-        }
         // Different commits for the same instance can leave multiple continuation rows.
         // SKIP LOCKED protects one row, not the host-local admission of a protected step.
         // Serialize just the continuation claim transaction for this outbox. Under READ
         // COMMITTED the following statement sees the preceding worker's committed leases.
         // No lock spans execution, and expired claims remain recoverable.
-        var continuationOnly = request.KindSelector?.Include is { Count: 1 } kinds &&
-            kinds.Contains(OutboxKinds.Continue);
-        if (continuationOnly)
+        if (canContinue)
         {
             await using var gate = new NpgsqlCommand(
                 "select pg_advisory_xact_lock('orcacore_outbox'::regclass::oid::integer, hashtext(@kind));",
                 connection, transaction);
             gate.Parameters.AddWithValue("kind", OutboxKinds.Continue);
             await gate.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            if (request.Capabilities is not null)
+                await RepairWorkerActivationsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         }
 
         // DR-037: a kind selector partitions the outbox so disjoint pumps claim disjoint
         // record kinds; the ix_orcacore_outbox_kind index keeps the partitioned scan cheap.
-        var kindPredicate = request.KindSelector switch
-        {
-            { Include: not null } => " and kind = any(@kinds)",
-            { Exclude: not null } => " and kind <> all(@kinds)",
-            _ => string.Empty
-        };
-        var workerContinuations = continuationOnly && request.Capabilities is not null;
+        var kindPredicate = kinds is null ? string.Empty
+            : include ? " and kind = any(@kinds)" : " and kind <> all(@kinds)";
+        // Compare worker capabilities with the authoritative stream even if a retained
+        // row has no target. A mixed selector must not use a different instance's proof.
+        const string continuation = $"""
+            worker_writer_key is null
+            and (worker_instance_id is null or worker_instance_id = instance_id)
+            and instance_id in (
+                select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
+            )
+            """;
+        const string other = $"""
+            (worker_writer_key is null or worker_writer_key = any(@writers))
+            and (worker_instance_id is null or worker_instance_id in (
+                select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
+            ))
+            """;
         var workerPredicate = request.Capabilities is null
-            ? "and worker_instance_id is null and worker_writer_key is null"
-            : workerContinuations
-            ? $"""
-              and worker_writer_key is null
-              and (worker_instance_id is null or worker_instance_id = instance_id)
-              and instance_id in (
-                  select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
-              )
-              """
-            : $"""
-              and (worker_writer_key is null or worker_writer_key = any(@writers))
-              and (worker_instance_id is null or worker_instance_id in (
-                  select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
-              ))
-              """;
+            ? "worker_instance_id is null and worker_writer_key is null"
+            : continuationOnly ? continuation
+            : !canContinue ? other
+            : $"(kind = '{OutboxKinds.Continue}' and {continuation}) or (kind <> '{OutboxKinds.Continue}' and {other})";
         var eligible = $"""
             (state in (@pending, @retryable)
                 or (state = @claimed and (claimed_until is null or claimed_until <= coalesce(@test_now, statement_timestamp())))){kindPredicate}
-            {workerPredicate}
+            and ({workerPredicate})
             and (retry_not_before is null or retry_not_before <= coalesce(@test_now,statement_timestamp()))
             and (bound_destination is null or bound_destination = @destination)
+            and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
             """;
         // The continuation pump groups signals by instance. Give each available instance
         // a first turn before taking duplicates from a busy chain. Lock the base rows,
         // not the window query. Keep the live-claim exclusion and the record-count cap.
         var attemptOrder = request.Capabilities is null ? "" : "worker_turn, ";
-        var candidates = workerContinuations
-            ? WorkerContinuationCandidates(eligible)
-            : continuationOnly
-            ? $"""
-              select candidate.outbox_record_id
-              from orcacore_outbox candidate
-              join (
-                  select outbox_record_id,
-                         row_number() over (partition by instance_id order by {attemptOrder}outbox_record_id) as turn
-                  from orcacore_outbox
-                  where {eligible}
-              ) ranked using (outbox_record_id)
-              where {eligible} and not exists (
-                  select 1 from orcacore_outbox active
-                  where active.state = @claimed and active.kind = any(@kinds)
-                    and active.claimed_until > coalesce(@test_now, statement_timestamp())
-                    and active.instance_id = candidate.instance_id
-              )
-              order by ranked.turn, {attemptOrder}candidate.outbox_record_id
-              for update of candidate skip locked
-              """
+        var candidates = canContinue
+            ? ContinuationCandidates(eligible, request.Capabilities is not null)
             : $"""
               select outbox_record_id
               from orcacore_outbox
               where {eligible}
-                and (kind <> 'dag-run-ready-v1' or recipient_host_id is null or recipient_host_id = @recipient_host_id)
               order by {attemptOrder}outbox_record_id
               for update skip locked
               """;
@@ -1439,7 +1421,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             """,
             connection,
             transaction);
-        if (workerContinuations)
+        if (canContinue)
         {
             // An ordinary worker keeps its existing row allowance without an extra key cap.
             command.Parameters.AddWithValue("heads", request.Grouping?.Workers ?? request.MaxCount);
@@ -1459,12 +1441,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             AddExecutorParameters(command, worker);
             command.Parameters.AddWithValue("writers", worker.Writers.ToArray());
         }
-        if (request.KindSelector is { } selector)
-        {
-            command.Parameters.AddWithValue(
-                "kinds",
-                (selector.Include ?? selector.Exclude!).ToArray());
-        }
+        if (kinds is not null) command.Parameters.AddWithValue("kinds", kinds);
 
         var records = new List<OutboxWrite>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -1482,7 +1459,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 WorkerInstanceId = reader.IsDBNull(7) ? null : reader.GetGuid(7),
                 WorkerWriterKey = reader.IsDBNull(8) ? null : reader.GetString(8),
                 WorkerEnqueuedAt = reader.IsDBNull(9) ? null : reader.GetFieldValue<DateTimeOffset>(9),
-                ClaimedStreamId = workerContinuations ? reader.GetGuid(11) : null
+                ClaimedStreamId = request.Capabilities is not null && reader.GetString(1) == OutboxKinds.Continue
+                    ? reader.GetGuid(11) : null
             }, reader.IsDBNull(10) ? null : reader.GetString(10)));
         }
 

@@ -156,12 +156,23 @@ public static class ProviderInitializationFaultCertification
 
     private static JsonElement OutboxRow(SortedDictionary<string, string[]> frame, OutboxWrite write, bool sqlServer)
     {
-        var rows = frame[sqlServer ? "doc:workflow:outbox" : "orcacore_outbox"];
+        var rows = frame[sqlServer ? "orcacore_workflow_records" : "orcacore_outbox"];
         var matches = rows.Select(r => JsonSerializer.Deserialize<JsonElement>(r)).Where(r => sqlServer
-            ? r.GetProperty("write").GetProperty("outboxRecordId").GetGuid() == write.OutboxRecordId.Value
+            ? r.GetProperty("family").GetString() == "outbox" && r.GetProperty("record_id").GetGuid() == write.OutboxRecordId.Value
             : r.GetProperty("outbox_record_id").GetGuid() == write.OutboxRecordId.Value).ToArray();
         Assert.True(matches.Length == 1, "[P03.EligibleSeed] The original native continuation must exist exactly once.");
-        return matches.Single();
+        var row = matches.Single();
+        if (!sqlServer) return row;
+        var payload = JsonSerializer.Deserialize<JsonElement>(row.GetProperty("payload_json").GetString()!);
+        var persisted = payload.GetProperty("write");
+        Assert.Equal(write.OutboxRecordId.Value, persisted.GetProperty("outboxRecordId").GetGuid());
+        Assert.Equal(write.OutboxRecordId.Value.ToString("D"), row.GetProperty("key_text").GetString());
+        Assert.Equal(payload.GetProperty("state").GetInt32(), row.GetProperty("state").GetInt32());
+        Assert.Equal(payload.GetProperty("workerTurn").GetInt64(), row.GetProperty("worker_turn").GetInt64());
+        Assert.Equal(persisted.GetProperty("dispatchAttempt").GetInt32(), row.GetProperty("attempt").GetInt32());
+        Assert.Equal(persisted.GetProperty("kind").GetString(), row.GetProperty("lane").GetString());
+        Assert.Equal(payload.GetProperty("instanceId").GetGuid(), row.GetProperty("instance_id").GetGuid());
+        return payload;
     }
 
     public static async Task<object> ColdUsableAsync(Action<IServiceCollection> provider, CancellationToken token)

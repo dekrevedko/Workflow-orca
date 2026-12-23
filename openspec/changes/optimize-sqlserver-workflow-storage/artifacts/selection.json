@@ -1,0 +1,1022 @@
+{
+  "image": "sha256:e07b9699a2b749969f19d86563ceeea22bd3a69f7f1db85a8d1ac4bdaf0c6f56",
+  "referenceRevision": "e5b6bb573325512fc9ef0d066fc0a5695854b8be",
+  "rows": 32768,
+  "script": "2bedd4a29a1da4502b4c8f160e0f0440e2b90e00ad3fe0e9bb850c9591aefdf6",
+  "results": [
+    {
+      "shape": "hot",
+      "server": "16.0.4255.1",
+      "rcsi": false,
+      "controls": [
+        {
+          "ids": [],
+          "prefixCount": 0,
+          "latestExpiry": -1,
+          "untagged": 0,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385,
+            16392,
+            16391
+          ],
+          "prefixCount": 2,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            81,
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385,
+            16392
+          ],
+          "prefixCount": 3,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            84,
+            81,
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385
+          ],
+          "prefixCount": 4,
+          "latestExpiry": 2,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385,
+            16392,
+            16391
+          ],
+          "prefixCount": 2,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        }
+      ],
+      "verified": 75,
+      "timings": {
+        "stock": {
+          "samplesUs": [
+            40864,
+            40859,
+            40847,
+            40907,
+            40837,
+            40900,
+            36795,
+            36756,
+            36804,
+            36835,
+            36807,
+            32690,
+            36831,
+            36751,
+            36804,
+            36758,
+            32761,
+            36761
+          ],
+          "medianUs": 36805.5,
+          "p95Us": 40907
+        },
+        "minimum": {
+          "samplesUs": [
+            16366,
+            12281,
+            16325,
+            12316,
+            12214,
+            12262,
+            12253,
+            12248,
+            16363,
+            16373,
+            12246,
+            12241,
+            12283,
+            12263,
+            12289,
+            12225,
+            12245,
+            12263
+          ],
+          "medianUs": 12263.0,
+          "p95Us": 16373
+        },
+        "prefix": {
+          "samplesUs": [
+            49062,
+            40921,
+            44962,
+            44939,
+            44985,
+            40864,
+            40872,
+            40868,
+            36841,
+            40860,
+            40890,
+            40915,
+            40838,
+            40856,
+            40864,
+            40880,
+            40859,
+            40933
+          ],
+          "medianUs": 40876.0,
+          "p95Us": 49062
+        }
+      },
+      "plans": {
+        "stock": {
+          "planHash": "0xDCE33F5A072ED815",
+          "cpuMs": 26,
+          "elapsedMs": 37,
+          "logicalReads": 465,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              8,
+              1,
+              16
+            ],
+            [
+              "Top",
+              8,
+              1,
+              0
+            ],
+            [
+              "Filter",
+              8,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              16294,
+              1,
+              0
+            ],
+            [
+              "Sequence Project",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 2
+        },
+        "minimum": {
+          "planHash": "0xD15D525E629D149F",
+          "cpuMs": 21,
+          "elapsedMs": 37,
+          "logicalReads": 914,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              8,
+              1,
+              16
+            ],
+            [
+              "Hash Match",
+              8,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              8,
+              1,
+              0
+            ],
+            [
+              "Stream Aggregate",
+              258,
+              1,
+              0
+            ],
+            [
+              "Top",
+              260,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 1
+        },
+        "prefix": {
+          "planHash": "0xB95905B976B80D38",
+          "cpuMs": 4,
+          "elapsedMs": 4,
+          "logicalReads": 453,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              2,
+              1,
+              4
+            ],
+            [
+              "Top",
+              2,
+              1,
+              0
+            ],
+            [
+              "Filter",
+              2,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sequence Project",
+              64,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 0
+        }
+      }
+    },
+    {
+      "shape": "dispersed",
+      "server": "16.0.4255.1",
+      "rcsi": false,
+      "controls": [
+        {
+          "ids": [],
+          "prefixCount": 0,
+          "latestExpiry": -1,
+          "untagged": 0,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            100,
+            99,
+            98,
+            104,
+            103,
+            102,
+            101,
+            108
+          ],
+          "prefixCount": 8,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            81,
+            100,
+            99,
+            98,
+            104,
+            103,
+            102,
+            101
+          ],
+          "prefixCount": 8,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            84,
+            81,
+            100,
+            99,
+            98,
+            104,
+            103,
+            102
+          ],
+          "prefixCount": 8,
+          "latestExpiry": 2,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            100,
+            99,
+            98,
+            104,
+            103,
+            102,
+            101,
+            108
+          ],
+          "prefixCount": 8,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        }
+      ],
+      "verified": 75,
+      "timings": {
+        "stock": {
+          "samplesUs": [
+            12249,
+            12257,
+            12259,
+            12267,
+            12265,
+            12247,
+            16407,
+            12264,
+            12267,
+            16355,
+            12249,
+            12237,
+            12224,
+            16335,
+            12244,
+            12258,
+            12241,
+            16346
+          ],
+          "medianUs": 12258.5,
+          "p95Us": 16407
+        },
+        "minimum": {
+          "samplesUs": [
+            16331,
+            16369,
+            16345,
+            16353,
+            16360,
+            16354,
+            20506,
+            16344,
+            16340,
+            20483,
+            16330,
+            16338,
+            16361,
+            16370,
+            16342,
+            16324,
+            16365,
+            20433
+          ],
+          "medianUs": 16353.5,
+          "p95Us": 20506
+        },
+        "prefix": {
+          "samplesUs": [
+            4100,
+            4079,
+            4082,
+            4085,
+            4104,
+            4095,
+            4081,
+            4103,
+            4085,
+            8166,
+            4096,
+            4106,
+            4082,
+            4091,
+            4103,
+            8171,
+            4084,
+            4085
+          ],
+          "medianUs": 4093.0,
+          "p95Us": 8171
+        }
+      },
+      "plans": {
+        "stock": {
+          "planHash": "0xDCE33F5A072ED815",
+          "cpuMs": 14,
+          "elapsedMs": 14,
+          "logicalReads": 465,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              8,
+              1,
+              16
+            ],
+            [
+              "Top",
+              8,
+              1,
+              0
+            ],
+            [
+              "Filter",
+              8,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              9,
+              1,
+              0
+            ],
+            [
+              "Sequence Project",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 0
+        },
+        "minimum": {
+          "planHash": "0xD15D525E629D149F",
+          "cpuMs": 18,
+          "elapsedMs": 18,
+          "logicalReads": 914,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              8,
+              1,
+              16
+            ],
+            [
+              "Hash Match",
+              8,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              8,
+              1,
+              0
+            ],
+            [
+              "Stream Aggregate",
+              32671,
+              1,
+              0
+            ],
+            [
+              "Top",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 0
+        },
+        "prefix": {
+          "planHash": "0xB95905B976B80D38",
+          "cpuMs": 4,
+          "elapsedMs": 4,
+          "logicalReads": 465,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              8,
+              1,
+              16
+            ],
+            [
+              "Top",
+              8,
+              1,
+              0
+            ],
+            [
+              "Filter",
+              8,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              9,
+              1,
+              0
+            ],
+            [
+              "Sequence Project",
+              64,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 0
+        }
+      }
+    },
+    {
+      "shape": "mixed",
+      "server": "16.0.4255.1",
+      "rcsi": false,
+      "controls": [
+        {
+          "ids": [],
+          "prefixCount": 0,
+          "latestExpiry": -1,
+          "untagged": 0,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385,
+            16392,
+            16391
+          ],
+          "prefixCount": 2,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            81,
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385,
+            16392
+          ],
+          "prefixCount": 3,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            84,
+            81,
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385
+          ],
+          "prefixCount": 4,
+          "latestExpiry": 2,
+          "untagged": 1,
+          "repairs": 1
+        },
+        {
+          "ids": [
+            100,
+            98,
+            16388,
+            16387,
+            16386,
+            16385,
+            16392,
+            16391
+          ],
+          "prefixCount": 2,
+          "latestExpiry": -1,
+          "untagged": 1,
+          "repairs": 1
+        }
+      ],
+      "verified": 75,
+      "timings": {
+        "stock": {
+          "samplesUs": [
+            36778,
+            40868,
+            40897,
+            40854,
+            36767,
+            32670,
+            32687,
+            32729,
+            36819,
+            32698,
+            36757,
+            36840,
+            36727,
+            36767,
+            32695,
+            36845,
+            36838,
+            36849
+          ],
+          "medianUs": 36772.5,
+          "p95Us": 40897
+        },
+        "minimum": {
+          "samplesUs": [
+            12242,
+            12243,
+            12252,
+            12271,
+            16398,
+            16336,
+            16365,
+            16323,
+            16340,
+            16315,
+            12292,
+            12244,
+            16505,
+            12272,
+            16340,
+            12248,
+            16369,
+            16355
+          ],
+          "medianUs": 16319.0,
+          "p95Us": 16505
+        },
+        "prefix": {
+          "samplesUs": [
+            40872,
+            44907,
+            44931,
+            49105,
+            49022,
+            40859,
+            36760,
+            40894,
+            49078,
+            40957,
+            40858,
+            40801,
+            40864,
+            44964,
+            40826,
+            40877,
+            36805,
+            40926
+          ],
+          "medianUs": 40885.5,
+          "p95Us": 49105
+        }
+      },
+      "plans": {
+        "stock": {
+          "planHash": "0xDCE33F5A072ED815",
+          "cpuMs": 17,
+          "elapsedMs": 17,
+          "logicalReads": 465,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              8,
+              1,
+              16
+            ],
+            [
+              "Top",
+              8,
+              1,
+              0
+            ],
+            [
+              "Filter",
+              8,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              16294,
+              1,
+              0
+            ],
+            [
+              "Sequence Project",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 0
+        },
+        "minimum": {
+          "planHash": "0xD15D525E629D149F",
+          "cpuMs": 16,
+          "elapsedMs": 16,
+          "logicalReads": 914,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              8,
+              1,
+              16
+            ],
+            [
+              "Hash Match",
+              8,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              8,
+              1,
+              0
+            ],
+            [
+              "Stream Aggregate",
+              16386,
+              1,
+              0
+            ],
+            [
+              "Top",
+              16388,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              32672,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 0
+        },
+        "prefix": {
+          "planHash": "0xB95905B976B80D38",
+          "cpuMs": 5,
+          "elapsedMs": 5,
+          "logicalReads": 453,
+          "nodes": [
+            [
+              "Clustered Index Insert",
+              2,
+              1,
+              4
+            ],
+            [
+              "Top",
+              2,
+              1,
+              0
+            ],
+            [
+              "Filter",
+              2,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sequence Project",
+              64,
+              1,
+              0
+            ],
+            [
+              "Segment",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Sort",
+              64,
+              1,
+              0
+            ],
+            [
+              "Clustered Index Scan",
+              32672,
+              1,
+              449
+            ]
+          ],
+          "spills": 0
+        }
+      }
+    }
+  ]
+}

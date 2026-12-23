@@ -144,7 +144,16 @@ public sealed class StateAndCodecGreenGuards
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs"] = 2,
             ["OrcaCore.Providers.SqlServer/Internal/SqlServerResourceGovernanceStore.cs"] = 2,
             ["OrcaCore.Providers.SqlServer/Internal/SqlServerResourcePoolStore.cs"] = 2,
-            ["OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.cs"] = 2
+            ["OrcaCore.Provider.Abstractions/SqlServerTransactionLocks.cs"] = 1,
+            ["OrcaCore.Providers.SqlServer/Internal/WorkflowRecord.cs"] = 2,
+            // The non-packable converter hashes the offline inventory and frames reviewed
+            // manifests, receipts and authority records. It never deserializes user values.
+            ["OrcaCore.Providers.SqlServer/Internal/Conversion/ConversionCoordinator.Activation.cs"] = 1,
+            ["OrcaCore.Providers.SqlServer/Internal/Conversion/ConversionCoordinator.Proof.cs"] = 1,
+            ["OrcaCore.Providers.SqlServer/Internal/Conversion/ConversionCoordinator.cs"] = 3,
+            ["OrcaCore.Providers.SqlServer/Internal/Conversion/CutoverCommand.cs"] = 2,
+            ["OrcaCore.Providers.SqlServer/Internal/Conversion/LegacyAuthority.cs"] = 2,
+            ["OrcaCore.Providers.SqlServer/Internal/Conversion/LegacyAuthority.Verify.cs"] = 2
         };
         var rawJsonCall = new System.Text.RegularExpressions.Regex(
             @"JsonSerializer\.(?:Serialize|SerializeToUtf8Bytes|Deserialize)(?:<[^>]+>)?\s*\(",

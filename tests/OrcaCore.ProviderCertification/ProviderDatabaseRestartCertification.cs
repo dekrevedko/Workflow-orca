@@ -97,7 +97,7 @@ public static class ProviderDatabaseRestartCertification
             EventStoreCertificationTests.SetClaimClock((IWorkflowOutboxStore)coldB, () => T0.Add(Lease).AddSeconds(-1));
             var earlyResult = await ((IWorkflowOutboxStore)coldB).ClaimAsync(earlyRequest, token);
             Assert.Empty(earlyResult);
-            var early = await read(); LogicalEqual(before, early, sqlServer);
+            var early = await read(); ProviderNativeFaultCertification.EqualFrame(before, early);
             var reclaimRequest = Request(T0.Add(Lease));
             EventStoreCertificationTests.SetClaimClock((IWorkflowOutboxStore)coldB, () => T0.Add(Lease));
             var reclaimed = await ((IWorkflowOutboxStore)coldB).ClaimAsync(reclaimRequest, token);
@@ -107,10 +107,10 @@ public static class ProviderDatabaseRestartCertification
             ClaimOnly(before, owned, ClaimA.OutboxRecordId, sqlServer);
             var staleReleaseApplied = await originalA.ReleaseAsync(ClaimA.OutboxRecordId, ClaimA.DispatchAttempt, token);
             Assert.False(staleReleaseApplied, "[P04.StaleRelease] Old A cannot release the live B claim.");
-            var afterRelease = await read(); LogicalEqual(owned, afterRelease, sqlServer);
+            var afterRelease = await read(); ProviderNativeFaultCertification.EqualFrame(owned, afterRelease);
             var staleMarkApplied = await originalA.MarkAsync(ClaimA.OutboxRecordId, ClaimA.DispatchAttempt, OutboxRecordState.Dispatched, token);
             Assert.False(staleMarkApplied, "[P04.StaleMark] Old A cannot mark the live B claim.");
-            var afterMark = await read(); LogicalEqual(owned, afterMark, sqlServer); Claimed(afterMark, sqlServer, 2);
+            var afterMark = await read(); ProviderNativeFaultCertification.EqualFrame(owned, afterMark); Claimed(afterMark, sqlServer, 2);
             var publicRecovery = await ProviderResponseFaultCertification.ResumePendingStartAsync(create, definition, 41, 42, key, Seed.StreamId.InstanceId, token);
             Assert.Equal(1, effects);
             var currentMarkApplied = await ((IWorkflowOutboxStore)coldB).MarkAsync(b.OutboxRecordId, b.DispatchAttempt, OutboxRecordState.Dispatched, token);
@@ -124,7 +124,7 @@ public static class ProviderDatabaseRestartCertification
             Assert.Equal(OutboxKinds.Continue, (sqlServer ? final.GetProperty("write").GetProperty("kind") : final.GetProperty("kind")).GetString());
             Assert.Equal(2, sqlServer ? final.GetProperty("write").GetProperty("dispatchAttempt").GetInt32() : final.GetProperty("dispatch_attempt").GetInt32());
             Assert.Equal(JsonValueKind.Null, final.GetProperty(sqlServer ? "claimedUntil" : "claimed_until").ValueKind);
-            AssertPreserved(before, terminal, sqlServer); AssertCandidateAbsent(terminal);
+            AssertPreserved(before, terminal); AssertCandidateAbsent(terminal);
             await ProviderNativeFaultCertification.VerifyWorkflowAsync(coldB, Canary, token);
             var facts = await coldB.LoadTailAsync(Seed.StreamId, StreamVersion.Empty, token);
             Assert.Equal(Assert.Single(Seed.Events).EventId, Assert.Single(facts.OfType<WorkflowStartedEvent>()).EventId);
@@ -140,13 +140,16 @@ public static class ProviderDatabaseRestartCertification
         public void AssertCandidateAbsent(SortedDictionary<string, string[]> frame) => Assert.False(
             frame.Values.SelectMany(r => r).Any(r => r.Contains(Candidate.StreamId.InstanceId.ToString(), StringComparison.OrdinalIgnoreCase)),
             "[P04.CandidateAbsent] The separately staged transaction must have no committed record.");
-        private void AssertPreserved(SortedDictionary<string, string[]> before, SortedDictionary<string, string[]> after, bool sqlServer)
+        private void AssertPreserved(SortedDictionary<string, string[]> before, SortedDictionary<string, string[]> after)
         {
+            Assert.Equal(before.Keys, after.Keys);
             foreach (var key in before.Keys)
             {
-                if (key.StartsWith("doc:resource-governance:", StringComparison.Ordinal) || key.StartsWith("orcacore_resource_governance_", StringComparison.Ordinal) || key == "p04_store_identity")
+                if (key.StartsWith("doc:resource-governance:", StringComparison.Ordinal) || key.StartsWith("orcacore_resource_governance_", StringComparison.Ordinal) ||
+                    key is "p04_store_identity" or "orcacore_migrations" or "orcacore_activation" or "orcacore_execution_store"
+                        or "orcacore_acceptance" or "orcacore_provider_state")
                     Assert.Equal(before[key], after[key]);
-                else if (!sqlServer || key.StartsWith("doc:workflow:", StringComparison.Ordinal))
+                else
                 {
                     var id = Canary.StreamId.InstanceId.ToString();
                     Assert.Equal(before[key].Where(r => r.Contains(id, StringComparison.OrdinalIgnoreCase)), after[key].Where(r => r.Contains(id, StringComparison.OrdinalIgnoreCase)));
@@ -156,35 +159,63 @@ public static class ProviderDatabaseRestartCertification
         public void Dispose() => process.Dispose();
     }
 
-    public static JsonElement SelectedOutbox(SortedDictionary<string, string[]> frame, OutboxRecordId id, bool sqlServer) =>
-        Assert.Single(frame[sqlServer ? "doc:workflow:outbox" : "orcacore_outbox"].Select(r => JsonSerializer.Deserialize<JsonElement>(r)), r =>
-            (sqlServer ? r.GetProperty("write").GetProperty("outboxRecordId") : r.GetProperty("outbox_record_id")).GetGuid() == id.Value);
+    private static bool IsSelected(JsonElement row, OutboxRecordId id, bool sqlServer) => sqlServer
+        ? row.GetProperty("family").GetString() == "outbox" && row.GetProperty("record_id").GetGuid() == id.Value
+        : row.GetProperty("outbox_record_id").GetGuid() == id.Value;
 
-    public static void LogicalEqual(SortedDictionary<string, string[]> before, SortedDictionary<string, string[]> after, bool sqlServer)
+    private static JsonElement NativeOutbox(SortedDictionary<string, string[]> frame, OutboxRecordId id, bool sqlServer) =>
+        Assert.Single(frame[sqlServer ? "orcacore_workflow_records" : "orcacore_outbox"]
+            .Select(r => JsonSerializer.Deserialize<JsonElement>(r)), row => IsSelected(row, id, sqlServer));
+
+    public static JsonElement SelectedOutbox(SortedDictionary<string, string[]> frame, OutboxRecordId id, bool sqlServer)
     {
-        if (!sqlServer) { ProviderNativeFaultCertification.EqualFrame(before, after); return; }
-        var left = new SortedDictionary<string, string[]>(before, StringComparer.Ordinal); left.Remove("orcacore_provider_state");
-        var right = new SortedDictionary<string, string[]>(after, StringComparer.Ordinal); right.Remove("orcacore_provider_state");
-        ProviderNativeFaultCertification.EqualFrame(left, right);
-        // SQL mutating-port no-ops may rewrite document revision/updated_at, but no payload.
-        string[] Payloads(SortedDictionary<string, string[]> f) => f["orcacore_provider_state"].Select(r => JsonSerializer.Deserialize<JsonElement>(r))
-            .Select(r => r.GetProperty("state_key").GetString() + ":" + r.GetProperty("payload_format").GetInt32() + ":" + r.GetProperty("payload_json").GetString()).Order().ToArray();
-        Assert.Equal(Payloads(before), Payloads(after));
+        var row = NativeOutbox(frame, id, sqlServer);
+        if (!sqlServer) return row;
+        var payload = JsonSerializer.Deserialize<JsonElement>(row.GetProperty("payload_json").GetString()!);
+        var write = payload.GetProperty("write");
+        Assert.Equal(id.Value, write.GetProperty("outboxRecordId").GetGuid());
+        Assert.Equal(id.Value.ToString("D"), row.GetProperty("key_text").GetString());
+        Assert.Equal(row.GetProperty("instance_id").GetGuid(), payload.GetProperty("instanceId").GetGuid());
+        Assert.Equal(row.GetProperty("worker_instance").GetGuid(), write.GetProperty("workerInstanceId").GetGuid());
+        Assert.Equal(row.GetProperty("lane").GetString(), write.GetProperty("kind").GetString());
+        Assert.Equal(row.GetProperty("attempt").GetInt32(), write.GetProperty("dispatchAttempt").GetInt32());
+        Assert.Equal(row.GetProperty("generation").GetInt64(), write.GetProperty("generation").GetInt64());
+        Assert.Equal(row.GetProperty("state").GetInt32(), payload.GetProperty("state").GetInt32());
+        Assert.Equal(row.GetProperty("worker_turn").GetInt64(), payload.GetProperty("workerTurn").GetInt64());
+        var expiry = row.GetProperty("claimed_until");
+        if (expiry.ValueKind == JsonValueKind.Null) Assert.Equal(JsonValueKind.Null, payload.GetProperty("claimedUntil").ValueKind);
+        else Assert.Equal(expiry.GetDateTimeOffset(), payload.GetProperty("claimedUntil").GetDateTimeOffset());
+        return payload;
     }
+
     public static void ClaimOnly(SortedDictionary<string, string[]> before, SortedDictionary<string, string[]> after, OutboxRecordId id, bool sqlServer)
     {
-        var key = sqlServer ? "doc:workflow:outbox" : "orcacore_outbox";
+        var key = sqlServer ? "orcacore_workflow_records" : "orcacore_outbox";
         var left = new SortedDictionary<string, string[]>(before, StringComparer.Ordinal);
         var right = new SortedDictionary<string, string[]>(after, StringComparer.Ordinal);
         if (sqlServer)
         {
-            left.Remove("orcacore_provider_state"); right.Remove("orcacore_provider_state");
-            string[] Metadata(SortedDictionary<string, string[]> f) => f["orcacore_provider_state"].Select(r => JsonSerializer.Deserialize<JsonElement>(r))
-                .Select(r => r.GetProperty("state_key").GetString() + ":" + r.GetProperty("payload_format").GetInt32()).Order().ToArray();
-            Assert.Equal(Metadata(before), Metadata(after));
+            var prior = NativeOutbox(before, id, true);
+            var next = NativeOutbox(after, id, true);
+            Assert.Equal(prior.GetProperty("revision").GetInt64() + 1, next.GetProperty("revision").GetInt64());
+            static JsonNode StableMetadata(JsonElement row)
+            {
+                var obj = JsonNode.Parse(row.GetRawText())!.AsObject();
+                foreach (var field in new[] { "claimed_until", "worker_turn", "attempt", "revision", "payload_json" })
+                    Assert.True(obj.Remove(field));
+                return obj;
+            }
+            Assert.True(JsonNode.DeepEquals(StableMetadata(prior), StableMetadata(next)), "[P04.ReclaimDelta] Selected metadata changed.");
+            static long Turn(SortedDictionary<string, string[]> frame) =>
+                JsonSerializer.Deserialize<JsonElement>(Assert.Single(frame["orcacore_worker_turn"])).GetProperty("high_water").GetInt64();
+            Assert.Equal(Turn(before) + 1, Turn(after));
+            Assert.Equal(Turn(after), next.GetProperty("worker_turn").GetInt64());
+            left.Remove("orcacore_worker_turn");
+            right.Remove("orcacore_worker_turn");
         }
-        left[key] = before[key].Where(r => !r.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)).ToArray();
-        right[key] = after[key].Where(r => !r.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)).ToArray();
+        bool Unrelated(string row) => !IsSelected(JsonSerializer.Deserialize<JsonElement>(row), id, sqlServer);
+        left[key] = before[key].Where(Unrelated).ToArray();
+        right[key] = after[key].Where(Unrelated).ToArray();
         ProviderNativeFaultCertification.EqualFrame(left, right);
         var turn = sqlServer ? "workerTurn" : "worker_turn";
         Assert.True(SelectedOutbox(after, id, sqlServer).GetProperty(turn).GetInt64() >

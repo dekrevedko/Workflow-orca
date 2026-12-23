@@ -79,7 +79,7 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
         long expectedVersion,
         IReadOnlyList<ResourceGovernanceRecord> records,
         CancellationToken cancellationToken = default) =>
-        await AppendGuardedAsync(partitionId, expectedVersion, records, null, cancellationToken, [], null)
+        await AppendGuardedAsync(partitionId, expectedVersion, records, null, cancellationToken, null, null)
             .ConfigureAwait(false);
 
     public async ValueTask<ResourceGovernanceAppendResult> AppendIfCurrentAsync(
@@ -90,27 +90,23 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
         if (checkpoints.Count == 0)
             return await AppendAsync(partitionId, expectedVersion, records, cancellationToken).ConfigureAwait(false);
         return await AppendGuardedAsync(partitionId, expectedVersion, records,
-            state => checkpoints.All(pair => state.Checkpoints.Any(checkpoint =>
-                checkpoint.InstanceId.Equals(pair.Key) && checkpoint.StreamVersion.Value == pair.Value)),
-            cancellationToken, checkpoints.Keys, null).ConfigureAwait(false);
+            checkpoints, cancellationToken, null, null).ConfigureAwait(false);
     }
 
     public ValueTask<ResourceGovernanceAppendResult> AppendIfWorkflowHeadCurrentAsync(
         ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
         InstanceId instanceId, long workflowVersion, CancellationToken cancellationToken = default) =>
-        AppendGuardedAsync(partitionId, expectedVersion, records,
-            state => state.Streams.Any(stream => stream.InstanceId.Equals(instanceId) && stream.Events.Count == workflowVersion),
-            cancellationToken, [], instanceId);
+        AppendGuardedAsync(partitionId, expectedVersion, records, null, cancellationToken, instanceId, workflowVersion);
 
     private async ValueTask<ResourceGovernanceAppendResult> AppendGuardedAsync(
         ResourceGovernancePartitionId partitionId, long expectedVersion, IReadOnlyList<ResourceGovernanceRecord> records,
-        Func<SqlServerWorkflowStateEngine.StateSnapshot, bool>? isCurrent, CancellationToken cancellationToken,
-        IEnumerable<InstanceId> candidates, InstanceId? confirmation)
+        IReadOnlyDictionary<InstanceId, long>? checkpoints, CancellationToken cancellationToken,
+        InstanceId? confirmation, long? expectedHead)
     {
-        var current = isCurrent is null;
+        var current = true;
         var authority = new RelationalInstanceAuthority(_ => throw new NotSupportedException(),
             SqlServerSchema.QuoteSchema(documents.Schema) + ".", false, new(), incarnation);
-        var fence = new GovernanceFence(partitionId.Value, candidates, confirmation);
+        var fence = new GovernanceFence(partitionId.Value, checkpoints?.Keys ?? [], confirmation);
         await appendGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -129,14 +125,32 @@ internal sealed class SqlServerResourceGovernanceStore(SqlServerStateDocumentSto
                 {
                     await authority.VerifyStoreAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
                     await fence.LockAsync(authority, connection, transaction, cancellationToken).ConfigureAwait(false);
-                    if (isCurrent is null) return;
-                    var payload = await documents.LoadPayloadAsync(connection, transaction,
-                        SqlServerStateDocumentStore.WorkflowStateKey, cancellationToken).ConfigureAwait(false);
-                    if (payload is null) return;
-                    var snapshot = SqlServerWorkflowStore.ReadSnapshot(payload);
-                    current = isCurrent(snapshot) && (fence.ExpectedHead is not { } head ||
-                        snapshot.Streams.Any(stream => stream.InstanceId.Equals(head.Instance) &&
-                            stream.Events.Count == head.Version));
+                    var prefix = SqlServerSchema.QuoteSchema(documents.Schema) + ".";
+                    var rows = new SqlServerWorkflowRecords(connection, transaction, prefix);
+                    if (checkpoints is not null)
+                    {
+                        await rows.KeysAsync(checkpoints.Keys.Select(id => ("checkpoint", id.Value.ToString("D"))),
+                            cancellationToken).ConfigureAwait(false);
+                        var actual = rows.Snapshot().Checkpoints.ToDictionary(c => c.InstanceId, c => c.StreamVersion.Value);
+                        current = checkpoints.All(pair => actual.TryGetValue(pair.Key, out var value) && value == pair.Value);
+                    }
+                    async Task<bool> MatchesHeadAsync(InstanceId instance, long? expected)
+                    {
+                        await using var command = rows.Command(
+                            $"""
+                            select stream_version from {prefix}orcacore_stream_heads where instance_id=@id
+                                and stream_version=coalesce((select top (1) stream_version from {prefix}orcacore_stream_events
+                                    where instance_id=@id order by stream_version desc),0)
+                            """);
+                        command.Parameters.AddWithValue("@id", instance.Value);
+                        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long version &&
+                            version == expected;
+                    }
+                    if (confirmation is not null)
+                        current = current && await MatchesHeadAsync(confirmation, expectedHead).ConfigureAwait(false);
+                    if (fence.ExpectedHead is { } head)
+                        current = current && (confirmation is null || confirmation.Equals(head.Instance)) &&
+                            await MatchesHeadAsync(head.Instance, head.Version).ConfigureAwait(false);
                 },
                 beforeCommit: (connection, transaction, result) => result is ResourceGovernanceAppendResult.Committed
                     ? fence.SignalCommittedAsync(authority, connection, transaction, cancellationToken)

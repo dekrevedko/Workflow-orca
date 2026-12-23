@@ -166,8 +166,12 @@ public sealed class SqlServerResourceGovernanceCertificationTests :
         await using var controller = new SqlConnection(container.ConnectionString);
         await controller.OpenAsync(token);
         await using var transaction = (SqlTransaction)await controller.BeginTransactionAsync(token);
+        await using var lookup = controller.CreateCommand();
+        lookup.Transaction = transaction;
+        lookup.CommandText = $"select object_id(N'[{schema}].orcacore_provider_state',N'U')";
+        var tableId = Assert.IsType<int>(await lookup.ExecuteScalarAsync(token));
         await SqlServerSchema.AcquireTransactionLockAsync(controller, transaction,
-            $"orcacore:state:{schema}:resource-governance", token);
+            $"orcacore:{tableId}:state:resource-governance", token);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
         var first = writer.AppendAsync(partition, 0, [Record(1, "first")], token).AsTask();
         var queued = writer.AppendAsync(partition, 0, [Record(1, "cancelled")], stop.Token).AsTask();

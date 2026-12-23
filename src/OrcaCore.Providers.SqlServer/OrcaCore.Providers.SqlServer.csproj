@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>OrcaCore.Providers.SqlServer</AssemblyName>
     <PackageId>OrcaCore.Providers.SqlServer</PackageId>
-    <PackageDescription>Experimental SQL Server durable provider for OrcaCore. Certified for real-database correctness. Workflow and governance storage use shared documents. No scale envelope is qualified.</PackageDescription>
+    <PackageDescription>Experimental SQL Server durable provider for OrcaCore. Certified for real-database correctness. Workflow data uses keyed records. Resource pools and governance use separate shared documents. Existing data requires a verified offline conversion to a fresh target. No scale envelope is qualified.</PackageDescription>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" />
@@ -37,5 +37,8 @@
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlStore.Duties.cs" Link="Internal\DagRunSqlStore.Duties.cs" />
     <Compile Include="..\OrcaCore.Engine.Durable\Execution\DurableCancellationIdentity.cs" Link="Internal\DurableCancellationIdentity.cs" />
     <Compile Include="..\OrcaCore.Provider.Abstractions\Dag\Internal\DagRunSqlMaintenance.cs" Link="Internal\DagRunSqlMaintenance.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DagMaintenance)' != 'true'">
+    <Compile Remove="Internal/Conversion/**/*.cs" />
   </ItemGroup>
 </Project>

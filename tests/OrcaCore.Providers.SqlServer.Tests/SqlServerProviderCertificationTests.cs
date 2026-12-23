@@ -345,10 +345,15 @@ public sealed class SqlServerProviderCertificationTests : ContinueAsNewCertifica
                 }, token);
             return;
         }
-        // Both settlement and append acquire the same document application lock before opening this state row.
-        var holdDocument = $"select @id from {schemaPrefix}[orcacore_provider_state] with (updlock,holdlock) where state_key='workflow'";
+        // Pin only the claimed notice in the clustered index. Both operations reserve that
+        // identity before reading its payload, so the second waiter must be behind the first.
+        var holdNotice = $"""
+            select record_id from {schemaPrefix}[orcacore_workflow_records] with (xlock,rowlock,index(1))
+            where family='outbox' and key_digest=hashbytes('SHA2_256',lower(convert(nvarchar(36),@id)))
+                and record_id=@id and subscription_id is not null
+            """;
         await DagRunCertification.WakeSettlementRaceAsync(writer, reader, readerFirst, now,
-            (wake, _, first, second, ct) => Block(holdDocument, wake, first, second, ct), token);
+            (wake, _, first, second, ct) => Block(holdNotice, wake, first, second, ct), token);
     }
 
     [Fact]

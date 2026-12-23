@@ -212,11 +212,11 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
-      "sha256": "385437195dd6721bf4acdb92d2be1247a01c470b640e273ee2259d345e997319"
+      "sha256": "626823eeefc2596427aa321997440a6b4018cb2c1018195ef9dc4b4cbc7343da"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "31425bce49c6915b8fedb73c92ab02501d8cb5cc70b1029bfe96c54fbc1861b7"
+      "sha256": "179fd489c473d076b463eb1a8951ad2c535f6f747348fbc49b00f25fd37ec529"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerResourceOwnershipProcessTests.cs",
@@ -302,15 +302,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "c41d8c308ad2a6f341440bc9f0ef97fd20df8b84ed54180da4c25a29f71d8789"
+      "sha256": "6d3990c9ce1603566433d290d47a9b9907bbb89fa2b9efec394778fcf594215e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "378fa022293a9a7a3951f35234f7fb9ddcdcbb62dee0e5bcd8cef62560b46c71"
+      "sha256": "763da4a21e00f41ec33183c492d01541577b58697e7bc88850fabbd8496b282e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "a6e3fd38d196adb828e39c76eada673548079b1ec8cf6ea56e0eae23cd2fbb85"
+      "sha256": "df7a60c7e1b11557946edcf27b40439f9058f3f733cb7e615bf644bb7c6b94bb"
     }
   ],
   "providers": [

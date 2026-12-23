@@ -11,7 +11,7 @@ using DurableWorkflowEvent = global::OrcaCore.Abstractions.Durable.WorkflowEvent
 namespace OrcaCore.Providers.SqlServer.Internal;
 
 /// <summary>
-/// Applies the certified workflow-port transitions to one transactionally loaded SQL Server state document.
+/// Applies the certified workflow-port transitions to the records selected by one SQL Server transaction.
 /// </summary>
 internal sealed partial class SqlServerWorkflowStateEngine :
     IWorkflowInboxStore,
@@ -23,6 +23,9 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     IWorkflowProviderMaintenanceStore,
     IMessageDispatcher
 {
+    // Stream positions are independent of the number of payloads loaded for this operation.
+    internal IReadOnlyDictionary<Guid, long> Versions { get; init; } = new Dictionary<Guid, long>();
+
     internal bool ContainsWorkflow(Guid id) => streams.Any(stream => stream.Key.InstanceId.Value == id && stream.Value.Count != 0);
 
     internal bool AddDagOutbox(DagRunStoredState run) => DagRunStoreRules.ApplyDagOutbox(run, outbox);
@@ -54,6 +57,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     private readonly Dictionary<WorkflowStreamId, List<DurableWorkflowEvent>> streams = [];
     private readonly Dictionary<TimerId, StoredTimerSchedule> timers = [];
     private readonly TimeProvider timeProvider;
+    internal DateTimeOffset? LatestSiblingExpiry { private get; init; }
     internal DateTimeOffset? ClaimTime { private get; set; }
     private DateTimeOffset GetClaimTime() => ClaimTime ??
         throw new InvalidOperationException("Claim operations require a serialized provider timestamp.");
@@ -177,7 +181,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         IReadOnlyList<WorkflowStreamState> Streams,
         IReadOnlyList<StoredTimerSchedule> Timers)
     {
-        // SQL verifies the recovery object on each save. Emit it before potentially large histories.
+        // Preserve the recovery-first ordering when serializing a complete offline snapshot.
         [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
         public RecoveryLedger Recovery { get; init; } = new();
         public SubscriptionRegistration[] Subscriptions { get; init; } = [];
@@ -268,7 +272,9 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 return Task.FromResult(EventStoreConflict.InboxRouteChanged(route));
             }
 
-            var actualVersion = new StreamVersion(streams.TryGetValue(batch.StreamId, out var existingStream) ? existingStream.Count : 0);
+            streams.TryGetValue(batch.StreamId, out var existingStream);
+            var actualVersion = new StreamVersion(Versions.GetValueOrDefault(batch.StreamId.InstanceId.Value,
+                existingStream?.Count ?? 0));
             if (actualVersion != batch.ExpectedVersion)
             {
                 return Task.FromResult(EventStoreConflict.ExpectedVersionMismatch(
@@ -332,7 +338,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
             }
 
             return Task.FromResult(Result<AppendEventsResult>.Success(
-                new AppendEventsResult(new StreamVersion(stream.Count))));
+                new AppendEventsResult(new StreamVersion(checked(actualVersion.Value + batch.Events.Count)))));
         }
     }
 
@@ -1005,6 +1011,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         lock (gate)
         {
             var now = GetClaimTime();
+            if (LatestSiblingExpiry > now) return Task.FromResult<IReadOnlyList<OutboxWrite>>([]);
             var until = now.Add(request.LeaseDuration);
             // Exclude by the persisted stream even for legacy or mismatched targets.
             var busy = outbox.Values
@@ -1365,12 +1372,12 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 ActiveInstanceCount = summaries.Values.LongCount(snapshot => IsActive(snapshot.InstanceId)),
                 StuckInstanceCount = summaries.Values.LongCount(IsStuck),
                 ActiveWaitCount = summaries.Values.Sum(snapshot => (long)snapshot.ActiveWaits.Count),
-                StreamEventCount = streams.Values.Sum(stream => (long)stream.Count),
+                StreamEventCount = streams.Sum(stream => Versions.GetValueOrDefault(stream.Key.InstanceId.Value, (long)stream.Value.Count)),
                 CheckpointCount = checkpoints.Count,
                 CheckpointLag = streams
                     .Select(stream => Math.Max(
                         0,
-                        stream.Value.Count - (checkpoints.TryGetValue(stream.Key.InstanceId, out var checkpoint)
+                        Versions.GetValueOrDefault(stream.Key.InstanceId.Value, (long)stream.Value.Count) - (checkpoints.TryGetValue(stream.Key.InstanceId, out var checkpoint)
                             ? checkpoint.StreamVersion.Value
                             : 0)))
                     .DefaultIfEmpty()

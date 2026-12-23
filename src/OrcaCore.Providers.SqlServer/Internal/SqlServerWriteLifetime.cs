@@ -4,7 +4,7 @@ using Microsoft.Data.SqlClient;
 
 namespace OrcaCore.Providers.SqlServer.Internal;
 
-// Owns only document-write lifetimes. A failed body does not establish commit outcome.
+// Manages the SQL Server write transaction and connection lifetimes. A failed body does not establish commit outcome.
 internal static class SqlServerWriteLifetime
 {
     internal const string CleanupDataKey = "OrcaCore.SqlServer.DocumentWriteCleanup.v1";

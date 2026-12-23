@@ -34,8 +34,8 @@ internal interface IFencedTimerScheduler : ITimerScheduler
         throw Unfenced();
 }
 
-// Shared by the in-memory store and the SQL Server document. Call only while
-// holding the store's mutation lock, with time sampled after obtaining the lock.
+// InMemory and SQL Server use the same timer state. Mutations require provider
+// exclusion and time sampled after acquiring the necessary locks.
 internal sealed record StoredTimerSchedule(
     TimerScheduleRequest Request, DateTimeOffset? ClaimedUntil = null, Guid? Attempt = null)
 {

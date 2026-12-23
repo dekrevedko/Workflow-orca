@@ -163,11 +163,11 @@ The complete first-create schema SHALL additionally contain dag_run_lease_reques
 
 The runtime SHALL evaluate mapping outside turn ownership, retain prepared immutable results and use short fenced recheck-and-append only. Provider transaction time SHALL use the explicit production DB-clock/internal certification-clock seam. Same-host requests SHALL use local arrival FIFO, with OwnerBusy for a second distinct live provider request. Real-storage DG-P19–24 SHALL certify slow valid mapper admission, distinct isolated run evaluation bounds, zero look-ahead and authored-order admission, exact pressure, local/provider arbitration, cross-run slow/stuck isolation and acknowledged/lost/poisoned ready-hint recovery. MaxConcurrentNodes SHALL NOT become a host-global mapper bound.
 
-SQL Server SHALL continue to implement and certify the full durable role on real storage. Its ordinary workflow and governance paths read shared state documents and serialize mutations within the corresponding schema and state key. DAG streams use separate relational tables. SQL Server has no qualified operating envelope. Promotion SHALL require a separately reviewed storage change and qualification of independent-stream contention, recovery I/O as history grows, and tail latency under a declared workload.
+SQL Server SHALL continue to implement and certify the full durable role on real storage. Its ordinary workflow writes SHALL use keyed records with indexed stream histories and work discovery. Governance and resource-pool documents remain separate from workflow records and retain their own serialization and history costs. DAG streams use separate relational tables and participate in the same aggregate identity and notification decisions. SQL Server has no qualified operating envelope. Promotion SHALL require a separately reviewed storage change and qualification of independent-stream contention, recovery I/O as history grows, and tail latency under a declared workload.
 
 #### Scenario: An application selects a v1 durable store
 - **WHEN** an application needs durable execution covered by the v1 production storage target
-- **THEN** the package guidance identifies PostgreSQL and discloses the experimental tier and document-storage limits of SQL Server
+- **THEN** the package guidance identifies PostgreSQL and discloses the experimental tier, coordinated storage cutover and remaining governance and resource-pool document limits of SQL Server
 
 #### Scenario: Repository provider set is inspected
 - **WHEN** project, package, source-root, SDK-version, migration, and future-registry guards run
@@ -725,3 +725,96 @@ The Durable host SHALL pass the relevant batch ceiling and lease on each new cla
 - **WHEN** a peer uses a shorter lease after restart
 - **THEN** existing live claims SHALL retain their recorded expiry, and expired eligible work SHALL be reclaimable under the new duration
 - **AND** stale completion or release SHALL NOT affect the replacement attempt
+
+### Requirement: Server workflow writes isolate unrelated instances
+
+PostgreSQL and experimental SQL Server SHALL protect exactly the applicable business decisions on ordinary workflow starts and appends without a schema-wide workflow serialization point or reconstruction or replacement of unrelated workflow histories.
+
+#### Scenario: Concurrent writers discover a changed dependency
+
+- **WHEN** certifying an ordinary start or append against a concurrent binding, control change or takeover
+- **THEN** check exclusion, restart and atomic settlement on every applicable provider
+
+They SHALL protect distinct absent and installed wait registrations with a shared identity pin and ordered key-specific exclusion across binding and installation. They SHALL retain the existing catalog, ordering, execution authority, provider-time, expected-version, control, receipt and atomic write-set requirements. Discovery SHALL confer no mutation authority. Writers SHALL restart on dependency drift in the prescribed lock order. InMemory SHALL preserve the same outcomes within one shared development store.
+
+#### Scenario: A new unrelated stream can progress
+
+- **WHEN** one server transaction is paused after taking an instance's write protection and a second connection starts or appends to a distinct instance with no conflicting business keys in the same store
+- **THEN** the second operation can commit before the first resumes in a controlled schedule, including the initially empty key range case
+
+#### Scenario: Two starts share a binding
+
+- **WHEN** two callers race with the same start key and matching or conflicting original input
+- **THEN** only one binding and instance are accepted and a retry returns the existing accepted result or the specified conflict without partial effects
+
+#### Scenario: Independent wait registrations
+
+- **WHEN** different streams register distinct installed or absent wait bindings while a peer holds a different binding
+- **THEN** neither waits for a store-wide writer gate, while same-key mismatches remain fenced and rejected waits install nothing
+
+#### Scenario: A control or identity changes before commit
+
+- **WHEN** takeover, stop, timeout, an earlier dependency, or a conflicting DAG creation wins before an attempted append
+- **THEN** the stale writer cannot mutate business facts, release protected capacity or publish a wake, and the existing authority and recovery rules determine rejection or fresh evaluation
+
+#### Scenario: A selective observation is repeated
+
+- **WHEN** a caller inspects a pool, its release evidence or confirmation binding, or lists pools without requesting maintenance
+- **THEN** the provider returns a consistent detached view without saving state, advancing a revision or changing a claim
+
+### Requirement: Indexed work selection preserves delivery boundaries
+
+The two server providers SHALL discover workflow work using indexed eligibility metadata without materializing unrelated stream histories. They SHALL retain atomic eligibility, stream exclusion, fair grouped limits, lane separation, durable wakes, attempt-specific conditional disposition, generation fencing, and recovery.
+
+#### Scenario: Concurrent selectors encounter the same work
+
+- **WHEN** checking discovery and disposition with competing selectors or writers
+- **THEN** verify the following conditions on both server providers, including empty returns
+
+They SHALL coordinate exclusion across every compatible selector including mixed, direct and legacy callers, rank actual heads before skipping rows, and recheck lease time after waits. A selector guard SHALL NOT require ordinary writers on independent streams to enter the same global critical section. An operation that changes recovery evidence SHALL commit the entire required decision even when it returns no work.
+
+#### Scenario: An eligible stream follows a locked or incompatible prefix
+
+- **WHEN** competing workers select from a queue with a locked head, incompatible work and eligible independent streams
+- **THEN** the locked stream's sibling cannot replace its head, incompatible records remain recoverable, and eligible independent heads make fair progress before any permissible extras
+
+#### Scenario: A claim outlives one sibling
+
+- **WHEN** a grouped continuation is partially settled and another selector or stale disposition races a surviving lease or a later generation
+- **THEN** the live stream remains excluded and a stale attempt cannot release, consume or poison a newer attempt
+
+#### Scenario: A cross-record decision fails
+
+- **WHEN** a fault interrupts a fanout membership decision, a timer discharge, a DAG notification, a governance fence check or a redrive
+- **THEN** each prescribed atomic boundary is complete or absent, and any earlier independent durable obligation remains discoverable with its original identity
+
+### Requirement: SQL Server format replacement preserves obligations offline
+
+A populated predecessor SHALL remain intact and excluded from competing writes during conversion into a distinct SQL Server schema. The target SHALL reject an unsupported format, unverified journal or invariant, incomplete import or uncertain source.
+
+#### Scenario: Opening a converted or restored store
+
+- **WHEN** a SQL Server host attempts to open, write to or recover a target
+- **THEN** verify all of the following admission, recovery and rollback constraints
+
+Activation SHALL require independent verification of original identities, payloads, ordered facts, lineage, sequence boundaries, recovery evidence, capacity, delivery and outstanding effects. Every opening and write path SHALL enforce a verified atomic activation marker. Validate raw identities and shape, ordered high-water marks and independently trusted DAG heads and duties. Require fresh authority and monotonic time floors. Reconcile inherited capabilities even when their tokens lack store identity. A restore SHALL fence the old incarnation without reminting inherited evidence. The provider SHALL NOT auto-upgrade, dual-write or silently reset a populated store.
+
+#### Scenario: Conversion stops or evidence is inconsistent
+
+- **WHEN** conversion stops mid-import or a required binding, receipt, projection, sequence or ownership proof cannot be reconciled
+- **THEN** no worker can admit on the target and the isolated predecessor and backup remain available for a verified restart or restore
+
+#### Scenario: Target reopens with outstanding work
+
+- **WHEN** a verified target is activated after conversion with outstanding waits, protected duties, timed claims or pending deliveries
+- **THEN** recovery can discover each obligation under new authority with its original proof and deduplication identity, and the previous owners and attempts cannot mutate it
+
+#### Scenario: Old capability reaches a fresh host
+
+- **WHEN** a late holder submits its original timer, outbox or DAG handle before or after a fresh claim, including a clock rollback
+- **THEN** the target rejects it without altering a current claim, dispensing capacity, or losing an inherited wake
+
+#### Scenario: New work has been accepted
+
+- **WHEN** rollback is requested after new durable acceptance or external effects
+- **THEN** operators must use forward recovery or a verified restore reconciling all later activity before admission and cannot simply reopen the old store

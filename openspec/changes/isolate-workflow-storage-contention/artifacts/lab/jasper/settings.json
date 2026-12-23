@@ -1,0 +1,26 @@
+{
+  "Marten": {
+    "DB": "Marten",
+    "USING": "using Testcontainers.PostgreSql;",
+    "BOOT": "await using var db=new PostgreSqlBuilder(\"postgres:17-alpine\").Build();await db.StartAsync();var cs=db.GetConnectionString();",
+    "EXTRA": "",
+    "INDEX": "o.Schema.For<Work>().Duplicate(w=>w.Lane);",
+    "DEF": "pg"
+  },
+  "Polecat": {
+    "DB": "Polecat",
+    "USING": "using Testcontainers.MsSql;\nusing Polecat.Linq;",
+    "BOOT": "await using var db=new MsSqlBuilder(\"mcr.microsoft.com/mssql/server:\"+args[0]+\"-latest\").Build();await db.StartAsync();var cs=db.GetConnectionString();",
+    "EXTRA": "o.UseNativeJsonType=args[0]==\"2025\";",
+    "INDEX": "o.Schema.For<Work>().Index(w=>w.Lane);",
+    "DEF": "ms"
+  },
+  "Fisher": {
+    "DB": "Fisher",
+    "USING": "using Fisher.Linq;",
+    "BOOT": "var cs=\"Data Source=\"+Path.GetFullPath(args[0]);",
+    "EXTRA": "",
+    "INDEX": "",
+    "DEF": "lite"
+  }
+}

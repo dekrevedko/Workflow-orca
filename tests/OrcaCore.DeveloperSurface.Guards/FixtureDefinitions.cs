@@ -110,6 +110,29 @@ internal static class OpenSpec24History
         ReadAmendments("protected-lifecycle-canonical.json",
             "e60b8ac20c095e0a0ce31bec93768c4455cb7c9bea271d0558f1b09c629e3636"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> StorageIsolation = new(() =>
+        ReadAmendments("storage-isolation-canonical.json",
+            "8c07dc827b65aec341da287eef4e4be36e64e7db105447251d601dccb28c42b5"));
+
+    private static readonly Lazy<Dictionary<string, Amendment>> StorageActivation = new(() =>
+        ReadAmendments("storage-activation-guides.json",
+            "0b6b69d73ae1e0bf039bb439f45f650241369e4cb645a6ed802d3683e59522da"));
+
+    private static readonly Lazy<Dictionary<string, Amendment>> ProviderOptimization = new(() =>
+        ReadAmendments("provider-optimization-canonical.json",
+            "3112018d357a959acb4f4691422c1c6a254f3251a0b4f2a94d41db580bfb8946"));
+
+    private static readonly Lazy<Dictionary<string, Amendment>> StorageScenarios = new(() =>
+        ReadAmendments("storage-scenarios-canonical.json",
+            "cd191dc8a84fcb2d5d7dd4d4ff95306db335a1c870a45fa231ecb161580cdb89"));
+
+    internal static void VerifyStorageIsolation()
+    {
+        foreach (var path in StorageIsolation.Value.Keys.Union(StorageActivation.Value.Keys)
+                     .Union(ProviderOptimization.Value.Keys).Union(StorageScenarios.Value.Keys))
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     private static readonly Lazy<Dictionary<string, Amendment>> PreRcDocumentation = new(() =>
         ReadAmendments("pre-rc-documentation-canonical.json",
             "3756b4f9740d85d694a6a465a7d6302ee7840349d5df6763f78b375c2532beb4"));
@@ -163,7 +186,11 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(PreRcDocumentation.Value, path, live);
+        var reviewed = Revert(StorageScenarios.Value, path, live);
+        reviewed = Revert(ProviderOptimization.Value, path, reviewed);
+        reviewed = Revert(StorageActivation.Value, path, reviewed);
+        reviewed = Revert(StorageIsolation.Value, path, reviewed);
+        reviewed = Revert(PreRcDocumentation.Value, path, reviewed);
         reviewed = Revert(DurableGroupingAndHostPolicy.Value, path, reviewed);
         reviewed = Revert(LocalExecutionAndDagReplay.Value, path, reviewed);
         reviewed = Revert(ProtectedLifecycle.Value, path, reviewed);
@@ -177,6 +204,10 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        StorageScenarios.Value.ContainsKey(path) ||
+        ProviderOptimization.Value.ContainsKey(path) ||
+        StorageActivation.Value.ContainsKey(path) ||
+        StorageIsolation.Value.ContainsKey(path) ||
         PreRcDocumentation.Value.ContainsKey(path) ||
         DurableGroupingAndHostPolicy.Value.ContainsKey(path) || LocalExecutionAndDagReplay.Value.ContainsKey(path) ||
         ProtectedLifecycle.Value.ContainsKey(path) ||

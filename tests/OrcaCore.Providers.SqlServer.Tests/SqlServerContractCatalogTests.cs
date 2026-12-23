@@ -25,8 +25,8 @@ public sealed class SqlServerContractCatalogTests(SqlServerContainerFixture data
                 await using var connection = new SqlConnection(database.ConnectionString);
                 await connection.OpenAsync(token);
                 await using var command = new SqlCommand(
-                    $"update [{schema}].orcacore_execution_store set incarnation=newid()", connection);
-                Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
+                    SqlServerContainerFixture.RotateRestoredStore(schema), connection);
+                Assert.Equal(3, await command.ExecuteNonQueryAsync(token));
             }, token);
     }
 

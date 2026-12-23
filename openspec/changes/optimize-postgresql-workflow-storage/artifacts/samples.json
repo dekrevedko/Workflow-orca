@@ -1,0 +1,1736 @@
+{
+  "source": "e827b4d9",
+  "units": "ms",
+  "samples": {
+    "223538-pg": {
+      "sha256": "1fe4b18230063cd3432f568c1d22f9ada16f177717777b9f1657739b00e09905",
+      "context": {
+        "provider": "pg",
+        "version": "17.10",
+        "count": 64
+      },
+      "writes": [
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.385,
+          "p50": 3.355,
+          "p95": 3.59,
+          "explicitCommit": 0.348
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.295,
+          "p50": 3.231,
+          "p95": 3.632,
+          "explicitCommit": 0.346
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.941,
+          "p50": 0.922,
+          "p95": 1.076,
+          "explicitCommit": 0.363
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.866,
+          "p50": 0.861,
+          "p95": 0.934,
+          "explicitCommit": 0.333
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.517,
+          "p50": 0.516,
+          "p95": 0.587,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.701,
+          "p50": 0.683,
+          "p95": 0.858,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.481,
+          "p50": 0.478,
+          "p95": 0.56,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.484,
+          "p50": 0.482,
+          "p95": 0.544,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.689,
+          "p50": 0.684,
+          "p95": 0.769,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.496,
+          "p50": 0.482,
+          "p95": 0.578,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.852,
+          "p50": 0.844,
+          "p95": 0.929,
+          "explicitCommit": 0.326
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.882,
+          "p50": 0.871,
+          "p95": 0.96,
+          "explicitCommit": 0.335
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.176,
+          "p50": 3.181,
+          "p95": 3.357,
+          "explicitCommit": 0.33
+        },
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.081,
+          "p50": 3.047,
+          "p95": 3.288,
+          "explicitCommit": 0.324
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 45.064,
+          "p50": 44.069,
+          "p95": 48.152,
+          "explicitCommit": 0.384
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 45.067,
+          "p50": 44.018,
+          "p95": 48.299,
+          "explicitCommit": 0.366
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.979,
+          "p50": 0.956,
+          "p95": 1.098,
+          "explicitCommit": 0.355
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.948,
+          "p50": 0.941,
+          "p95": 1.054,
+          "explicitCommit": 0.353
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 44.563,
+          "p50": 44.014,
+          "p95": 48.188,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 44.497,
+          "p50": 43.969,
+          "p95": 48.09,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 44.617,
+          "p50": 44.032,
+          "p95": 47.995,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 44.311,
+          "p50": 43.997,
+          "p95": 48.019,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 45.125,
+          "p50": 44.081,
+          "p95": 48.176,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 44.57,
+          "p50": 44.056,
+          "p95": 47.954,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 1.07,
+          "p50": 1.049,
+          "p95": 1.199,
+          "explicitCommit": 0.392
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 1.068,
+          "p50": 1.051,
+          "p95": 1.154,
+          "explicitCommit": 0.393
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 45.806,
+          "p50": 44.268,
+          "p95": 48.309,
+          "explicitCommit": 0.409
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 45.81,
+          "p50": 44.403,
+          "p95": 48.373,
+          "explicitCommit": 0.391
+        }
+      ],
+      "discovery": [],
+      "observations": [
+        {
+          "competingPgStarts": 16,
+          "winners": 1
+        },
+        {
+          "ownerRace": [
+            1,
+            0
+          ],
+          "expiredRejected": true,
+          "staleRejected": true,
+          "cancelledRejected": true,
+          "state": "tick=5 owner=2 epoch=2 control=1 expires=10 cancel=1 version=2"
+        }
+      ]
+    },
+    "223538-pg32": {
+      "sha256": "dcc248625691edf303adbc785672b5f0edf3eaf6caf320f1185530a535f2977f",
+      "context": {
+        "provider": "pg",
+        "count": 64,
+        "buffer": 32768
+      },
+      "writes": [
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.2,
+          "p50": 3.185,
+          "p95": 3.37,
+          "explicitCommit": 0.348
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.112,
+          "p50": 3.111,
+          "p95": 3.204,
+          "explicitCommit": 0.339
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.873,
+          "p50": 0.864,
+          "p95": 0.937,
+          "explicitCommit": 0.34
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.895,
+          "p50": 0.873,
+          "p95": 1.112,
+          "explicitCommit": 0.351
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.487,
+          "p50": 0.472,
+          "p95": 0.608,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.679,
+          "p50": 0.662,
+          "p95": 0.766,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.482,
+          "p50": 0.478,
+          "p95": 0.534,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.489,
+          "p50": 0.484,
+          "p95": 0.542,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.669,
+          "p50": 0.664,
+          "p95": 0.709,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.464,
+          "p50": 0.452,
+          "p95": 0.543,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.863,
+          "p50": 0.848,
+          "p95": 0.969,
+          "explicitCommit": 0.346
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.85,
+          "p50": 0.835,
+          "p95": 0.942,
+          "explicitCommit": 0.323
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.137,
+          "p50": 3.143,
+          "p95": 3.28,
+          "explicitCommit": 0.335
+        },
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.029,
+          "p50": 3.021,
+          "p95": 3.174,
+          "explicitCommit": 0.32
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.149,
+          "p50": 3.151,
+          "p95": 3.286,
+          "explicitCommit": 0.323
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.072,
+          "p50": 3.063,
+          "p95": 3.223,
+          "explicitCommit": 0.323
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.889,
+          "p50": 0.886,
+          "p95": 0.946,
+          "explicitCommit": 0.312
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.886,
+          "p50": 0.879,
+          "p95": 0.944,
+          "explicitCommit": 0.315
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.541,
+          "p50": 0.538,
+          "p95": 0.59,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.749,
+          "p50": 0.724,
+          "p95": 0.872,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.499,
+          "p50": 0.49,
+          "p95": 0.544,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.497,
+          "p50": 0.492,
+          "p95": 0.527,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.736,
+          "p50": 0.721,
+          "p95": 0.811,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.549,
+          "p50": 0.542,
+          "p95": 0.612,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.901,
+          "p50": 0.892,
+          "p95": 0.958,
+          "explicitCommit": 0.322
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.93,
+          "p50": 0.913,
+          "p95": 1.062,
+          "explicitCommit": 0.326
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.132,
+          "p50": 3.098,
+          "p95": 3.433,
+          "explicitCommit": 0.323
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 3.236,
+          "p50": 3.24,
+          "p95": 3.372,
+          "explicitCommit": 0.335
+        }
+      ],
+      "discovery": [],
+      "observations": [
+        {
+          "competingPgStarts": 16,
+          "winners": 1
+        }
+      ]
+    },
+    "223538-pgLinux": {
+      "sha256": "06a4db3946c3ed68bdb4baf5364d8dd818779c4f9bc1579657774cd3804687eb",
+      "context": {
+        "provider": "pg",
+        "count": 64,
+        "placement": "inside Docker"
+      },
+      "writes": [
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.468,
+          "p50": 1.48,
+          "p95": 1.583,
+          "explicitCommit": 0.103
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.432,
+          "p50": 1.418,
+          "p95": 1.638,
+          "explicitCommit": 0.104
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.426,
+          "p50": 0.415,
+          "p95": 0.493,
+          "explicitCommit": 0.104
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.412,
+          "p50": 0.399,
+          "p95": 0.459,
+          "explicitCommit": 0.101
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.288,
+          "p50": 0.281,
+          "p95": 0.342,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.486,
+          "p50": 0.462,
+          "p95": 0.566,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.273,
+          "p50": 0.265,
+          "p95": 0.324,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.276,
+          "p50": 0.271,
+          "p95": 0.308,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.485,
+          "p50": 0.468,
+          "p95": 0.527,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.299,
+          "p50": 0.281,
+          "p95": 0.39,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.442,
+          "p50": 0.408,
+          "p95": 0.497,
+          "explicitCommit": 0.103
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.424,
+          "p50": 0.412,
+          "p95": 0.491,
+          "explicitCommit": 0.101
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.415,
+          "p50": 1.422,
+          "p95": 1.554,
+          "explicitCommit": 0.103
+        },
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.449,
+          "p50": 1.436,
+          "p95": 1.599,
+          "explicitCommit": 0.107
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.537,
+          "p50": 1.521,
+          "p95": 1.746,
+          "explicitCommit": 0.121
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.443,
+          "p50": 1.435,
+          "p95": 1.558,
+          "explicitCommit": 0.111
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.475,
+          "p50": 0.464,
+          "p95": 0.543,
+          "explicitCommit": 0.109
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.469,
+          "p50": 0.449,
+          "p95": 0.548,
+          "explicitCommit": 0.109
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.344,
+          "p50": 0.33,
+          "p95": 0.389,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.541,
+          "p50": 0.508,
+          "p95": 0.846,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.31,
+          "p50": 0.295,
+          "p95": 0.383,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgPrepared",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.3,
+          "p50": 0.293,
+          "p95": 0.339,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "pgGate",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.513,
+          "p50": 0.498,
+          "p95": 0.58,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "nativeBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.344,
+          "p50": 0.331,
+          "p95": 0.392,
+          "explicitCommit": 0
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.466,
+          "p50": 0.46,
+          "p95": 0.526,
+          "explicitCommit": 0.111
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 0.482,
+          "p50": 0.471,
+          "p95": 0.56,
+          "explicitCommit": 0.119
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.45,
+          "p50": 1.431,
+          "p95": 1.573,
+          "explicitCommit": 0.121
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 1.407,
+          "p50": 1.399,
+          "p95": 1.514,
+          "explicitCommit": 0.108
+        }
+      ],
+      "discovery": [],
+      "observations": [
+        {
+          "competingPgStarts": 16,
+          "winners": 1
+        },
+        {
+          "ownerRace": [
+            1,
+            0
+          ],
+          "expiredRejected": true,
+          "staleRejected": true,
+          "cancelledRejected": true,
+          "state": "tick=5 owner=2 epoch=2 control=1 expires=10 cancel=1 version=2"
+        }
+      ]
+    },
+    "224044-pg": {
+      "sha256": "95a74401ca9d301a975c8c5d9230143c9316f284ddc8053a00cf4fc7a2a762eb",
+      "context": {
+        "provider": "pg",
+        "version": "17.10",
+        "count": 64
+      },
+      "writes": [],
+      "discovery": [
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "window",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.821,
+          "p95": 0.992
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "minimum",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.723,
+          "p95": 0.973
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "ready",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.48,
+          "p95": 0.669
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "ordered",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 2.326,
+          "p95": 2.442
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "pgDistinct",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.719,
+          "p95": 0.81
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "pgLateral",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.82,
+          "p95": 0.881
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "prefix",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 1.056,
+          "p95": 1.241
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "hybrid",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 1.351,
+          "p95": 4.644
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "pgBranch",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.77,
+          "p95": 1.301
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "hybridJitControl",
+          "p50": 1.436,
+          "p95": 1.715
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "tick": 5,
+          "stale": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "renewed": [
+            1,
+            513,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519
+          ]
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "window",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 7.19,
+          "p95": 8.929
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "minimum",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 6.045,
+          "p95": 6.995
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "ready",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 0.607,
+          "p95": 0.841
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "ordered",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 137.814,
+          "p95": 141.326
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "pgDistinct",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 8.499,
+          "p95": 10.174
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "pgLateral",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 1.161,
+          "p95": 1.749
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "prefix",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 7.66,
+          "p95": 10.36
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "hybrid",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 1.692,
+          "p95": 2.484
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "pgBranch",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 1.08,
+          "p95": 1.584
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "hybridJitControl",
+          "p50": 1.62,
+          "p95": 1.729
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "tick": 5,
+          "stale": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "renewed": [
+            1,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ]
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "window",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 16.623,
+          "p95": 27.574
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "minimum",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 13.952,
+          "p95": 17.11
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "ready",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 0.487,
+          "p95": 0.607
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "ordered",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 0.73,
+          "p95": 0.838
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "pgDistinct",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 7.281,
+          "p95": 9.164
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "pgLateral",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 70.863,
+          "p95": 76.962
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "prefix",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 1.167,
+          "p95": 1.503
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "hybrid",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 116.088,
+          "p95": 121.642
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "pgBranch",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 0.639,
+          "p95": 0.89
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "hybridJitControl",
+          "p50": 1.049,
+          "p95": 1.165
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "tick": 5,
+          "stale": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "renewed": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "window",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 11.004,
+          "p95": 11.665
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "minimum",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 9.727,
+          "p95": 11.943
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "ready",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 0.487,
+          "p95": 0.735
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "pgDistinct",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 6.24,
+          "p95": 7.644
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "pgLateral",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 23.805,
+          "p95": 29.155
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "prefix",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 6.676,
+          "p95": 7.378
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "hybrid",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 17.03,
+          "p95": 18.166
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "pgBranch",
+          "head8": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "p50": 6.264,
+          "p95": 8.3
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "method": "hybridJitControl",
+          "p50": 6.944,
+          "p95": 7.208
+        },
+        {
+          "backlog": 65536,
+          "skew": "mixed",
+          "tick": 5,
+          "stale": [
+            2,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ],
+          "renewed": [
+            1,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ]
+        }
+      ],
+      "observations": []
+    }
+  }
+}

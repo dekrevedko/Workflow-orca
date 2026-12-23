@@ -186,7 +186,7 @@ public static class WorkerSelectionCertification
         });
     }
 
-    public static async Task VerifyRepairAsync(IServiceProvider services, CancellationToken token)
+    public static async Task VerifyRepairAsync(IServiceProvider services, CancellationToken token, bool blockedPrefix = false)
     {
         var store = services.GetRequiredService<IWorkflowContractCatalog>().Incarnation;
         var events = services.GetRequiredService<IWorkflowEventStore>();
@@ -200,6 +200,15 @@ public static class WorkerSelectionCertification
         var binding = WorkerActivation.From(started)!;
         var item = new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [0])
             { WorkerInstanceId = fixture.StreamId.InstanceId.Value };
+        if (blockedPrefix)
+        {
+            var earlier = InstanceId.Parse("00000000-0000-0000-0000-000000000001");
+            Assert.True((await events.AppendAsync(new ProviderCommitBatch
+            {
+                StreamId = new(earlier), ExpectedVersion = StreamVersion.Empty,
+                OutboxRecords = [new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [0]) { WorkerInstanceId = earlier.Value }]
+            }, token)).IsSuccess);
+        }
         Assert.True((await events.AppendAsync(new ProviderCommitBatch
         {
             StreamId = fixture.StreamId, ExpectedVersion = StreamVersion.Empty, Events = [started], OutboxRecords = [item]
@@ -209,6 +218,8 @@ public static class WorkerSelectionCertification
         var query = new OutboxClaimRequest(1, default, TimeSpan.FromMinutes(1))
             { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
         Assert.Empty(await outbox.ClaimAsync(query with { Capabilities = worker with { Executions = Set() } }, token));
+        if (blockedPrefix)
+            Assert.Empty(await outbox.ClaimAsync(query with { Capabilities = worker with { Executions = Set() } }, token));
         Assert.Equal(binding.Execution, await authority.UpdateAuthorityAsync(id, (row, _) => row.Activation?.Execution, token));
         Assert.Equal(1, Assert.Single(await outbox.ClaimAsync(query with { Capabilities = worker }, token)).DispatchAttempt);
     }

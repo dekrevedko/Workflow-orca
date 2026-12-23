@@ -8,6 +8,7 @@ using DurableWorkflowEvent = OrcaCore.Abstractions.Durable.WorkflowEvent;
 using Npgsql;
 using OrcaCore.Providers.PostgreSql;
 #else
+using Microsoft.Data.SqlClient;
 using OrcaCore.Providers.SqlServer.Internal;
 #endif
 
@@ -203,25 +204,54 @@ internal sealed partial class DagRunSqlStore
             }
         }
 #else
-        await using var command = Command(connection, transaction,
-            $"select payload_json from {Table("orcacore_provider_state")} where state_key=N'workflow'");
-        if (await command.ExecuteScalarAsync(token).ConfigureAwait(false) is not string json) return true;
-        var document = SqlServerWorkflowStore.ReadSnapshot(json);
-        if (document.StartIdempotency.Any(entry => ids.Contains(entry.InstanceId.Value)) ||
-            document.StartIntents.Any(entry => entry.InstanceId is { } id && ids.Contains(id.Value)) ||
-            document.Timers.Any(t => t.ClaimedUntil > now)) return false;
-        foreach (var item in document.Outbox)
+        // Check every timer and outbox claim, even on unrelated streams, before permitting an
+        // offline replacement. Decode rederives key, run, recipient and attempt coordinates from
+        // the payload. Filtering on unverified columns could hide the very duty under repair.
+        var records = new SqlServerWorkflowRecords((SqlConnection)connection, (SqlTransaction)transaction, tablePrefix);
+        await records.LoadAsync("family in ('outbox','timer','start','intent','checkpoint','summary')", token)
+            .ConfigureAwait(false);
+        await records.LoadHeadsAsync(token, includeEvents: true).ConfigureAwait(false);
+        var view = records.Snapshot();
+        if (view.StartIdempotency.Any(entry => ids.Contains(entry.InstanceId.Value)) ||
+            view.StartIntents.Any(entry => entry.InstanceId is { } id && ids.Contains(id.Value)) ||
+            view.Timers.Any(t => t.ClaimedUntil > now)) return false;
+
+        var observers = new Dictionary<Guid, Guid>();
+        await using (var command = Command(connection, transaction,
+            $"select subscription_id,recipient_host_id from {Table("dag_run_subscriptions")} where run_id=@run",
+            ("run", run)))
+        await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
         {
+            while (await reader.ReadAsync(token).ConfigureAwait(false))
+                observers.Add(reader.GetGuid(0), reader.GetGuid(1));
+        }
+        foreach (var item in view.Outbox)
+        {
+            // Late settlement retires the lease by clearing the expiry while retaining the attempt.
+            // DagRunRepairRules.Consistent still rejects Claimed duties for the selected run.
             if (item.State == OutboxRecordState.Claimed && item.ClaimedUntil > now) return false;
             var write = item.Write;
-            if (write.DagRunOwner == run)
-                duties.Add(new(write.OutboxRecordId.Value, write.Kind, item.InstanceId.Value, write.Payload,
-                    item.State.ToString(), write.RecipientHostId, write.DagRunSubscriptionId));
+            if (write.DagRunOwner != run)
+            {
+                if (item.InstanceId.Value == run ||
+                    write.Kind == "dag-child-join-v1" && ids.Contains(item.InstanceId.Value)) return false;
+                continue;
+            }
+            if (write.DagRunSubscriptionId is { } subscription)
+            {
+                if (!observers.TryGetValue(subscription, out var recipient) || recipient != write.RecipientHostId)
+                    return false;
+                using var notice = JsonDocument.Parse(write.Payload);
+                if (item.ObserverVersion != notice.RootElement.GetProperty("version").GetInt64()) return false;
+            }
+            else if (item.ObserverVersion.HasValue) return false;
+            duties.Add(new(write.OutboxRecordId.Value, write.Kind, item.InstanceId.Value, write.Payload,
+                item.State.ToString(), write.RecipientHostId, write.DagRunSubscriptionId));
         }
 
-        var checkpoints = document.Checkpoints.Where(c => ids.Contains(c.InstanceId.Value) || c.ParentInstanceId?.Value == run)
+        var checkpoints = view.Checkpoints.Where(c => ids.Contains(c.InstanceId.Value) || c.ParentInstanceId?.Value == run)
             .ToDictionary(c => c.InstanceId.Value);
-        foreach (var stream in document.Streams.Where(s => ids.Contains(s.InstanceId.Value)))
+        foreach (var stream in view.Streams.Where(s => ids.Contains(s.InstanceId.Value)))
         {
             token.ThrowIfCancellationRequested();
             checkpoints.Remove(stream.InstanceId.Value, out var checkpoint);
@@ -230,7 +260,7 @@ internal sealed partial class DagRunSqlStore
 
         if (checkpoints.Count != 0) return false;
         var summaries = children.Keys.ToHashSet();
-        foreach (var summary in document.Summaries.Where(s => ids.Contains(s.InstanceId.Value) || s.ParentInstanceId?.Value == run))
+        foreach (var summary in view.Summaries.Where(s => ids.Contains(s.InstanceId.Value) || s.ParentInstanceId?.Value == run))
             if (!summaries.Remove(summary.InstanceId.Value) || summary.ParentInstanceId?.Value != run ||
                 summary.RootInstanceId?.Value != run) return false;
         if (summaries.Count != 0) return false;

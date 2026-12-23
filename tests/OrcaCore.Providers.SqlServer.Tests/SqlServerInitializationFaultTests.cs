@@ -14,7 +14,7 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture database)
 {
-    private const string ReviewedDigest = "ef7eaa4f46504502d892b21d9a4cade29f388cbb19f8c50a4e76791a64cb6e54";
+    private const string ReviewedDigest = "fe11115a35ad36bc8f9062765ef550f3ec5568e5f9bd90419ce75850ae7a3dff";
     [Fact]
     public async Task AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork()
     {
@@ -37,10 +37,13 @@ public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture 
         async Task SeedControl(OrcaCore.Abstractions.Providers.OutboxWrite write)
         {
             await using var connection = new SqlConnection(database.ConnectionString); await connection.OpenAsync(token);
-            await using var command = new SqlCommand($"begin transaction; update [{schema}].orcacore_provider_state set payload_json=json_modify(payload_json,'$.outbox',json_query('[]')) where state_key='workflow'", connection);
+            await using var command = new SqlCommand("begin transaction", connection);
             await command.ExecuteNonQueryAsync(token);
             try
             {
+                command.CommandText = $"delete [{schema}].orcacore_workflow_records where family='outbox' and record_id=@id";
+                command.Parameters.AddWithValue("@id", write.OutboxRecordId.Value);
+                Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
                 var missing = await ProviderNativeFaultCertification.FrameAsync(connection, schema, true, token);
                 var error = Record.Exception(() => AssertPendingSeed(missing, write, true));
                 Assert.NotNull(error); Assert.Contains("[P03.EligibleSeed]", error.Message, StringComparison.Ordinal);
@@ -48,6 +51,7 @@ public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture 
             finally
             {
                 using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                command.Parameters.Clear();
                 command.CommandText = "rollback transaction"; await command.ExecuteNonQueryAsync(cleanup.Token);
             }
             AssertPendingSeed(await Frame(), write, true);
@@ -67,10 +71,11 @@ public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture 
         await using var transaction = (SqlTransaction)await controller.BeginTransactionAsync(token);
         var holder = 0;
         await using (var command = new SqlCommand("select @@spid", controller, transaction)) holder = Convert.ToInt32(await command.ExecuteScalarAsync(token));
-        await SqlServerSchema.AcquireTransactionLockAsync(controller, transaction, "orcacore:migrations:" + schema, token);
+        await SqlServerSchema.AcquireTransactionLockAsync(controller, transaction, SqlServerSchema.BootstrapLock, token);
         string Connection(string tag) => new SqlConnectionStringBuilder(database.ConnectionString) { ApplicationName = tag, Pooling = false }.ConnectionString;
         await using var first = new HostRoot(s => s.AddOrcaCoreSqlServerDurableProvider(new(Connection(tags[0]), schema)));
-        await using var second = new HostRoot(s => s.AddOrcaCoreSqlServerDurableProvider(new(Connection(tags[1]), schema)));
+        // The two callers spell the same case-insensitive SQL namespace differently.
+        await using var second = new HostRoot(s => s.AddOrcaCoreSqlServerDurableProvider(new(Connection(tags[1]), schema.ToUpperInvariant())));
         Task<Exception?>? a = null; Task<Exception?>? b = null; var held = true;
         string[] samples = [];
         try
@@ -113,7 +118,7 @@ public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture 
                 Assert.True(r.GetProperty("transaction_id").GetInt64() > 0);
                 Assert.Equal("xp_userlock", r.GetProperty("statement").GetString());
                 Assert.Contains("sys.sp_getapplock", r.GetProperty("caller_statement").GetString()!, StringComparison.Ordinal);
-                Assert.Contains("orcacore:migrations:", r.GetProperty("resource_description").GetString()!, StringComparison.Ordinal);
+                Assert.Contains(SqlServerSchema.BootstrapLock, r.GetProperty("resource_description").GetString()!, StringComparison.Ordinal);
                 var blocker = r.GetProperty("blocking_session_id").GetInt32();
                 Assert.True(blocker == holder || blockers.TryGetValue(blocker, out var parent) && parent == holder,
                     "Both tagged requests must wait on the controller's exact lock, directly or through the other queued waiter.");
@@ -125,6 +130,12 @@ public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture 
             await first.DisposeAsync(); await second.DisposeAsync();
             await using (var healthy = new HostRoot(s => s.AddOrcaCoreSqlServerDurableProvider(new(database.ConnectionString, reference))))
                 await healthy.StartAsync(token);
+            // Normalize the stored spelling in namespace-qualified function and FK definitions.
+            await using (var name = new SqlCommand("select schema_name(schema_id(@name))", observer))
+            {
+                name.Parameters.AddWithValue("name", schema);
+                schema = Assert.IsType<string>(await name.ExecuteScalarAsync(token));
+            }
             var actual = await Catalog(observer, schema, token); var expected = await Catalog(observer, reference, token);
             AssertDeclarations(actual); SchemaEqual(expected, actual);
             await SchemaControl(observer, schema, expected, token);
@@ -154,7 +165,10 @@ public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture 
         var indexes = Regex.Matches(sql, @"create (?:unique )?index (\w+)", RegexOptions.IgnoreCase).Select(m => m.Groups[1].Value).Order().ToArray();
         Assert.Equal(tables, catalog["tables"].Select(Name).Order());
         Assert.Equal(indexes, catalog["indexes"].Where(r => r.Contains("\"constraint\":false", StringComparison.Ordinal)).Select(Name).Order());
-        Assert.Equal(new[] { "dag_run_lease_requests.queue_sequence:1:1", "dag_runs.creation_sequence:1:1" },
+        Assert.Equal(["orcacore_work_coordinates"], catalog["functions"].Select(Name));
+        Assert.Equal(["orcacore_worker_turn"], catalog["sequences"].Select(Name));
+        Assert.Equal(new[] { "dag_run_lease_requests.queue_sequence:1:1", "dag_runs.creation_sequence:1:1",
+            "orcacore_workflow_records.ordinal:1:1" },
             catalog["identity"].Select(r => JsonSerializer.Deserialize<JsonElement>(r)).Select(r =>
                 r.GetProperty("relation").GetString() + "." + r.GetProperty("name").GetString() + ":" + r.GetProperty("seed").GetInt64() + ":" + r.GetProperty("increment").GetInt64()).Order());
         static string Name(string value) { using var json = JsonDocument.Parse(value); return json.RootElement.GetProperty("name").GetString()!; }
@@ -183,10 +197,12 @@ public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture 
         var queries = new Dictionary<string, string>
         {
             ["tables"] = "select t.name from sys.tables t join sys.schemas s on s.schema_id=t.schema_id where s.name=@schema",
-            ["columns"] = "select t.name relation,c.column_id ordinal,c.name,ty.name type,c.max_length length,c.precision,c.scale,c.is_nullable nullable,c.collation_name collation,d.definition default_expr from sys.tables t join sys.schemas s on s.schema_id=t.schema_id join sys.columns c on c.object_id=t.object_id join sys.types ty on ty.user_type_id=c.user_type_id left join sys.default_constraints d on d.object_id=c.default_object_id where s.name=@schema",
+            ["columns"] = "select t.name relation,c.column_id ordinal,c.name,ty.name type,c.max_length length,c.precision,c.scale,c.is_nullable nullable,c.collation_name collation,d.definition default_expr,cc.definition computed_expr,cc.is_persisted from sys.tables t join sys.schemas s on s.schema_id=t.schema_id join sys.columns c on c.object_id=t.object_id join sys.types ty on ty.user_type_id=c.user_type_id left join sys.default_constraints d on d.object_id=c.default_object_id left join sys.computed_columns cc on cc.object_id=c.object_id and cc.column_id=c.column_id where s.name=@schema",
+            ["sequences"] = "select q.name,ty.name type,convert(bigint,q.start_value) initial,convert(bigint,q.increment) increment,convert(bigint,q.minimum_value) minimum,convert(bigint,q.maximum_value) maximum,q.is_cycling,q.is_cached,q.cache_size from sys.sequences q join sys.types ty on ty.user_type_id=q.user_type_id where q.schema_id=schema_id(@schema)",
             ["identity"] = "select t.name relation,c.name,cast(c.seed_value as bigint) seed,cast(c.increment_value as bigint) increment from sys.identity_columns c join sys.tables t on t.object_id=c.object_id join sys.schemas s on s.schema_id=t.schema_id where s.name=@schema",
             ["indexes"] = "select t.name relation,case when k.is_system_named=1 then concat(k.type collate database_default,':',(select string_agg(cast(concat(ic2.key_ordinal,':',c2.name collate database_default,':',ic2.is_descending_key) as nvarchar(max)),',') within group(order by ic2.key_ordinal) from sys.index_columns ic2 join sys.columns c2 on c2.object_id=ic2.object_id and c2.column_id=ic2.column_id where ic2.object_id=i.object_id and ic2.index_id=i.index_id and ic2.key_ordinal>0)) else i.name collate database_default end name,i.type_desc type,i.is_unique [unique],i.is_primary_key [primary],i.is_disabled disabled,cast(case when k.object_id is null then 0 else 1 end as bit) [constraint],i.has_filter,i.filter_definition from sys.tables t join sys.schemas s on s.schema_id=t.schema_id join sys.indexes i on i.object_id=t.object_id and i.index_id>0 left join sys.key_constraints k on k.parent_object_id=t.object_id and k.unique_index_id=i.index_id where s.name=@schema",
             ["index_columns"] = "select t.name relation,case when k.is_system_named=1 then concat(k.type collate database_default,':',(select string_agg(cast(concat(ic2.key_ordinal,':',c2.name collate database_default,':',ic2.is_descending_key) as nvarchar(max)),',') within group(order by ic2.key_ordinal) from sys.index_columns ic2 join sys.columns c2 on c2.object_id=ic2.object_id and c2.column_id=ic2.column_id where ic2.object_id=i.object_id and ic2.index_id=i.index_id and ic2.key_ordinal>0)) else i.name collate database_default end name,c.name column_name,ic.key_ordinal,ic.index_column_id,ic.is_descending_key,ic.is_included_column from sys.tables t join sys.schemas s on s.schema_id=t.schema_id join sys.indexes i on i.object_id=t.object_id and i.index_id>0 join sys.index_columns ic on ic.object_id=t.object_id and ic.index_id=i.index_id join sys.columns c on c.object_id=t.object_id and c.column_id=ic.column_id left join sys.key_constraints k on k.parent_object_id=t.object_id and k.unique_index_id=i.index_id where s.name=@schema",
+            ["functions"] = "select o.name,m.is_schema_bound,m.uses_ansi_nulls,m.uses_quoted_identifier,m.definition from sys.objects o join sys.sql_modules m on m.object_id=o.object_id where o.schema_id=schema_id(@schema) and o.type='FN'",
             ["checks"] = "select t.name relation,case when c.is_system_named=1 then 'generated' else c.name end name,c.definition,c.parent_column_id,c.is_disabled,c.is_not_trusted,c.is_not_for_replication from sys.check_constraints c join sys.tables t on t.object_id=c.parent_object_id join sys.schemas s on s.schema_id=t.schema_id where s.name=@schema",
             ["foreign_keys"] = "select t.name relation,case when f.is_system_named=1 then 'generated' else f.name end name,fc.constraint_column_id,c.name column_name,schema_name(rt.schema_id) referenced_schema,rt.name referenced_table,rc.name referenced_column,f.delete_referential_action_desc,f.update_referential_action_desc,f.is_disabled,f.is_not_trusted,f.is_not_for_replication from sys.foreign_keys f join sys.tables t on t.object_id=f.parent_object_id join sys.schemas s on s.schema_id=t.schema_id join sys.foreign_key_columns fc on fc.constraint_object_id=f.object_id join sys.columns c on c.object_id=t.object_id and c.column_id=fc.parent_column_id join sys.tables rt on rt.object_id=fc.referenced_object_id join sys.columns rc on rc.object_id=rt.object_id and rc.column_id=fc.referenced_column_id where s.name=@schema"
         };

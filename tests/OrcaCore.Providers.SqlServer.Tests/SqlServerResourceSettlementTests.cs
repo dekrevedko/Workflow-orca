@@ -52,14 +52,7 @@ public sealed class SqlServerResourceSettlementTests(SqlServerContainerFixture c
                        alter table [{schema}].orcacore_execution_store nocheck constraint all;
                        update [{schema}].orcacore_execution_store set protocol = 1
                        """
-                    : $"""
-                       begin transaction;
-                       declare @store uniqueidentifier = newid();
-                       update [{schema}].orcacore_execution_store set incarnation = @store;
-                       update [{schema}].orcacore_instance_authority
-                       set payload = json_modify(json_modify(payload, '$.Store', convert(nvarchar(36), @store)), '$.Current', null);
-                       commit transaction;
-                       """;
+                    : SqlServerContainerFixture.RotateRestoredStore(schema);
                 await command.ExecuteNonQueryAsync(ct);
             });
     }

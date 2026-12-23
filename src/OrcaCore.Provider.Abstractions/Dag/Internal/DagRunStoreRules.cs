@@ -545,7 +545,7 @@ internal static class DagRunStoreRules
             state.NewOutbox.Add(new DagOutboxIntent(Notice(state.Snapshot, null)));
     }
 
-    // The in-memory provider and SQL Server document store both commit a dictionary of records.
+    // InMemory and SQL Server stage outbox changes in a dictionary before commit.
     // Prepare all changes before publishing any, including collisions on candidates we would skip.
     internal static bool ApplyDagOutbox(DagRunStoredState run, Dictionary<OutboxRecordId, StoredOutboxRecord> outbox)
     {

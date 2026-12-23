@@ -1,0 +1,71 @@
+diff --git a/src/OrcaCore.Provider.Abstractions/SqlServerActivation.cs b/src/OrcaCore.Provider.Abstractions/SqlServerActivation.cs
+index 074e718a..c5df35a0 100644
+--- a/src/OrcaCore.Provider.Abstractions/SqlServerActivation.cs
++++ b/src/OrcaCore.Provider.Abstractions/SqlServerActivation.cs
+@@ -34,7 +34,22 @@ internal static class SqlServerActivation
+         return Verified(command.ExecuteScalar());
+     }
+
+-    private static Guid Verified(object? value) => value is Guid id && id != Guid.Empty
++    internal static DbCommand SharedPin(DbConnection connection, DbTransaction transaction, string prefix)
++    {
++        using var reservation = SqlServerTransactionLocks.Reservation(connection, transaction,
++            prefix + "orcacore_execution_store", "admission", "store", shared: true);
++        var check = Pin(connection, transaction, prefix, false);
++        check.CommandText = reservation.CommandText + ";\n" + check.CommandText;
++        while (reservation.Parameters.Count != 0)
++        {
++            var parameter = reservation.Parameters[0];
++            reservation.Parameters.RemoveAt(0);
++            check.Parameters.Add(parameter);
++        }
++        return check;
++    }
++
++    internal static Guid Verified(object? value) => value is Guid id && id != Guid.Empty
+         ? id : throw new InvalidOperationException("Missing or incompatible SQL Server workflow activation.");
+
+     private static DbCommand Pin(DbConnection connection, DbTransaction? transaction, string prefix, bool backup)
+diff --git a/src/OrcaCore.Provider.Abstractions/SqlServerTransactionLocks.cs b/src/OrcaCore.Provider.Abstractions/SqlServerTransactionLocks.cs
+index e884a7c2..31038364 100644
+--- a/src/OrcaCore.Provider.Abstractions/SqlServerTransactionLocks.cs
++++ b/src/OrcaCore.Provider.Abstractions/SqlServerTransactionLocks.cs
+@@ -10,17 +10,14 @@ internal static class SqlServerTransactionLocks
+     internal static async Task<Guid> PinAsync(DbConnection connection, DbTransaction transaction, string prefix,
+         CancellationToken token)
+     {
+-        await ReserveAsync(connection, transaction, prefix + "orcacore_execution_store",
+-            "admission", "store", token, shared: true).ConfigureAwait(false);
+-        return await SqlServerActivation.RequireAsync(connection, transaction, prefix, token).ConfigureAwait(false);
++        await using var command = SqlServerActivation.SharedPin(connection, transaction, prefix);
++        return SqlServerActivation.Verified(await command.ExecuteScalarAsync(token).ConfigureAwait(false));
+     }
+
+     internal static Guid Pin(DbConnection connection, DbTransaction transaction, string prefix)
+     {
+-        using var command = Reservation(connection, transaction, prefix + "orcacore_execution_store",
+-            "admission", "store", shared: true);
+-        command.ExecuteNonQuery();
+-        return SqlServerActivation.Require(connection, transaction, prefix);
++        using var command = SqlServerActivation.SharedPin(connection, transaction, prefix);
++        return SqlServerActivation.Verified(command.ExecuteScalar());
+     }
+
+     internal static async Task ReserveAsync(DbConnection connection, DbTransaction transaction,
+diff --git a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerStateDocumentStore.cs b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerStateDocumentStore.cs
+index 54c307c2..7c8e04cf 100644
+--- a/src/OrcaCore.Providers.SqlServer/Internal/SqlServerStateDocumentStore.cs
++++ b/src/OrcaCore.Providers.SqlServer/Internal/SqlServerStateDocumentStore.cs
+@@ -62,6 +62,12 @@ internal sealed class SqlServerStateDocumentStore
+
+     internal async Task PinAsync(SqlConnection connection, SqlTransaction transaction, bool exclusive, CancellationToken token)
+     {
++        if (!exclusive)
++        {
++            Incarnation.Verify(await SqlServerTransactionLocks.PinAsync(connection, transaction,
++                quotedSchema + ".", token).ConfigureAwait(false));
++            return;
++        }
+         await SqlServerTransactionLocks.ReserveAsync(connection, transaction, quotedSchema + ".orcacore_execution_store",
+             "admission", "store", token, shared: !exclusive).ConfigureAwait(false);
+         Incarnation.Verify(await SqlServerActivation.RequireAsync(connection, transaction, quotedSchema + ".", token)

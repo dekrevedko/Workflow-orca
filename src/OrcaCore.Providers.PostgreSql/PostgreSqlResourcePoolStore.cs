@@ -243,21 +243,26 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
         ArgumentException.ThrowIfNullOrWhiteSpace(poolName);
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var pools = await LoadPoolDefinitionsAsync(connection, null, cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection
+            .BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
+            .ConfigureAwait(false);
+        var pools = await LoadPoolDefinitionsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         if (!pools.TryGetValue(poolName, out var definition))
         {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return Option<ResourcePoolSnapshot>.None;
         }
 
-        var tickets = await LoadTicketsAsync(connection, null, poolName, cancellationToken).ConfigureAwait(false);
-        var expiredTickets = await LoadExpiredTicketsAsync(connection, null, poolName, cancellationToken)
+        var tickets = await LoadTicketsAsync(connection, transaction, poolName, cancellationToken).ConfigureAwait(false);
+        var expiredTickets = await LoadExpiredTicketsAsync(connection, transaction, poolName, cancellationToken)
             .ConfigureAwait(false);
-        var auditRecords = await LoadAuditRecordsAsync(connection, null, poolName, cancellationToken)
+        var auditRecords = await LoadAuditRecordsAsync(connection, transaction, poolName, cancellationToken)
             .ConfigureAwait(false);
-        var waiters = (await LoadWaitersAsync(connection, null, cancellationToken).ConfigureAwait(false))
+        var waiters = (await LoadWaitersAsync(connection, transaction, cancellationToken).ConfigureAwait(false))
             .Where(waiter => waiter.Requirements.Any(requirement =>
                 string.Equals(requirement.PoolName, poolName, StringComparison.Ordinal)))
             .ToArray();
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return Option<ResourcePoolSnapshot>.Some(new ResourcePoolSnapshot(
             definition.Name,
             definition.Capacity,
@@ -274,17 +279,20 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
     public async Task<IReadOnlyList<ResourcePoolSnapshot>> ListPoolsAsync(CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        var pools = await LoadPoolDefinitionsAsync(connection, null, cancellationToken).ConfigureAwait(false);
-        var waiters = await LoadWaitersAsync(connection, null, cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection
+            .BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
+            .ConfigureAwait(false);
+        var pools = await LoadPoolDefinitionsAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        var waiters = await LoadWaitersAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var snapshots = new List<ResourcePoolSnapshot>(pools.Count);
 
         foreach (var definition in pools.Values.OrderBy(pool => pool.Name, StringComparer.Ordinal))
         {
-            var tickets = await LoadTicketsAsync(connection, null, definition.Name, cancellationToken)
+            var tickets = await LoadTicketsAsync(connection, transaction, definition.Name, cancellationToken)
                 .ConfigureAwait(false);
-            var expiredTickets = await LoadExpiredTicketsAsync(connection, null, definition.Name, cancellationToken)
+            var expiredTickets = await LoadExpiredTicketsAsync(connection, transaction, definition.Name, cancellationToken)
                 .ConfigureAwait(false);
-            var auditRecords = await LoadAuditRecordsAsync(connection, null, definition.Name, cancellationToken)
+            var auditRecords = await LoadAuditRecordsAsync(connection, transaction, definition.Name, cancellationToken)
                 .ConfigureAwait(false);
             var poolWaiters = waiters
                 .Where(waiter => waiter.Requirements.Any(requirement =>
@@ -303,6 +311,7 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
             });
         }
 
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return snapshots;
     }
 
@@ -372,7 +381,7 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
 
     private static async Task<Dictionary<string, ResourcePoolDefinition>> LoadPoolDefinitionsAsync(
         NpgsqlConnection connection,
-        NpgsqlTransaction? transaction,
+        NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(
@@ -463,7 +472,7 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
 
     private static async Task<IReadOnlyList<ResourcePoolTicket>> LoadTicketsAsync(
         NpgsqlConnection connection,
-        NpgsqlTransaction? transaction,
+        NpgsqlTransaction transaction,
         string poolName,
         CancellationToken cancellationToken)
     {
@@ -516,7 +525,7 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
 
     private static async Task<IReadOnlyList<ResourcePoolExpiredTicket>> LoadExpiredTicketsAsync(
         NpgsqlConnection connection,
-        NpgsqlTransaction? transaction,
+        NpgsqlTransaction transaction,
         string poolName,
         CancellationToken cancellationToken)
     {
@@ -545,7 +554,7 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
 
     private static async Task<IReadOnlyList<ResourcePoolAuditRecord>> LoadAuditRecordsAsync(
         NpgsqlConnection connection,
-        NpgsqlTransaction? transaction,
+        NpgsqlTransaction transaction,
         string poolName,
         CancellationToken cancellationToken)
     {
@@ -577,7 +586,7 @@ internal sealed class PostgreSqlResourcePoolStore : IResourcePoolStore, IAsyncDi
 
     private static async Task<IReadOnlyList<ResourcePoolWaiter>> LoadWaitersAsync(
         NpgsqlConnection connection,
-        NpgsqlTransaction? transaction,
+        NpgsqlTransaction transaction,
         CancellationToken cancellationToken)
     {
         await using var command = new NpgsqlCommand(

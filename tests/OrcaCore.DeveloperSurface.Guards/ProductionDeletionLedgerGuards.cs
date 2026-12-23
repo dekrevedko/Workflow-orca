@@ -69,8 +69,43 @@ public sealed class ProductionDeletionLedgerInfrastructureGuards
             ((string?)remove.Parent!.Attribute("Condition")).Should().Be("'$(DagMaintenance)' != 'true'");
             File.Exists(ToAbsolutePath(root, $"src/OrcaCore.Providers.InMemory/{source}")).Should().BeTrue();
         }
+        // This glob is reserved for the offline converter. Pin its members so the
+        // exclusion cannot silently absorb an unrelated production source.
+        const string sql = "src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj";
+        const string conversion = "Internal/Conversion/**/*.cs";
+        var sqlProject = XDocument.Load(ToAbsolutePath(root, sql));
+        var exclusion = sqlProject.Root!.Elements("ItemGroup").Elements("Compile")
+            .Single(element => (string?)element.Attribute("Remove") == conversion);
+        ((string?)exclusion.Parent!.Attribute("Condition")).Should().Be("'$(DagMaintenance)' != 'true'");
+        exclusion.Attribute("Condition").Should().BeNull();
+        var directory = ToAbsolutePath(root, "src/OrcaCore.Providers.SqlServer/Internal/Conversion");
+        string[] converterSources =
+        [
+            "ConversionCoordinator.Activation.cs",
+            "ConversionCoordinator.Proof.cs",
+            "ConversionCoordinator.cs",
+            "CutoverCommand.cs",
+            "LegacyAuthority.Evidence.cs",
+            "LegacyAuthority.Governance.cs",
+            "LegacyAuthority.Leases.cs",
+            "LegacyAuthority.Verify.cs",
+            "LegacyAuthority.cs",
+            "LegacyDag.Copy.cs",
+            "LegacyDag.Replay.cs",
+            "LegacyDag.cs",
+            "LegacyDocuments.Governance.cs",
+            "LegacyDocuments.cs",
+            "LegacyWorkflow.Lineage.cs",
+            "LegacyWorkflow.Reconcile.cs",
+            "LegacyWorkflow.cs",
+            "OfflineStore.cs",
+            "SqlServerSchema.Legacy.cs",
+        ];
+        Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+            .Select(file => NormalizePath(Path.GetRelativePath(directory, file)))
+            .Order(StringComparer.Ordinal).Should().Equal(converterSources);
         recordedCompileRemoves.Concat(maintenance.Select(source => $"{memory}|{source}"))
-            .Order(StringComparer.Ordinal).Should().Equal(ReadProductionCompileRemoves(root));
+            .Append($"{sql}|{conversion}").Order(StringComparer.Ordinal).Should().Equal(ReadProductionCompileRemoves(root));
 
         var recordedOrphanedRoots = ReadFamilyStrings(families, "orphanedRoots");
         recordedOrphanedRoots.Should().HaveCount(expectedCounts.GetProperty("orphanedProductionRoots").GetInt32());

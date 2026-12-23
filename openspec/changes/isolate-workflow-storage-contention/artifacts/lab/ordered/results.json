@@ -1,0 +1,83 @@
+[
+  {
+    "round": 0,
+    "mode": "next_direct",
+    "width": 1,
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 97,
+    "total": 217.4682,
+    "p50": 142.4231,
+    "p95": 153.365,
+    "p99": 174.5321,
+    "waits": {
+      "LATCH_EX": 94,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 3
+    }
+  },
+  {
+    "round": 1,
+    "mode": "next_direct",
+    "width": 2,
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 193,
+    "total": 174.6235,
+    "p50": 156.3379,
+    "p95": 161.6475,
+    "p99": 162.4507,
+    "waits": {
+      "LATCH_SH": 122,
+      "MEMORY_ALLOCATION_EXT": 2,
+      "PREEMPTIVE_OS_QUERYREGISTRY": 10,
+      "RESERVED_MEMORY_ALLOCATION_EXT": 2,
+      "WRITELOG": 1,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 5,
+      "LATCH_EX": 447
+    }
+  },
+  {
+    "round": 2,
+    "mode": "next_direct",
+    "width": 4,
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 385,
+    "total": 309.7022,
+    "p50": 274.1361,
+    "p95": 279.6522,
+    "p99": 299.665,
+    "waits": {
+      "LATCH_SH": 191,
+      "MEMORY_ALLOCATION_EXT": 5,
+      "PREEMPTIVE_OS_QUERYREGISTRY": 22,
+      "SEQUENCE_GENERATION": 1,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 12,
+      "LATCH_EX": 1006
+    }
+  },
+  {
+    "round": 3,
+    "mode": "next_direct",
+    "width": 8,
+    "clients": 96,
+    "completed": 96,
+    "failures": {},
+    "next": 769,
+    "total": 494.3497,
+    "p50": 432.1091,
+    "p95": 482.3577,
+    "p99": 484.079,
+    "waits": {
+      "MEMORY_ALLOCATION_EXT": 2,
+      "PREEMPTIVE_OS_QUERYREGISTRY": 22,
+      "SEQUENCE_GENERATION": 1,
+      "LATCH_SH": 230,
+      "PREEMPTIVE_OS_FLUSHFILEBUFFERS": 21,
+      "LATCH_EX": 1952
+    }
+  }
+]

@@ -972,3 +972,18 @@ Each assertion remains a source/package/native obligation, with both retention m
 - **AC-690** Verify provider-authoritative failure dates and due checks with opposite host clock skew, retained signals and recovered visits, durable failure counts, cap, replacement with conflicting settings, grouped outcomes, poison, resets and independent retry domains.
 - **AC-691** Verify every claim lane, provider time and precision, loss, replacement, stale settlement, defaults and mixed hosts on all three providers at their supported tiers.
 - **AC-692** Verify periodic observations, maintenance cadence, explicit query override, threshold diagnostics and absence of threshold-driven state changes.
+
+## Workflow storage and conversion
+
+- **AC-693** Hold instance A after an existing or missing-key acquisition, then commit disjoint B before release using independent server connections. Repeat with same keys, canonical collisions, start conflicts, absent and installed disjoint wait bindings, takeover, cancellation, deadline and a DAG/workflow race. Repeat pool queries with unchanged revision, mutation isolation and one consistent committed view across concurrent promotion.
+- **AC-694** Pin a queue head, place incompatible work ahead of eligible streams, race mixed and grouped claimers, settle a subset, expire and redeliver the remainder. Verify ordering, fairness, stream exclusion, precise attempts and generations, wakes, retention and independent service of other lanes.
+- **AC-695** Restore a populated predecessor after interrupted copy, reject corrupt or unsupported data, compare all retained proofs and replay, detect coherently lost suffixes, missing receipts and bad projections, verify typed repair, reject direct stale timer, DAG and outbox handles before and after reclaim and clock rollback, fence late writers, and prove recovery on both sides of the first new effect.
+- **AC-696** Publish reproducible paired runs per supported deployment with warmup, sample counts, fixed budgets, raw failures, wait graphs, work volume and integrity checks. Vary history, skew and backlog independently. Label synthetic and local evidence separately from provider and release certification.
+
+### PostgreSQL optimization evidence
+
+- **AC-697** Compare the active PostgreSQL provider with each optimization under matched durable settings and frozen limits. Reopen after same-key races, conflicting bindings, aborted writes, lost replies, stale-control attempts and interrupted claims. Compare actual plan work, CPU, WAL, trips, handle and output latency and final settlement for cold and reused plans, skewed and dispersed eligible and excluded work, different payload sizes and client placements. Prove equivalent authorized effects, ordering, recovery and progress under competing sessions. Retain all failed runs and withhold optimizations that fail the approved gain, correctness or regression criteria.
+
+### SQL Server optimization evidence
+
+- **AC-698** Compare the experimental SQL Server provider with each optimization under the same supported isolation, timeout and durability settings. Prove activation, identity, exclusion, lock failure, pooled session cleanup, clock, stale authority and commit reconciliation across blocked and cancelled operations and reopens. Compare driver trips, database work, log and lock waits, CPU, handle and output latency and final persisted settlement by placement, payload size and queue distribution. Include failed schedules and withhold candidates with unresolved timeouts, integrity errors or missed gain or regression criteria. Verify unchanged offline conversion and restore behavior.

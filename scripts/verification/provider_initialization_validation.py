@@ -6,14 +6,14 @@ import re
 import uuid
 
 DIGESTS = {'PostgreSql': '1c23040bc7a6c8d6f891fb723990f958e66c4710f822745f63ebd7a5724aaf1a',
-           'SqlServer': 'ef7eaa4f46504502d892b21d9a4cade29f388cbb19f8c50a4e76791a64cb6e54'}
+           'SqlServer': 'fe11115a35ad36bc8f9062765ef550f3ec5568e5f9bd90419ce75850ae7a3dff'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
 CATALOGS = {'PostgreSql': 'dcdd36650a71c82a84636bd79563e52cbff0d01bd0f3a08d198e2aed7028528e',
-            'SqlServer': '300031d1b21d7f4872ddedeee3d42ca836e297f05a31a1bae9905dfac4e0602b'}
+            'SqlServer': '22871d0d3c54b300e57de26a8fa7774910490fbb375012f8a50c56a261df6299'}
 
 
 def validate_workflow_catalog(catalog, binding, require, case):
@@ -30,6 +30,24 @@ def validate_workflow_catalog(catalog, binding, require, case):
             binding['inputSchemaDigest'], f'{case} catalog input schema mismatch')
 
 
+def utf16_digest(value):
+    return hashlib.sha256(value.encode('utf-16-le')).digest()
+
+
+def validate_sql_activation(markers, store, require, case):
+    require(len(markers) == 1, f'{case} activation missing')
+    marker = markers[0]
+    journal = bytes.fromhex(DIGESTS['SqlServer'])
+    shape = bytes.fromhex('66eabd544f937b698592069d1e6a080f234a97f81cc5c2c4c34b9cc4dc70fefb')
+    seal = hashlib.sha256(uuid.UUID(store['incarnation']).bytes_le + marker['target_object'].to_bytes(4, 'big', signed=True)
+                          + utf16_digest(marker['target_schema']) + utf16_digest(marker['target_database'])
+                          + journal + shape + bytes(1)).digest()
+    require(marker['singleton'] is True and marker['incarnation'] == store['incarnation'] and
+            marker['source_incarnation'] is marker['source_digest'] is marker['reconciliation_digest'] is None and
+            base64.b64decode(marker['journal_digest']) == journal and base64.b64decode(marker['shape_digest']) == shape and
+            base64.b64decode(marker['seal']) == seal, f'{case} activation seal mismatch')
+
+
 def validate_work_frame(frame, sql, origin, binding, completed, require):
     instance = origin['instanceId']
     def rows(key): return [json.loads(r) for r in frame[key]]
@@ -42,24 +60,26 @@ def validate_work_frame(frame, sql, origin, binding, completed, require):
     require(authority['Store'] == stores[0]['incarnation'] and authority['Instance'] == instance,
             'P03 execution authority binding mismatch')
     if sql:
-        # Logical slices are emitted from this very native document; bind both representations.
-        documents = [r for r in rows('orcacore_provider_state') if r['state_key'] == 'workflow']
-        require(len(documents) == 1, 'P03 native workflow document missing')
-        payload = json.loads(documents[0]['payload_json'])
-        require(isinstance(payload, dict) and set(payload) == {k[len('doc:workflow:'):] for k in frame if k.startswith('doc:workflow:')} and
-                {'streams', 'startIdempotency', 'checkpoints', 'outbox'} <= set(payload), 'P03 native document member set mismatch')
-        canonical = lambda value: json.dumps(value, sort_keys=True, separators=(',', ':'))
-        for key, value in payload.items():
-            logical = rows('doc:workflow:' + key)
-            expected = value if isinstance(value, list) else [value]
-            require(sorted(map(canonical, logical)) == sorted(map(canonical, expected)), 'P03 native document/slice mismatch')
-        streams = rows('doc:workflow:streams')
-        require(len(streams) == 1 and streams[0]['instanceId'] == instance, 'P03 native START stream missing')
-        facts = streams[0]['events']
-        types = [r['eventType'] for r in facts]
-        starts = [json.loads(r['payload']) for r in facts if r['eventType'] == 'WorkflowStartedEvent']
-        bindings = rows('doc:workflow:startIdempotency'); checkpoints = rows('doc:workflow:checkpoints')
-        require(bindings == [binding], 'P03 native start binding mismatch')
+        validate_sql_activation(rows('orcacore_activation'), stores[0], require, 'P03')
+        require(all(r['state_key'] in ('resource-governance', 'resource-pools') for r in rows('orcacore_provider_state')),
+                'P03 unexpected workflow document')
+        facts = sorted(rows('orcacore_stream_events'), key=lambda r: r['stream_version'])
+        require(len(facts) == (3 if completed else 1) and all(r['instance_id'] == instance for r in facts) and
+                [r['stream_version'] for r in facts] == list(range(1, len(facts) + 1)) and
+                rows('orcacore_stream_heads') == [{'instance_id': instance, 'stream_version': len(facts)}],
+                'P03 native START stream missing')
+        types = [r['event_type'] for r in facts]
+        starts = [json.loads(r['payload']) for r in facts if r['event_type'] == 'WorkflowStartedEvent']
+        records = rows('orcacore_workflow_records')
+        require(all(utf16_digest(r['key_text']) == base64.b64decode(r['key_digest']) for r in records),
+                'P03 native key digest mismatch')
+        bindings = [r for r in records if r['family'] == 'start']
+        require(len(bindings) == 1 and bindings[0]['key_text'] == binding['idempotencyKey'] and
+                bindings[0]['instance_id'] == instance and json.loads(bindings[0]['payload_json']) == binding,
+                'P03 native start binding mismatch')
+        checkpoints = [json.loads(r['payload_json']) for r in records if r['family'] == 'checkpoint']
+        require(all(r['key_text'] == r['instance_id'] == instance for r in records if r['family'] == 'checkpoint'),
+                'P03 native checkpoint key mismatch')
     else:
         facts = sorted(rows('orcacore_events'), key=lambda r: r['version'])
         types = [r['event_type'] for r in facts]
@@ -130,9 +150,24 @@ def validate_initialization_output(text, provider, name, require):
         payload = base64.b64decode(write['payload']); signal = json.loads(payload)
         require(write['kind'] == 'continue' and write['dispatchAttempt'] == 0 and signal['instanceId'] == instance and signal.get('notBefore') is None,
                 'P03 eligible continuation mismatch')
-        key = 'doc:workflow:outbox' if sql else 'orcacore_outbox'
+        if sql:
+            require(seed['orcacore_activation'] == recovered['orcacore_activation'], 'P03 activation changed during recovery')
         def selected(frame):
-            found = [r for r in map(json.loads, frame[key]) if (r['write']['outboxRecordId'] if sql else r['outbox_record_id']) == write['outboxRecordId']]
+            if sql:
+                found = [r for r in map(json.loads, frame['orcacore_workflow_records'])
+                         if r['family'] == 'outbox' and r['record_id'] == write['outboxRecordId']]
+                require(len(found) == 1, 'P03 original continuation missing/duplicate')
+                row = found[0]
+                item = json.loads(row['payload_json'])
+                native = item['write']
+                require(native['outboxRecordId'] == row['key_text'] == write['outboxRecordId'] and
+                        row['state'] == item['state'] and row['attempt'] == native['dispatchAttempt'] and
+                        row['worker_turn'] == item['workerTurn'] and row['worker_instance'] == native['workerInstanceId'] == instance and
+                        row['instance_id'] == item['instanceId'] == instance and row['lane'] == native['kind'] == 'continue' and
+                        base64.b64decode(row['lane_digest']) == utf16_digest(row['lane']) and row['claimed_until'] is item['claimedUntil'] is None,
+                        'P03 native continuation metadata mismatch')
+                return item
+            found = [r for r in map(json.loads, frame['orcacore_outbox']) if r['outbox_record_id'] == write['outboxRecordId']]
             require(len(found) == 1, 'P03 original continuation missing/duplicate')
             return found[0]
         pending = selected(seed)
@@ -154,8 +189,8 @@ def validate_initialization_output(text, provider, name, require):
     else:
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
-        required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'foreign_keys'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (11 if sql else 34) and len(schema['columns']) > 40 and
+        required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'functions', 'foreign_keys', 'sequences'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
+        require(set(schema) == required and len(schema['tables']) == (17 if sql else 34) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')
@@ -170,7 +205,7 @@ def validate_initialization_output(text, provider, name, require):
             require(data['firstReady'] is True and data['secondReady'] is True and len({s['transaction_id'] for s in samples}) == 2 and
                     all(s['transaction_id'] > 0 and s['request_owner_type'] == 'TRANSACTION' and s['request_mode'] == 'X' and
                         s['request_status'] == 'WAIT' and s['resource_type'] == 'APPLICATION' and s['statement'] == 'xp_userlock' and
-                        'sys.sp_getapplock' in s['caller_statement'] and 'orcacore:migrations:' in s['resource_description'] for s in samples), 'P03 native SQL migration barrier mismatch')
+                        'sys.sp_getapplock' in s['caller_statement'] and '[orcacore:migrations:bootstrap]' in s['resource_description'] for s in samples), 'P03 native SQL migration barrier mismatch')
             require(len({s['resource_database_id'] for s in samples}) == 1 and samples[0]['resource_database_id'] > 0 and
                     len({s['resource_description'] for s in samples}) == 1, 'P03 native SQL resource mismatch')
             blockers = {s['session_id']: s['blocking_session_id'] for s in samples}

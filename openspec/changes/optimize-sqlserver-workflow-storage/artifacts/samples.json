@@ -1,0 +1,965 @@
+{
+  "source": "e827b4d9",
+  "units": "ms",
+  "samples": {
+    "223538-sql": {
+      "sha256": "afb741e03fe20747b9ee3a2fcc99171d873faaacbacebb8c8b584d80b1b4db1e",
+      "context": {
+        "provider": "sql",
+        "version": "16.0.4255.1",
+        "count": 64
+      },
+      "writes": [
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 11.689,
+          "p50": 9.867,
+          "p95": 16.521,
+          "explicitCommit": 7.137
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 10.306,
+          "p50": 9.251,
+          "p95": 12.503,
+          "explicitCommit": 6.067
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.69,
+          "p50": 6.317,
+          "p95": 10.071,
+          "explicitCommit": 5.557
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.457,
+          "p50": 6.171,
+          "p95": 8.721,
+          "explicitCommit": 5.363
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.972,
+          "p50": 6.174,
+          "p95": 11.195,
+          "explicitCommit": 5.718
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 7.023,
+          "p50": 6.478,
+          "p95": 10.992,
+          "explicitCommit": 5.717
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 11.087,
+          "p50": 9.788,
+          "p95": 13.893,
+          "explicitCommit": 5.313
+        },
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 9.561,
+          "p50": 9.464,
+          "p95": 10.311,
+          "explicitCommit": 5.167
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 54.132,
+          "p50": 52.155,
+          "p95": 56.7,
+          "explicitCommit": 5.433
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 53.762,
+          "p50": 52.184,
+          "p95": 65.086,
+          "explicitCommit": 6.066
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 48.869,
+          "p50": 48.221,
+          "p95": 52.075,
+          "explicitCommit": 5.428
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 49.078,
+          "p50": 48.198,
+          "p95": 53.012,
+          "explicitCommit": 5.528
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 48.883,
+          "p50": 48.081,
+          "p95": 52.71,
+          "explicitCommit": 5.684
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 48.745,
+          "p50": 48.009,
+          "p95": 52.616,
+          "explicitCommit": 5.697
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 52.863,
+          "p50": 52.106,
+          "p95": 56.271,
+          "explicitCommit": 5.466
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 52.749,
+          "p50": 52.048,
+          "p95": 56.17,
+          "explicitCommit": 5.493
+        }
+      ],
+      "discovery": [],
+      "observations": [
+        {
+          "ownerRace": [
+            0,
+            1
+          ],
+          "expiredRejected": true,
+          "staleRejected": true,
+          "cancelledRejected": true,
+          "state": "tick=5 owner=1 epoch=2 control=1 expires=10 cancel=1 version=2"
+        }
+      ]
+    },
+    "223538-sqlLinux": {
+      "sha256": "5be2ca9796dd9afc7180ba68b1b3f3ac4906b0c4ec2d8da71c7989b2b5df3176",
+      "context": {
+        "provider": "sql",
+        "count": 64,
+        "placement": "inside Docker"
+      },
+      "writes": [
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 8.351,
+          "p50": 7.894,
+          "p95": 11.096,
+          "explicitCommit": 5.387
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 7.816,
+          "p50": 7.501,
+          "p95": 10.039,
+          "explicitCommit": 5.114
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.446,
+          "p50": 5.587,
+          "p95": 10.195,
+          "explicitCommit": 5.735
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 7.067,
+          "p50": 5.562,
+          "p95": 10.294,
+          "explicitCommit": 6.384
+        },
+        {
+          "mode": "typedBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.457,
+          "p50": 5.77,
+          "p95": 10.296,
+          "explicitCommit": 5.7
+        },
+        {
+          "mode": "genericBatch",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.173,
+          "p50": 5.663,
+          "p95": 9.662,
+          "explicitCommit": 5.458
+        },
+        {
+          "mode": "typed",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 8.227,
+          "p50": 7.842,
+          "p95": 10.895,
+          "explicitCommit": 5.367
+        },
+        {
+          "mode": "generic",
+          "size": 256,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 8.165,
+          "p50": 7.77,
+          "p95": 10.854,
+          "explicitCommit": 5.307
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 8.296,
+          "p50": 7.825,
+          "p95": 11.554,
+          "explicitCommit": 5.382
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 8.348,
+          "p50": 7.992,
+          "p95": 10.264,
+          "explicitCommit": 5.387
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.394,
+          "p50": 5.961,
+          "p95": 9.986,
+          "explicitCommit": 5.538
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": false,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 7.949,
+          "p50": 5.892,
+          "p95": 13.327,
+          "explicitCommit": 6.19
+        },
+        {
+          "mode": "typedBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 6.089,
+          "p50": 5.63,
+          "p95": 9.26,
+          "explicitCommit": 5.316
+        },
+        {
+          "mode": "genericBatch",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 1,
+          "mean": 7.126,
+          "p50": 5.521,
+          "p95": 9.864,
+          "explicitCommit": 6.375
+        },
+        {
+          "mode": "typed",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 8.085,
+          "p50": 7.579,
+          "p95": 11.012,
+          "explicitCommit": 5.405
+        },
+        {
+          "mode": "generic",
+          "size": 12288,
+          "reverse": true,
+          "n": 64,
+          "executeCalls": 7,
+          "mean": 8.2,
+          "p50": 7.72,
+          "p95": 11.166,
+          "explicitCommit": 5.416
+        }
+      ],
+      "discovery": [],
+      "observations": []
+    },
+    "223925-sqlLinux": {
+      "sha256": "b18622dfea037a753081f18c55241b8ce8d6caa38b972966d17505b3767f3d8e",
+      "context": {
+        "provider": "sql",
+        "count": 64,
+        "placement": "inside Docker"
+      },
+      "writes": [],
+      "discovery": [
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "window",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.743,
+          "p95": 1.185
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "minimum",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.614,
+          "p95": 0.686
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "ready",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 0.366,
+          "p95": 0.397
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "ordered",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 1.032,
+          "p95": 1.116
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "method": "orderedHash",
+          "head8": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "p50": 1.572,
+          "p95": 1.65
+        },
+        {
+          "backlog": 1024,
+          "skew": "hot",
+          "tick": 5,
+          "stale": [
+            2,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520
+          ],
+          "renewed": [
+            1,
+            513,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519
+          ]
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "timeout": "orderedHash",
+          "sql": "select top (8) pos from (select q.pos from q65536hot q where q.state=0 and q.due<=0 and not exists(select 1 from q65536hot_live l where l.i=q.i and l.until_tick>0) and not exists(select 1 from q65536hot p where p.i=q.i and p.pos<q.pos and p.state=0 and p.due<=0)) z order by pos  option (hash join)",
+          "elapsed": 30014.9839
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "timeout": "ordered",
+          "sql": "select top (8) pos from (select q.pos from q65536hot q where q.state=0 and q.due<=0 and not exists(select 1 from q65536hot_live l where l.i=q.i and l.until_tick>0) and not exists(select 1 from q65536hot p where p.i=q.i and p.pos<q.pos and p.state=0 and p.due<=0)) z order by pos ",
+          "elapsed": 30008.1847
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "window",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 27.312,
+          "p95": 28.982
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "minimum",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 6.483,
+          "p95": 8.416
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "method": "ready",
+          "head8": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "p50": 0.44,
+          "p95": 0.602
+        },
+        {
+          "backlog": 65536,
+          "skew": "hot",
+          "tick": 5,
+          "stale": [
+            2,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775,
+            32776
+          ],
+          "renewed": [
+            1,
+            32769,
+            32770,
+            32771,
+            32772,
+            32773,
+            32774,
+            32775
+          ]
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "window",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 29.105,
+          "p95": 30.815
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "minimum",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 51.021,
+          "p95": 53.11
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "ready",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 0.402,
+          "p95": 0.612
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "ordered",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 0.48,
+          "p95": 0.578
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "method": "orderedHash",
+          "head8": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "p50": 36.606,
+          "p95": 41.529
+        },
+        {
+          "backlog": 65536,
+          "skew": "flat",
+          "tick": 5,
+          "stale": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "renewed": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "ownerRace": [
+            0,
+            1
+          ],
+          "expiredRejected": true,
+          "staleRejected": true,
+          "cancelledRejected": true,
+          "state": "tick=5 owner=1 epoch=2 control=1 expires=10 cancel=1 version=2"
+        }
+      ]
+    }
+  },
+  "engine": {
+    "sha256": "71362adcdc551fdf7d6afa3d9431713f8a5d2775480d6f322d96985339e9462f",
+    "meanByArm": [
+      {
+        "suite": "burst2",
+        "arm": "pg",
+        "trials": 2,
+        "submit": 792.331,
+        "p50": 509.199,
+        "p95": 662.796,
+        "output": 4750.99,
+        "drain": 60.627,
+        "cpu": 7593.75,
+        "mib": 214.181,
+        "requests": 228,
+        "entryP95": 2781.528
+      },
+      {
+        "suite": "burst2",
+        "arm": "original",
+        "trials": 2,
+        "submit": 3380.147,
+        "p50": 1902.247,
+        "p95": 2536.144,
+        "output": 26090.482,
+        "drain": 2317.416,
+        "cpu": 16460.938,
+        "mib": 723.103,
+        "requests": 143.5,
+        "entryP95": 20739.34
+      },
+      {
+        "suite": "burst2",
+        "arm": "candidate",
+        "trials": 2,
+        "submit": 3283.051,
+        "p50": 2101.187,
+        "p95": 3017.201,
+        "output": 19176.729,
+        "drain": 1851.144,
+        "cpu": 13921.875,
+        "mib": 753.309,
+        "requests": 127.5,
+        "entryP95": 14360.592
+      },
+      {
+        "suite": "isolate2",
+        "arm": "original",
+        "trials": 2,
+        "submit": 4318.39,
+        "p50": 2630.032,
+        "p95": 3427.462,
+        "output": 27974.296,
+        "drain": 1693.435,
+        "cpu": 16031.25,
+        "mib": 722.382,
+        "requests": 141,
+        "entryP95": 21626.368
+      },
+      {
+        "suite": "isolate2",
+        "arm": "fold",
+        "trials": 2,
+        "submit": 3647.48,
+        "p50": 2006.769,
+        "p95": 2812.1,
+        "output": 25258.342,
+        "drain": 2068.957,
+        "cpu": 14031.25,
+        "mib": 703.214,
+        "requests": 140.5,
+        "entryP95": 19649.463
+      },
+      {
+        "suite": "isolate2",
+        "arm": "zip",
+        "trials": 2,
+        "submit": 3796.055,
+        "p50": 1667.881,
+        "p95": 3197.564,
+        "output": 20075.564,
+        "drain": 1248.713,
+        "cpu": 15515.625,
+        "mib": 761.717,
+        "requests": 127,
+        "entryP95": 14493.19
+      },
+      {
+        "suite": "isolate2",
+        "arm": "candidate",
+        "trials": 2,
+        "submit": 3778.435,
+        "p50": 1706.26,
+        "p95": 3388.357,
+        "output": 19420.214,
+        "drain": 1660.762,
+        "cpu": 14296.875,
+        "mib": 751.101,
+        "requests": 124,
+        "entryP95": 13901.264
+      },
+      {
+        "suite": "peer2",
+        "arm": "pg",
+        "trials": 2,
+        "submit": 785.847,
+        "p50": 630.667,
+        "p95": 736.066,
+        "output": 3898.955,
+        "drain": 126.536,
+        "cpu": 7547.015,
+        "mib": 213.152,
+        "requests": 213.5,
+        "entryP95": 1990.267
+      },
+      {
+        "suite": "peer2",
+        "arm": "original",
+        "trials": 1,
+        "submit": 2741.371,
+        "p50": 1765.805,
+        "p95": 2152.387,
+        "output": 16893.77,
+        "drain": 579.634,
+        "cpu": 21435.121,
+        "mib": 768.882,
+        "requests": 160,
+        "entryP95": 12653.061
+      },
+      {
+        "suite": "peer2",
+        "arm": "fold",
+        "trials": 2,
+        "submit": 3232.463,
+        "p50": 1988.149,
+        "p95": 2686.503,
+        "output": 20124.905,
+        "drain": 926.4,
+        "cpu": 18842.332,
+        "mib": 736.683,
+        "requests": 139,
+        "entryP95": 15211.325
+      },
+      {
+        "suite": "peer2",
+        "arm": "candidate",
+        "trials": 2,
+        "submit": 4642.961,
+        "p50": 2549.729,
+        "p95": 4245.539,
+        "output": 21601.635,
+        "drain": 580.682,
+        "cpu": 18683.914,
+        "mib": 786.295,
+        "requests": 140.5,
+        "entryP95": 15511.494
+      }
+    ],
+    "failures": [
+      {
+        "suite": "peer2",
+        "index": 1,
+        "arm": "original",
+        "count": 96,
+        "exit": 3762504530,
+        "error": "Unhandled exception. System.IO.InvalidDataException: Continuation 01a29fbc-6e0c-726e-b150-6e5ae166fd36 never dispatched."
+      }
+    ],
+    "diagnostic": [
+      {
+        "index": 0,
+        "output": 17567.772,
+        "seenAtDrain": 480,
+        "final": 480,
+        "late": 0,
+        "readsAfter": 0,
+        "held": 0
+      },
+      {
+        "index": 1,
+        "output": 17673.842,
+        "seenAtDrain": 480,
+        "final": 480,
+        "late": 0,
+        "readsAfter": 0,
+        "held": 0
+      },
+      {
+        "index": 2,
+        "output": 17423.106,
+        "seenAtDrain": 480,
+        "final": 480,
+        "late": 0,
+        "readsAfter": 1,
+        "held": 0
+      }
+    ],
+    "excluded": [
+      "isolate1 and peer1 overlapped. One peer1 combined trial timed out in synchronous catalog admission. See peer1/results.json."
+    ],
+    "profiles": [
+      {
+        "run": "combo_cross1\\SqlServer-win\\sql-p8000.json",
+        "n": 12,
+        "mean": 313.071,
+        "commands": 174.0,
+        "commits": 20.0,
+        "wire": {
+          "ServerRoundtrips": 227.917,
+          "BytesSent": 322032.333,
+          "BytesReceived": 75053.5,
+          "BuffersSent": 233.917,
+          "BuffersReceived": 228.0,
+          "Transactions": 27.0,
+          "observedCommands": 174.0,
+          "connections": 27.0
+        },
+        "serverProviderStatements": 122.0
+      },
+      {
+        "run": "combo_cross1\\SqlServer-win\\sql-p8000_pinfoldreuse.json",
+        "n": 12,
+        "mean": 285.954,
+        "commands": 111.0,
+        "commits": 20.0,
+        "wire": {
+          "ServerRoundtrips": 165.0,
+          "BytesSent": 304812.667,
+          "BytesReceived": 68574.167,
+          "BuffersSent": 171.0,
+          "BuffersReceived": 165.0,
+          "Transactions": 27.0,
+          "observedCommands": 111.0,
+          "connections": 27.0
+        },
+        "serverProviderStatements": 116.0
+      }
+    ]
+  }
+}

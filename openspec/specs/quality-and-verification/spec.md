@@ -946,3 +946,65 @@ Verification SHALL vary worker placement independently of physical entry, return
 - **WHEN** validating this change before release candidate qualification
 - **THEN** verification SHALL use bounded model, integration, recovery and load cases
 - **AND** twelve-hour endurance campaigns SHALL run only during release candidate qualification.
+
+### Requirement: Storage qualification distinguishes independence from exclusion
+
+Provider verification SHALL compare disjoint progress, same-key conflicts, retained history growth, scheduling pressure, recovery and cutover using reproducible workload definitions, controlled transaction barriers and actual supported storage. It SHALL publish failures by phase, observed bounds and variability, physical work and final integrity alongside timing. A development or reduced storage experiment SHALL NOT qualify another provider, scale envelope, conversion or release.
+
+#### Scenario: Server contention is reproduced
+
+- **WHEN** certifying PostgreSQL or experimental SQL Server
+- **THEN** two independent sessions in one logical store exercise existing and absent keys, identical and conflicting starts, authority transfer, cancellation, timer expiry, locked and incompatible prefixes, independent progress, crash recovery and stale settlement under finite budgets
+
+#### Scenario: Retention and traffic grow independently
+
+- **WHEN** varying unrelated retained streams, active history depth, eligible backlog and same-key skew separately
+- **THEN** evidence distinguishes admission, execution, output and settlement, records timeouts, waits, reads, writes, payload volume and latency distributions, and checks committed identities, order, final counts, attempts, wakes and outstanding obligations
+
+#### Scenario: A server format is replaced
+
+- **WHEN** validating SQL Server conversion with populated data
+- **THEN** real-store tests cover clean activation, interruptions, damaged and unsupported sources, old-writer rejection, conflicting late evidence, restart before and after acceptance, missing DAG suffixes, changed projections, missing receipts, stale direct capabilities under clock rollback, typed maintenance inventory and independently verified preservation of protected and delivery obligations
+
+#### Scenario: A local deployment is compared
+
+- **WHEN** using an InMemory comparison or later qualifying an approved single-owner file provider
+- **THEN** the comparison reports the actual ownership boundary, uses the same logical outcome assertions, and requires real-file owner exclusion, bounded queue progress and process-death recovery for any file-provider claim
+
+### Requirement: PostgreSQL workflow optimizations qualify native plans against real decisions
+
+Before enabling an optimized PostgreSQL write or selector, qualification SHALL compare real provider operations and affected Durable and DAG paths under matched versions, deployments, durability and inputs. It SHALL demonstrate equivalent decisions under faults and contention, report latency, resource use and failures per path and keep the existing path unless predeclared gain and regression criteria are met.
+
+#### Scenario: A conditional write contends or loses its reply
+
+- **WHEN** concurrent PostgreSQL clients submit identical and incompatible starts or append across a takeover, control change, deadline, rollback or interrupted commit response
+- **THEN** qualification demonstrates the defined result or reconciliation for each caller, exact identity and binding, no duplicate or partial effects, stale-owner rejection and recovery from durable evidence after reopening
+
+#### Scenario: Query plans encounter different work distributions
+
+- **WHEN** qualifying a PostgreSQL selector on sparse, skewed, mixed and inactive streams with locked, delayed, incompatible and expiring work
+- **THEN** the evidence verifies eligible heads, fair extras, live sibling exclusion, per-attempt settlement and wake recovery across competing selectors and compares actual plan work and tail latency including plan reuse under changed distributions
+
+#### Scenario: A fast sample conceals a regression
+
+- **WHEN** small and large payloads, different client placements or concurrent workers produce conflicting PostgreSQL results
+- **THEN** report the results separately against predeclared limits including handle, output and settlement latency and withhold the affected optimization when evidence is inconclusive or any required limit fails
+
+### Requirement: SQL Server workflow optimizations qualify protected operations under contention
+
+Before enabling an optimized SQL Server write, transport or selector, qualification SHALL compare the experimental provider and affected Durable and DAG paths at matched durability, deployment, isolation and operation budgets. It SHALL demonstrate equivalent activation, fencing, recovery and delivery and retain the current path unless predeclared gain, correctness and regression criteria are met.
+
+#### Scenario: Admission or authority operations are combined
+
+- **WHEN** a store is missing, incompatible, restored or rotated, or a reservation blocks, fails, times out or is cancelled during a SQL Server operation
+- **THEN** verification proves the applicable failure or reconciliation outcome, no unauthorized effects, bounded waits, independent progress on disjoint keys and successful reuse of a clean pooled session after failure
+
+#### Scenario: A writer waits across an ownership change
+
+- **WHEN** a SQL Server writer races same-key creation, cancellation, deadline expiry, takeover or a lost commit response
+- **THEN** qualification verifies a fresh time and authority decision after waits, exact accepted keys, no duplicate effects, stale-owner rejection and preserved recovery evidence after reopening
+
+#### Scenario: A faster SQL Server path moves work into another phase
+
+- **WHEN** payload size, client placement, history, queue skew, competing selectors or shutdown changes the apparent gain
+- **THEN** evidence distinguishes client commands, server work, acknowledgement, handle return, output and final persisted settlement and retains every timeout, stale disposition and unresolved attempt in the adoption decision

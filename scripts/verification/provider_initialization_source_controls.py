@@ -18,8 +18,8 @@ CASES = [
      'string.Equals(appliedContentHash, migration.ContentHash, StringComparison.Ordinal)',
      'string.Equals(appliedContentHash, appliedContentHash, StringComparison.Ordinal)', '[P03.DigestRejection]'),
     ('SqlServerDigestIgnored', 'SqlServer', 'src/OrcaCore.Providers.SqlServer/Internal/SqlServerSchema.cs',
-     'string.Equals(existingDigest, migration.ContentDigest, StringComparison.Ordinal)',
-     'string.Equals(existingDigest, existingDigest, StringComparison.Ordinal)', '[P03.DigestRejection]')
+     'await command.ExecuteScalarAsync(token).ConfigureAwait(false) as string != migration.ContentDigest',
+     'await command.ExecuteScalarAsync(token).ConfigureAwait(false) as string is null', '[P03.DigestRejection]')
 ]
 
 

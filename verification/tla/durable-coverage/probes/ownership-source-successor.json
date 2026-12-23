@@ -48,7 +48,7 @@
     },
     "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs": {
       "historical": "6b23fc10e25c19b945fd4d04361e1ea88b3f948a51bf80e155c0cb77af867a6f",
-      "current": "31425bce49c6915b8fedb73c92ab02501d8cb5cc70b1029bfe96c54fbc1861b7"
+      "current": "179fd489c473d076b463eb1a8951ad2c535f6f747348fbc49b00f25fd37ec529"
     },
     "tests/OrcaCore.ProviderCertification/DurableContinuationCertification.cs": {
       "historical": "1ef2ed8b1d4a2c7f838b68953674e0d6dcada078826f2f64210db3bb65afde85",
@@ -108,7 +108,7 @@
     },
     "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
       "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
-      "current": "c0bd7780d156fb37517796d9975af993067b697e20a723e048c0ddf0a4d6425a"
+      "current": "a79b8967682fc9fd9a9474f4da489b7ed207fddc30bbe6e118dad6855b0dde26"
     },
     "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
       "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",

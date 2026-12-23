@@ -109,6 +109,34 @@ public sealed class SqlServerProviderInfrastructureTests(SqlServerContainerFixtu
     }
 
     [Fact]
+    public async Task TailAndAppendRejectMissingFinalFact()
+    {
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        var store = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
+        var stream = new WorkflowStreamId(InstanceId.Parse(Guid.NewGuid().ToString()));
+        var token = TestContext.Current.CancellationToken;
+        Assert.True((await store.AppendAsync(Batch(stream), token)).IsSuccess);
+        await using var connection = new SqlConnection(container.ConnectionString);
+        await connection.OpenAsync(token);
+        await using var remove = connection.CreateCommand();
+        remove.CommandText = $"delete [{schema}].orcacore_stream_events where stream_version=1";
+        Assert.Equal(1, await remove.ExecuteNonQueryAsync(token));
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.LoadTailAsync(stream, StreamVersion.Empty, token));
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.AppendAsync(Batch(stream), token));
+    }
+
+    [Fact]
+    public async Task MaintenanceRecognizesAStreamWithOnlyAuthoritativeFacts()
+    {
+        var store = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(), TimeProvider.System);
+        var stream = new WorkflowStreamId(InstanceId.Parse(Guid.NewGuid().ToString()));
+        var token = TestContext.Current.CancellationToken;
+        Assert.False((await store.InspectForMaintenanceAsync(stream.InstanceId, token)).Exists);
+        Assert.True((await store.AppendAsync(Batch(stream), token)).IsSuccess);
+        Assert.True((await store.InspectForMaintenanceAsync(stream.InstanceId, token)).Exists);
+    }
+
+    [Fact]
     public async Task ReadOnlyPorts_DoNotRewriteThePersistedWorkflowState()
     {
         var schema = SqlServerContainerFixture.CreateSchemaName();
@@ -158,11 +186,11 @@ public sealed class SqlServerProviderInfrastructureTests(SqlServerContainerFixtu
         await using var connection = new SqlConnection(container.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using var command = connection.CreateCommand();
-        command.CommandText = $"select [state_revision] from [{schema}].[orcacore_provider_state] where [state_key] = @stateKey;";
-        command.Parameters.Add(new SqlParameter("@stateKey", SqlDbType.NVarChar, 128)
-        {
-            Value = SqlServerStateDocumentStore.WorkflowStateKey
-        });
+        command.CommandText = $"""
+            select (select sum(stream_version) from [{schema}].orcacore_stream_heads)
+                 + (select count_big(*) from [{schema}].orcacore_stream_events)
+                 + (select coalesce(sum(revision+1),0) from [{schema}].orcacore_workflow_records)
+            """;
         return Convert.ToInt64(
             await command.ExecuteScalarAsync(TestContext.Current.CancellationToken),
             System.Globalization.CultureInfo.InvariantCulture);

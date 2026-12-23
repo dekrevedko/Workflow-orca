@@ -35,12 +35,17 @@ The bounded public ephemeral recipe passed 392 cases in JIT, full trimming, and 
 
 ## Durable storage support
 
-PostgreSQL is the v1 production storage target. SQL Server is experimental. Its ordinary
-workflow and governance mutations serialize within each shared document, and a read can
-transfer unrelated workflow state or retained governance history. DAG streams use dedicated
-relational tables. Both providers run the correctness and restart lanes. Production support
-for SQL Server depends on native indexed workflow and governance storage plus measurement
-against a defined mixed-load latency and throughput target.
+PostgreSQL is the v1 production storage target. SQL Server is experimental.
+SQL Server stores workflow facts and stream heads separately from indexed work,
+timer, subscription and recovery records. Unrelated starts can commit independently.
+Operations that share a key or capacity still compete. DAG streams use dedicated
+relational tables. Both providers run the correctness and restart suites.
+
+Resource pools and governance each retain a shared document. Governance reads can
+still transfer the full retained history. Broad maintenance can still block workflow
+operations. SQL Server has no qualified scale envelope. Production support requires
+indexed governance storage and measurements against defined mixed-load latency
+and throughput targets.
 
 ## DAG observer envelope
 
@@ -298,3 +303,16 @@ No blanket suppression, private roots, reflected JSON switch or successful
 publish substitutes for execution. No faster/smaller, provider/DAG, additional
 RID or all-package claim is made. Existing CI coverage/publication facts and
 shutdown/retention limitations remain unchanged. [NF-034, AC-563–574]
+
+## SQL Server workflow storage
+
+The current source build uses an incompatible [workflow storage format](specs/10-provider-model-and-extensibility.md#independent-workflow-storage-and-conversion).
+Use an empty schema for a new deployment. Startup rejects incompatible or unpublished
+stores. Never edit the journal or run mixed writers.
+
+For a populated predecessor, follow the [offline conversion guide](../openspec/changes/isolate-workflow-storage-contention/artifacts/cutover.md).
+It supports only the verified `045b4caa` layout. Fence every writer, restore a checked
+backup in isolation, and verify the manifest and publication receipt before routing
+traffic to the new database. If publication is uncertain, keep both sides isolated.
+After any new acceptance or external effect, recover forward or reconcile every
+subsequent write and effect before restoring. Keep unsupported databases intact.

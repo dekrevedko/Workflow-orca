@@ -1,18 +1,20 @@
 using System.Data;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using OrcaCore.Abstractions.Providers;
 
 namespace OrcaCore.Providers.SqlServer.Internal;
 
 internal sealed class SqlServerStateDocumentStore
 {
-    internal const string WorkflowStateKey = "workflow";
+    internal WorkflowCatalogIncarnation Incarnation { get; } = new();
     internal const string ResourcePoolStateKey = "resource-pools";
     internal const string ResourceGovernanceStateKey = "resource-governance";
     private const int PayloadFormat = 2;
     private const int StateKeyMaxLength = 128;
-    private const string StateLockPrefix = "orcacore:state:";
     private const string StateTable = "orcacore_provider_state";
+    private const string LockTimeout = "set lock_timeout 5000;";
+    private static readonly TimeSpan OperationBudget = TimeSpan.FromSeconds(10);
     private readonly SemaphoreSlim initializationGate = new(1, 1);
     private readonly SqlServerSchema schemaOwner;
     private readonly string quotedSchema;
@@ -49,13 +51,21 @@ internal sealed class SqlServerStateDocumentStore
                 return;
             }
 
-            await schemaOwner.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            Incarnation.Verify(await schemaOwner.InitializeAsync(cancellationToken).ConfigureAwait(false));
             Volatile.Write(ref initialized, true);
         }
         finally
         {
             initializationGate.Release();
         }
+    }
+
+    internal async Task PinAsync(SqlConnection connection, SqlTransaction transaction, bool exclusive, CancellationToken token)
+    {
+        await SqlServerTransactionLocks.ReserveAsync(connection, transaction, quotedSchema + ".orcacore_execution_store",
+            "admission", "store", token, shared: !exclusive).ConfigureAwait(false);
+        Incarnation.Verify(await SqlServerActivation.RequireAsync(connection, transaction, quotedSchema + ".", token)
+            .ConfigureAwait(false));
     }
 
     internal async Task<TResult> ExecuteAsync<TState, TResult>(
@@ -67,8 +77,7 @@ internal sealed class SqlServerStateDocumentStore
         Func<SqlConnection, SqlTransaction, Task>? validate = null,
         Func<SqlConnection, SqlTransaction, Task>? beforeLock = null,
         Func<SqlConnection, SqlTransaction, TResult, Task>? beforeCommit = null,
-        Func<TResult, bool>? shouldSave = null,
-        bool outboxOnly = false)
+        Func<TResult, bool>? shouldSave = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stateKey);
         ArgumentNullException.ThrowIfNull(restore);
@@ -89,27 +98,24 @@ internal sealed class SqlServerStateDocumentStore
             },
             async transaction =>
             {
-                budget.CancelAfter(TimeSpan.FromSeconds(10));
+                budget.CancelAfter(OperationBudget);
                 await using (var bounds = connection.CreateCommand())
                 {
                     bounds.Transaction = transaction;
-                    bounds.CommandText = "set lock_timeout 5000";
+                    bounds.CommandText = LockTimeout;
                     await bounds.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
                 }
+                await PinAsync(connection, transaction, false, cancellationToken).ConfigureAwait(false);
                 if (beforeLock is not null) await beforeLock(connection, transaction).ConfigureAwait(false);
-                await SqlServerSchema.AcquireTransactionLockAsync(
-                    connection,
-                    transaction,
-                    StateLockPrefix + Schema + ":" + stateKey,
-                    cancellationToken).ConfigureAwait(false);
+                await SqlServerTransactionLocks.ReserveAsync(connection, transaction,
+                    quotedSchema + "." + StateTable, "state", stateKey, cancellationToken).ConfigureAwait(false);
 
                 if (validate is not null) await validate(connection, transaction).ConfigureAwait(false);
                 var payload = await LoadPayloadAsync(
                     connection,
                     transaction,
                     stateKey,
-                    cancellationToken,
-                    outboxOnly).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
                 var state = restore(payload);
                 var result = await operation(state).ConfigureAwait(false);
                 if (beforeCommit is not null) await beforeCommit(connection, transaction, result).ConfigureAwait(false);
@@ -120,8 +126,7 @@ internal sealed class SqlServerStateDocumentStore
                         transaction,
                         stateKey,
                         capture(state),
-                        cancellationToken,
-                        outboxOnly).ConfigureAwait(false);
+                        cancellationToken).ConfigureAwait(false);
                 }
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 return result;
@@ -146,24 +151,28 @@ internal sealed class SqlServerStateDocumentStore
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
         await using var connection = new SqlConnection(ConnectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        return await LoadPayloadAsync(connection, null, stateKey, cancellationToken).ConfigureAwait(false);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        if (stateKey == ResourcePoolStateKey) budget.CancelAfter(OperationBudget);
+        await using var transaction = (SqlTransaction)await connection
+            .BeginTransactionAsync(IsolationLevel.ReadCommitted, budget.Token).ConfigureAwait(false);
+        await PinAsync(connection, transaction, false, budget.Token).ConfigureAwait(false);
+        var payload = await LoadPayloadAsync(connection, transaction, stateKey, budget.Token, readOnly: true).ConfigureAwait(false);
+        await transaction.CommitAsync(budget.Token).ConfigureAwait(false);
+        return payload;
     }
 
-    internal async Task<string?> LoadPayloadAsync(
-        SqlConnection connection,
-        SqlTransaction? transaction,
-        string stateKey,
-        CancellationToken cancellationToken,
-        bool outboxOnly = false)
+    private async Task<string?> LoadPayloadAsync(
+        SqlConnection connection, SqlTransaction transaction, string stateKey,
+        CancellationToken cancellationToken, bool readOnly = false)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        var lockHint = transaction is null ? string.Empty : " with (updlock, holdlock)";
-        var projection = outboxOnly ? "json_query([payload_json], 'strict $.outbox')" : "[payload_json]";
-        command.CommandText = $"select {projection} from {quotedSchema}.[{StateTable}]{lockHint} where [state_key] = @key;";
+        var hint = readOnly ? "readcommitted" : "updlock,holdlock";
+        command.CommandText = LockTimeout +
+            $"select payload_json from {quotedSchema}.[{StateTable}] with ({hint}) where [state_key]=@key;";
         command.Parameters.Add(new SqlParameter("@key", SqlDbType.NVarChar, StateKeyMaxLength) { Value = stateKey });
         // Stream large state documents once. Buffering the entire nvarchar(max) value in
-        // SqlClient can repeatedly process earlier packets while the workflow lock is held.
+        // SqlClient can repeatedly process earlier packets while the document lock is held.
         await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess |
             CommandBehavior.SingleRow, cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ||
@@ -177,21 +186,11 @@ internal sealed class SqlServerStateDocumentStore
         SqlTransaction transaction,
         string stateKey,
         string payload,
-        CancellationToken cancellationToken,
-        bool outboxOnly = false)
+        CancellationToken cancellationToken)
     {
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        // Selection still holds the normal document lock. A filtered claim
-        // writes only the queue it read, leaving all unrelated histories intact.
-        command.CommandText = outboxOnly ? $"""
-            update {quotedSchema}.[{StateTable}]
-            set [state_revision] = [state_revision] + 1,
-                [payload_json] = json_modify([payload_json], 'strict $.outbox', json_query(@payload)),
-                [updated_at] = sysdatetimeoffset()
-            where [state_key] = @key;
-            if @@rowcount <> 1 throw 50001, 'Missing workflow outbox', 1;
-            """ : $"""
+        command.CommandText = $"""
             update {quotedSchema}.[{StateTable}]
             set [state_revision] = [state_revision] + 1,
                 [payload_format] = @format,
