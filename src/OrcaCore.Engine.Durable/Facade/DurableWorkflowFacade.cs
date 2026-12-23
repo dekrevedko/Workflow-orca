@@ -248,6 +248,9 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 new DefinitionHostCompatibilityFailure.MissingDurableResourcePools(missing));
         }
 
+        if (ResourceFailure(runtimeDefinition) is { } resourceFailure)
+            return new WorkflowRegistrationResult<THandle>.HostIncompatible(resourceFailure);
+
         lock (catalogGate)
         {
             EnsureCatalogInstalled();

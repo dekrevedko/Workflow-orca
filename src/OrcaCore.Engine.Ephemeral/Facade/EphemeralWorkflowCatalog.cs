@@ -29,6 +29,9 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry
                         new DefinitionHostCompatibilityFailure.MissingTransientPools(missingPools));
                 }
 
+                if (engine.ResourceFailure(definition.RuntimeDefinition) is { } resourceFailure)
+                    throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.HostCompatibility(resourceFailure);
+
                 var key = new DefinitionKey(definition.DefinitionId, definition.DefinitionVersion);
                 if (registrations.TryGetValue(key, out var existing))
                 {

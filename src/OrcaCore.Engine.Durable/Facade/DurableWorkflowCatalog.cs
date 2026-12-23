@@ -1,4 +1,5 @@
 using OrcaCore.Core.Compilation;
+using OrcaCore.Core.Definitions;
 using OrcaCore.Engine.Durable.Diagnostics;
 
 namespace OrcaCore.Engine.Durable;
@@ -65,6 +66,9 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                         new DefinitionHostCompatibilityFailure.MissingDurableResourcePools(missingPools));
                 }
 
+                if (ResourceFailure(definition.RuntimeDefinition) is { } resourceFailure)
+                    throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.HostCompatibility(resourceFailure);
+
                 var key = new DefinitionKey(definition.DefinitionId, definition.DefinitionVersion);
                 if (registrations.TryGetValue(key, out var existing))
                 {
@@ -113,6 +117,15 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                 definition.Install(this);
             }
         }
+    }
+
+    private static DefinitionHostCompatibilityFailure.ExecutionResources? ResourceFailure(object definition)
+    {
+        var issues = ((WorkflowDefinitionRuntimeMetadata)definition).ResourceSteps
+            .Select(step => step.Policy.Resource!)
+            .Select(binding => new ExecutionResourceIssue(binding.Resource, binding.WorkloadClass,
+                ExecutionResourceIssueReason.UnsupportedProvider)).ToArray();
+        return issues.Length == 0 ? null : new(issues);
     }
 
     private IReadOnlyList<ResourcePoolName> MissingDurablePools(object runtimeDefinition) =>

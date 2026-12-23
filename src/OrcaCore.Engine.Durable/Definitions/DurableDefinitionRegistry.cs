@@ -124,6 +124,8 @@ internal sealed class DurableDefinitionRegistry
 
         var key = new DurableDefinitionKey(definition.DefinitionId, definition.DefinitionVersion);
         var plan = definition.CompiledPlan;
+        if (definition.ResourceSteps.Any())
+            throw new NotSupportedException("Durable execution resources require atomic admission and recoverable parking.");
         string? policy = null;
         if (Contracts is { } contracts)
         {

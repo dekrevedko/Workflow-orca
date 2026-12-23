@@ -13,6 +13,7 @@ internal abstract record WorkflowDefinitionRuntimeMetadata : ICompiledContractSo
     internal abstract TResult Visit<TResult>(IWorkflowDefinitionVisitor<TResult> visitor);
     internal abstract IReadOnlyList<ResourcePoolName> RequiredDurablePools { get; }
 
+    internal abstract IEnumerable<CompiledInstruction> ResourceSteps { get; }
     internal abstract bool ContainsPublish { get; }
     internal abstract WorkflowContractManifest Contracts { get; }
 }
@@ -58,6 +59,9 @@ internal sealed record WorkflowDefinition<TState> : WorkflowDefinitionRuntimeMet
             .SelectMany(instruction => instruction.StaticLeaseRequest!.Requirements)
             .Select(requirement => requirement.Pool)
             .ToArray();
+
+    internal override IEnumerable<CompiledInstruction> ResourceSteps =>
+        CompiledPlan.Instructions.Where(step => step.Policy.Resource is not null);
 
     internal override bool ContainsPublish =>
         CompiledPlan.Instructions.Any(instruction => instruction.Kind == CompiledInstructionKind.Publish);

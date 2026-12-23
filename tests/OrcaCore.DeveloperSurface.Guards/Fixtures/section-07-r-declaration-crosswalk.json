@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 802,
-    "physicalDeclarations": 2755,
-    "activeFiles": 638,
-    "activeDeclarations": 2026,
+    "physicalFiles": 803,
+    "physicalDeclarations": 2766,
+    "activeFiles": 639,
+    "activeDeclarations": 2037,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -1691,7 +1691,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableWorkflowCatalogTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableWorkflowFacadeTests.cs",
@@ -2060,10 +2060,16 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Governance/ExecutionResourceTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "status": "active",
+      "declarations": 9
+    },
+    {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Governance/HostGovernanceExecutionTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Governance/HostGovernanceOptionsTests.cs",

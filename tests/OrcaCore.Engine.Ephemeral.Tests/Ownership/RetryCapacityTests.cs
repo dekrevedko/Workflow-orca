@@ -57,7 +57,7 @@ public sealed class RetryCapacityTests
 
     public static IEnumerable<object[]> GovernedCases()
     {
-        foreach (var capacity in new[] { "pool", "throttle" })
+        foreach (var capacity in new[] { "pool", "throttle", "ordinary" })
         foreach (var delayed in new[] { false, true })
         foreach (var throws in new[] { false, true }) yield return [capacity, delayed, throws];
     }
@@ -383,6 +383,9 @@ public sealed class RetryCapacityTests
     }
     private static EphemeralWorkflowEngineOptions Options(string capacity) => new()
     {
+        ExecutionResources = capacity == "ordinary"
+            ? Hosting.ExecutionResourceCatalog.Create(b => b.For(ExecutionResourceName.Create("db")).OnThisHost().MaxConcurrent(1))
+            : Hosting.ExecutionResourceCatalog.Empty,
         StepThrottles = capacity == "throttle" ? new Dictionary<Type, int> { [typeof(RetryStep)] = 1 } : new Dictionary<Type, int>(),
         TransientPools = capacity == "pool" ? new Dictionary<string, int> { [Pool.Value] = 1 } : new Dictionary<string, int>()
     };
@@ -424,6 +427,7 @@ public sealed class RetryCapacityTests
             {
                 var body = root.Then<RetryStep>().WithRetry(budget, backoff).WithStepTimeout(Attempt);
                 if (capacity == "pool") body = body.WithTransientPool(Pool);
+                if (capacity == "ordinary") body.UsingResource(ExecutionResourceName.Create("db"));
                 definition = body.End(s => s.Value.Value).Build();
             }
             else if (shape == "branch")

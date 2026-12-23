@@ -6,9 +6,11 @@
 
 ## 2. Authoring and policy contracts
 
-- [ ] 2.1 Add failing consumer and fingerprint tests for A, B, both, conflicts, repeated step types, invalid placement, missing configuration, unsupported providers and unsafe combinations. Preserve existing opt-out fingerprints.
+- [x] 2.1 Add failing consumer and fingerprint tests for A, B, both, conflicts, repeated step types, invalid placement, missing configuration, unsupported providers and unsafe combinations. Preserve existing opt-out fingerprints.
 - [ ] 2.2 Implement typed keys, normalized descriptors and role-specific immutable policy catalogs. Exercise dynamic registration, duplicate profiles, readiness, worker capability matching and trim-safe Ephemeral registration.
-- [ ] 2.3 Add deterministic clock tests for total and per-lane limits, bursts, class caps, oldest eligible order and rate-only configurations. Implement the common decision logic and versioned advanced policy interface with stale and fault diagnostics.
+- [x] 2.3 Add deterministic clock tests for total and per-lane limits, bursts, class caps, oldest eligible order and rate-only configurations. Implement the common decision logic and versioned advanced policy interface with stale and fault diagnostics.
+
+The [Stage 2.3 checkpoint](artifacts/stage-23-implementation.md) implements the Ephemeral host and catalog portions of 2.2 and 3.2–3.3. Durable worker matching, activation and cross-engine qualification remain open.
 
 ## 3. Local coordination and execution
 

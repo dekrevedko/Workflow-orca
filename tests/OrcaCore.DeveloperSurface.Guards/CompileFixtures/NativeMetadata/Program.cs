@@ -199,6 +199,28 @@ try
             Check(!JsonSerializer.IsReflectionEnabledByDefault, "negative control disabled reflection JSON");
             Reject<InvalidOperationException>(() => Workflow.Ephemeral<Payload>(DefinitionId.New(), DefinitionVersion.Initial), "AddOrcaCoreEphemeralEngine", "before authoring");
             break;
+        case "execution-resource":
+        {
+            var engine = new ServiceCollection();
+            engine.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions
+            {
+                StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
+                TransientPools = []
+            });
+            WorkflowJsonMetadata.Register<AppContext>();
+            using var host = engine.BuildServiceProvider();
+            var id = DefinitionId.New();
+            EphemeralWorkflowBuilder<Payload, Payload> Start() =>
+                Workflow.Ephemeral<Payload>(id, DefinitionVersion.Initial).Init<Payload>(value => value);
+            var exact = Start().Then<NativeSave>().End().Build();
+            var both = Start().Then<NativeSave>().UsingResource(ExecutionResourceName.Create("orders-db")).End().Build();
+            Check(exact.DefinitionFingerprint.Equals(both.DefinitionFingerprint), "normalized trimmed resource default");
+            var registration = host.GetRequiredService<IWorkflowDefinitionRegistry>().Register(exact);
+            Check(registration is WorkflowRegistrationResult<EphemeralDefinitionHandle<Payload>>.HostIncompatible
+                { Error: DefinitionHostCompatibilityFailure.ExecutionResources { Issues: [{ Reason: ExecutionResourceIssueReason.MissingKey }] } },
+                "exact resource attribute survives trimming");
+            break;
+        }
         case "static-bootstrap":
             System.AppContext.SetSwitch("System.Text.Json.JsonSerializer.IsReflectionEnabledByDefault", false);
             Check(!JsonSerializer.IsReflectionEnabledByDefault, "static bootstrap control disabled reflection JSON");
@@ -307,6 +329,13 @@ public sealed class EnumState { public Mode State { get; set; } }
 public partial class EnumContext : JsonSerializerContext;
 
 public sealed class Payload { public int Value { get; set; } }
+[UsesResource("orders-db")]
+internal sealed class NativeSave : IStep<Payload>
+{
+    public ValueTask<StepResult> ExecuteAsync(StepContext<Payload> context, CancellationToken token) =>
+        ValueTask.FromResult<StepResult>(new StepResult.Completed());
+}
+
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(Payload))]
 [JsonSerializable(typeof(EnumState))]

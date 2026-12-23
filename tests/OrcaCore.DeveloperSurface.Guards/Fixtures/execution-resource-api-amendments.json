@@ -1,0 +1,90 @@
+{
+  "OrcaCore": {
+    "Current": "176d77814b4e9ef17810489df216b4bc3ddc4b614ae396599bba9b78cca2dae9",
+    "Original": "47068afb981f01085c4ac1df6330b070d57e5524b20b17559fb1884409e1e6b2",
+    "Edits": [
+      {
+        "Line": 1388,
+        "Remove": 4,
+        "Previous": []
+      },
+      {
+        "Line": 1090,
+        "Remove": 93,
+        "Previous": []
+      },
+      {
+        "Line": 932,
+        "Remove": 31,
+        "Previous": []
+      },
+      {
+        "Line": 841,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 814,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 798,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 760,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 690,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 661,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 586,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 547,
+        "Remove": 1,
+        "Previous": []
+      },
+      {
+        "Line": 459,
+        "Remove": 13,
+        "Previous": []
+      }
+    ]
+  },
+  "OrcaCore.Durable.Hosting": {
+    "Current": "3c20ac8058cd04082823c73afadd228e396af8ac063509ca21154239efeb8ca5",
+    "Original": "ed2d82e5cbebad611312fdb998b5ef0d29e239d06b1a48b3850938923218500e",
+    "Edits": [
+      {
+        "Line": 14,
+        "Remove": 1,
+        "Previous": []
+      }
+    ]
+  },
+  "OrcaCore.Engine.Ephemeral": {
+    "Current": "44245ec4793f9698a7678c3d9f995428f7ff196082005f94fe5d4b2b63794bd9",
+    "Original": "bd2e70daa1f188110d816ae20f28aea12248af71fc10de426fcc2cc56a330c5e",
+    "Edits": [
+      {
+        "Line": 6,
+        "Remove": 1,
+        "Previous": []
+      }
+    ]
+  }
+}

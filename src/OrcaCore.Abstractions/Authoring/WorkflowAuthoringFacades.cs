@@ -67,6 +67,12 @@ public sealed class EphemeralWorkflowBuilder<TInput, TState>
         return this;
     }
 
+    public EphemeralWorkflowBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<TInput, TState, NoAuthoringValue>(implementation, resource, workloadClass);
+        return this;
+    }
+
     public EphemeralWorkflowBuilder<TInput, TState> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null)
     {
         TypedAuthoringBoundary.Operations.WithRetry<TInput, TState, NoAuthoringValue>(implementation, maxAttempts, fixedDelay);
@@ -222,6 +228,12 @@ public sealed class DurableWorkflowBuilder<TInput, TState>
     public DurableWorkflowBuilder<TInput, TState> Then<TStep>() where TStep : IStep<TState>
     {
         TypedAuthoringBoundary.Operations.Then<TInput, TState, NoAuthoringValue, TStep>(implementation);
+        return this;
+    }
+
+    public DurableWorkflowBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<TInput, TState, NoAuthoringValue>(implementation, resource, workloadClass);
         return this;
     }
 

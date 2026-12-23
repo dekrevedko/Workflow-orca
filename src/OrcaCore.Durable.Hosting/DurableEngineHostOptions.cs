@@ -13,6 +13,9 @@ namespace OrcaCore.Hosting;
 /// </remarks>
 public sealed class DurableEngineHostOptions
 {
+    /// <summary>Gets the immutable ordinary named step policy catalog.</summary>
+    public ExecutionResourceCatalog ExecutionResources { get; init; } = ExecutionResourceCatalog.Empty;
+
     /// <summary>Gets structured execution limits for this host.</summary>
     public StructuredExecutionHostOptions StructuredExecution { get; init; } = null!;
 
@@ -67,6 +70,10 @@ public sealed class DurableEngineHostOptions
 
     internal ValidatedDurableEngineHostOptions ValidateAndCopy()
     {
+        ArgumentNullException.ThrowIfNull(ExecutionResources);
+        // No Durable provider yet certifies atomic admission with recoverable parking.
+        if (ExecutionResources != ExecutionResourceCatalog.Empty)
+            throw new NotSupportedException("Durable execution resources require atomic admission and recoverable parking.");
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(WorkflowEventFailureLimit);
         var grouping = new ContinuationGroupingOptions(ContinuationWorkerConcurrency,
             ContinuationMaxRecordsPerInstance, ContinuationExtraRecordLimit, ContinuationMaxRecordsPerClaim);

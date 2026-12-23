@@ -379,7 +379,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string SemanticAppendixSourceSha256 =
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
-        "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a";
+        "1eb96842c62e5c9adecd96dc3e28687e982b2c04af7b7e4d971aa2c34b03f749";
     private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 89;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
         "e4958f99f1b56886813ca28ef9bbe0edefe8c5a0cc7cf84a4afdf824db60c3d9";

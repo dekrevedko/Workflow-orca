@@ -9,6 +9,12 @@ public sealed class EphemeralBranchBuilder<TState, TResult>
     public EphemeralBranchBuilder<TState, TResult> Then<TStep>() where TStep : IStep<TState> { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult, TStep>(implementation); return this; }
     public EphemeralBranchBuilder<TState, TResult> Then(Func<StepContext<TState>, ValueTask> body) { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult>(implementation, body); return this; }
     public EphemeralBranchBuilder<TState, TResult> Then(Func<StepContext<TState>, CancellationToken, ValueTask> body) { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult>(implementation, body); return this; }
+    public EphemeralBranchBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<NoAuthoringValue, TState, TResult>(implementation, resource, workloadClass);
+        return this;
+    }
+
     public EphemeralBranchBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null) { TypedAuthoringBoundary.Operations.WithRetry<NoAuthoringValue, TState, TResult>(implementation, maxAttempts, fixedDelay); return this; }
     public EphemeralBranchBuilder<TState, TResult> WithStepTimeout(TimeSpan timeout) { TypedAuthoringBoundary.Operations.WithStepTimeout<NoAuthoringValue, TState, TResult>(implementation, timeout); return this; }
     public EphemeralBranchBuilder<TState, TResult> WithTransientPool(TransientPoolName pool) { TypedAuthoringBoundary.Operations.WithTransientPool<NoAuthoringValue, TState, TResult>(implementation, pool); return this; }
@@ -28,6 +34,12 @@ public sealed class EphemeralItemBuilder<TState, TResult>
     public EphemeralItemBuilder<TState, TResult> Then<TStep>() where TStep : IStep<TState> { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult, TStep>(implementation); return this; }
     public EphemeralItemBuilder<TState, TResult> Then(Func<StepContext<TState>, ValueTask> body) { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult>(implementation, body); return this; }
     public EphemeralItemBuilder<TState, TResult> Then(Func<StepContext<TState>, CancellationToken, ValueTask> body) { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult>(implementation, body); return this; }
+    public EphemeralItemBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<NoAuthoringValue, TState, TResult>(implementation, resource, workloadClass);
+        return this;
+    }
+
     public EphemeralItemBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null) { TypedAuthoringBoundary.Operations.WithRetry<NoAuthoringValue, TState, TResult>(implementation, maxAttempts, fixedDelay); return this; }
     public EphemeralItemBuilder<TState, TResult> WithStepTimeout(TimeSpan timeout) { TypedAuthoringBoundary.Operations.WithStepTimeout<NoAuthoringValue, TState, TResult>(implementation, timeout); return this; }
     public EphemeralItemBuilder<TState, TResult> WithTransientPool(TransientPoolName pool) { TypedAuthoringBoundary.Operations.WithTransientPool<NoAuthoringValue, TState, TResult>(implementation, pool); return this; }
@@ -45,6 +57,12 @@ public sealed class DurableBranchBuilder<TState, TResult>
     private readonly AuthoringKernelHandle implementation;
     internal DurableBranchBuilder(AuthoringKernelHandle implementation) => this.implementation = implementation;
     public DurableBranchBuilder<TState, TResult> Then<TStep>() where TStep : IStep<TState> { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult, TStep>(implementation); return this; }
+    public DurableBranchBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<NoAuthoringValue, TState, TResult>(implementation, resource, workloadClass);
+        return this;
+    }
+
     public DurableBranchBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null) { TypedAuthoringBoundary.Operations.WithRetry<NoAuthoringValue, TState, TResult>(implementation, maxAttempts, fixedDelay); return this; }
     public DurableBranchBuilder<TState, TResult> WithStepTimeout(TimeSpan timeout) { TypedAuthoringBoundary.Operations.WithStepTimeout<NoAuthoringValue, TState, TResult>(implementation, timeout); return this; }
     public DurableBranchBuilder<TState, TResult> If(Func<ReadOnlyStateSnapshot<TState>, bool> condition, Action<DurableBranchBuilder<TState, TResult>> then, Action<DurableBranchBuilder<TState, TResult>>? otherwise = null) { TypedAuthoringBoundary.Operations.If<NoAuthoringValue, TState, TResult>(implementation, condition, nested => then(new(nested)), otherwise is null ? null : nested => otherwise(new(nested))); return this; }
@@ -65,6 +83,12 @@ public sealed class DurableItemBuilder<TState, TResult>
     private readonly AuthoringKernelHandle implementation;
     internal DurableItemBuilder(AuthoringKernelHandle implementation) => this.implementation = implementation;
     public DurableItemBuilder<TState, TResult> Then<TStep>() where TStep : IStep<TState> { TypedAuthoringBoundary.Operations.Then<NoAuthoringValue, TState, TResult, TStep>(implementation); return this; }
+    public DurableItemBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<NoAuthoringValue, TState, TResult>(implementation, resource, workloadClass);
+        return this;
+    }
+
     public DurableItemBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null) { TypedAuthoringBoundary.Operations.WithRetry<NoAuthoringValue, TState, TResult>(implementation, maxAttempts, fixedDelay); return this; }
     public DurableItemBuilder<TState, TResult> WithStepTimeout(TimeSpan timeout) { TypedAuthoringBoundary.Operations.WithStepTimeout<NoAuthoringValue, TState, TResult>(implementation, timeout); return this; }
     public DurableItemBuilder<TState, TResult> If(Func<ReadOnlyStateSnapshot<TState>, bool> condition, Action<DurableItemBuilder<TState, TResult>> then, Action<DurableItemBuilder<TState, TResult>>? otherwise = null) { TypedAuthoringBoundary.Operations.If<NoAuthoringValue, TState, TResult>(implementation, condition, nested => then(new(nested)), otherwise is null ? null : nested => otherwise(new(nested))); return this; }

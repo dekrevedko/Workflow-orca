@@ -89,8 +89,18 @@ public sealed partial class OpenSpecCorpusGuards
         return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
     });
 
+    private static readonly Lazy<Dictionary<string, EventApiAmendment>> ExecutionResourceApiAmendments = new(() =>
+    {
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(),
+            "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/execution-resource-api-amendments.json")));
+        Sha256(text).Should().Be("0164ac56d6f5b51350f5af9339d32f707e74f07a9a9800b4b31b82291c51ab83");
+        return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
+    });
+
     private static string BeforeEventContractApi(string assembly, string current)
     {
+        if (ExecutionResourceApiAmendments.Value.TryGetValue(assembly, out var resources))
+            current = RestoreApiPredecessor(assembly, current, resources);
         // Restore the exact predecessor of the operating policy declarations before checking earlier snapshots.
         if (assembly == "OrcaCore.Durable.Hosting")
             current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(

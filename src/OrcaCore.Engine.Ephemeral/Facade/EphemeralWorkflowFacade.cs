@@ -162,6 +162,9 @@ internal sealed partial class EphemeralWorkflowDefinitionRegistry : IWorkflowDef
                 new DefinitionHostCompatibilityFailure.MissingTransientPools(missingPools));
         }
 
+        if (engine.ResourceFailure(runtimeDefinition) is { } resourceFailure)
+            return new WorkflowRegistrationResult<THandle>.HostIncompatible(resourceFailure);
+
         lock (gate)
         {
             using var registrationOwnership = engine.HostLifetime.AdmitStart();

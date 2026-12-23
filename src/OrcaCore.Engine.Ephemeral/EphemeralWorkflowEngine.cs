@@ -130,7 +130,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
         retention = new EphemeralRetentionCoordinator(timeProvider, options.TerminalRetention, HostLifetime);
         Subscriptions = new(this, timeProvider);
         executionLane.HostLifetime = HostLifetime;
-        governance = new ResourceGovernanceCoordinator(options);
+        governance = new ResourceGovernanceCoordinator(options, timeProvider);
         timerService = new EphemeralTimerService(timeProvider);
         timerService.HostLifetime = HostLifetime;
         yieldContinuationScheduler = new YieldContinuationScheduler(executionLane);
@@ -289,6 +289,26 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
                 "HostIncompatible.MissingTransientPools: " +
                 string.Join(", ", missingTransientPools.Select(pool => pool.Value)));
         }
+        if (ResourceFailure(definition) is { } failure)
+            throw global::OrcaCore.Engine.Ephemeral.Internal.EphemeralContractAdapter.HostCompatibility(failure);
+    }
+
+    internal DefinitionHostCompatibilityFailure.ExecutionResources? ResourceFailure(object definition)
+    {
+        List<ExecutionResourceIssue>? issues = null;
+        foreach (var step in ((WorkflowDefinitionRuntimeMetadata)definition).ResourceSteps)
+        {
+            var binding = step.Policy.Resource!;
+            void Add(ExecutionResourceIssueReason reason) =>
+                (issues ??= []).Add(new(binding.Resource, binding.WorkloadClass, reason));
+            if (!options.ExecutionResources.Profiles.TryGetValue(binding.Resource, out var profile))
+                Add(ExecutionResourceIssueReason.MissingKey);
+            else if (binding.WorkloadClass is { } key && !profile.Classes.ContainsKey(key))
+                Add(ExecutionResourceIssueReason.UnknownClass);
+            if (step.StepType is { } type && options.StepThrottles.ContainsKey(type))
+                Add(ExecutionResourceIssueReason.LegacyThrottleConflict);
+        }
+        return issues is null ? null : new(issues);
     }
 
     internal IReadOnlyList<TransientPoolName> PreflightDefinition<TState>(
