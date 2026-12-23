@@ -139,3 +139,7 @@ Approve numbered and capability changes before implementation. Add a distinct ve
 Retain both declarations, local and distributed limits, execution-linked renewal and mandatory parking. The coordinator counts authorized starts, including retries. It cannot enforce a precise SQL transaction or connection limit. Choose split steps when only the save needs capacity. C and predictive selection remain separately owned. Keep the [Stage 1 negative control](../../../tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.Quarantine.cs) in every qualification run.
 
 The design review found a split attempt/dispatch transaction, live physical observations after stop, and a risk of locking unrelated cold keys. Decisions 3–5 and the [provider handoff](artifacts/provider-integration.md) specify the required changes and tests. Before source work, review the new compatibility payload, exact protocol and lock-order contract, freeze the provider measurement budgets, and synchronize only approved requirements. This review grants no implementation or release approval.
+
+## Stage 2.3 contract clarification
+
+The [contract review](artifacts/stage-23-contract.md) resolves class declaration, local uncertainty, policy expiry and scope of activation. It takes precedence over the earlier sketches for those details.

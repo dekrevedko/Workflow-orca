@@ -91,7 +91,16 @@ otherwise
     Eligible(1 second)
 ```
 
-Register the policy as `claims-priority/v1` with a four-slot ceiling. Release a slot with both classes queued, cancel the urgent claimant before it enters and verify the standard request wakes. Keep urgent demand high in a second run. Once the oldest standard request has waited five seconds it regains normal queue priority. Require the same policy version on all participants. Race the decision against a changed revision, then inject a policy exception. Check re-evaluation, diagnostics, bounded recovery and zero extra charges. No application code runs under provider locks.
+Declare both classes without imposing additional ceilings. The configuration digest identifies the agreed policy inputs, including its five-second threshold.
+
+```csharp
+var claims = resources.For(Resources.Claims).OnThisHost().MaxConcurrent(4);
+claims.ForClass("standard");
+claims.ForClass("urgent");
+claims.WithPolicy("claims-priority", 1, configurationDigest, policy);
+```
+
+Release a slot with both classes queued, cancel the urgent claimant before it enters and verify the standard request wakes. Keep urgent demand high in a second run. Once the oldest standard request has waited five seconds it regains normal queue priority. Require the same policy version on all participants. Race the decision against a changed revision, then inject a policy exception. Check re-evaluation, diagnostics, bounded recovery and zero extra charges. No application code runs under provider locks.
 
 ### 7. When ordinary admission is insufficient
 

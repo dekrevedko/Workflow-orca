@@ -52,7 +52,11 @@ Run these controls independently. Record the revision, exact test, provider, see
 
 At `d2affd49` the combined Release run passed 33 of 34 PostgreSQL integration cases. The two-host negative regression and unattended bank both passed. The three-host `VerifiedStopRecoveryDrainsAllFourProtectedPostingWaves` failed once at [the confirmation assertion](../../../../tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.cs#L847) after observing a quarantined token and a settled ledger. Three unchanged isolated runs passed. The independent PostgreSQL envelope cancellation test also passed four runs. These runs exercise existing behavior only.
 
-Keep **verified stop unresolved**. [Recovery](../../../../src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs) can report `TokenNotFound` for multiple outcomes, including earlier normal release, a missing checkpoint target or a provider response. The assertion did not capture the winning transition. Compare the enumerated checkpoint version with the later lookup, holder and evidence under a controlled interleaving. Require the original confirmation result, all eight exact retried tokens, released checkpoints and full drain. Never accept `TokenNotFound` as a substitute. No ordinary implementation was active in this run.
+### Verified-stop follow-up before Stage 2.3
+
+The [controlled confirmation race](../../../../tests/OrcaCore.ProviderCertification/ResourceConfirmationLiveCertification.cs#L116) reproduced a false `TokenNotFound` on InMemory, PostgreSQL and SQL Server. After a checkpoint read, the parent advanced from version 8 to 13 with both original tickets still quarantined. At `d0718e29` a strictly newer protected head restarts the bounded confirmation decision. Same-version corruption and missing proof still block release. The original wave failure lacked the trace to attribute that particular invocation to one return path.
+
+The same 34 recovery cases passed after the fix. At `b158355e` the four-wave workload and mandatory negative control passed together. The clean R06 lane passed ten schedules on each provider and six process scenarios. Retain the original eight-token assertion, released checkpoints and complete drain. Never accept `TokenNotFound` as success. This evidence covers existing protected recovery only.
 
 ### Additional workloads
 
