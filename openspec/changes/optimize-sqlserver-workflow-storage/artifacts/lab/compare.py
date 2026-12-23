@@ -3,7 +3,8 @@ from pathlib import Path
 import sys
 
 base = Path(__file__).resolve().parents[1]
-stock = json.loads((base / "stock.json").read_text())
+control = sys.argv[2] if len(sys.argv)>2 else "stock"
+stock = json.loads((base / (control + ".json")).read_text())
 candidate = json.loads((base / (sys.argv[1] + ".json")).read_text())
 assert len(stock) == 8 and stock.keys() == candidate.keys()
 

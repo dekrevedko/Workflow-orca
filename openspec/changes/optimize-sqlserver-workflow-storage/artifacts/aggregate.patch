@@ -1,0 +1,88 @@
+diff --git a/src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs b/src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs
+index 7d6424d6..41ea4fa1 100644
+--- a/src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs
++++ b/src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs
+@@ -110,27 +110,49 @@ internal sealed class RelationalInstanceAuthority(
+     internal async ValueTask<(InstanceAuthority Row, DateTimeOffset Now)> LockAsync(
+         DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token)
+     {
+-        if (!postgres)
++        bool created = false;
++        if (postgres)
++        {
++            var claim = $"insert into {table} (instance_id) values (@id) on conflict do nothing returning 1";
++            await using var insert = Command(connection, transaction, claim, ("id", instance));
++            created = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) is 1;
++        }
++        else
+         {
+             await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
+-            await SqlServerTransactionLocks.ReserveAsync(connection, transaction, store, "aggregate",
+-                instance.ToString("D"), token).ConfigureAwait(false);
+         }
+-        // The aggregate reservation covers absence as well as presence. A serializable
+-        // range lock here would couple distinct new streams sharing an empty index gap.
+-        var claim = postgres
+-            ? $"insert into {table} (instance_id) values (@id) on conflict do nothing returning 1"
+-            : $"if not exists (select 1 from {table} with (readcommittedlock,forceseek) where instance_id=@id) " +
+-              $"begin insert into {table} (instance_id) values (@id); select 1; end";
+-        bool created;
+-        await using (var insert = Command(connection, transaction, claim, ("id", instance)))
+-            created = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) is 1;
+-        var source = postgres ? table : table + " with (updlock,holdlock,forceseek)";
+-        var sql = $"select payload, (select incarnation from {store} where protocol=2) from {source} where instance_id=@id" +
+-                  (postgres ? " for update" : "");
++
++        DbCommand ReadLocked()
++        {
++            var columns = $"select payload, (select incarnation from {store} where protocol=2)";
++            if (postgres)
++                return Command(connection, transaction, $"{columns} from {table} where instance_id=@id for update",
++                    ("id", instance));
++
++            var command = SqlServerTransactionLocks.Reservation(connection, transaction, store,
++                "aggregate", instance.ToString("D"));
++            command.CommandTimeout = 5;
++            var id = command.CreateParameter();
++            id.ParameterName = "id";
++            id.DbType = DbType.Guid;
++            id.Value = instance;
++            command.Parameters.Add(id);
++            command.CommandText += $"""
++                ;
++                declare @created bit = 0;
++                if not exists (select 1 from {table} with (readcommittedlock,forceseek) where instance_id=@id)
++                begin
++                    insert into {table} (instance_id) values (@id);
++                    set @created=1;
++                end;
++                {columns}, @created from {table} with (updlock,holdlock,forceseek) where instance_id=@id;
++                """;
++            return command;
++        }
++
+         InstanceAuthority row;
+         bool initialize;
+-        await using (var read = Command(connection, transaction, sql, ("id", instance)))
++        await using (var read = ReadLocked())
+         await using (var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false))
+         {
+             if (!await reader.ReadAsync(token).ConfigureAwait(false))
+@@ -138,6 +160,7 @@ internal sealed class RelationalInstanceAuthority(
+             if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
+             var incarnation = reader.GetGuid(1);
+             pinned?.Verify(incarnation);
++            if (!postgres) created = reader.GetBoolean(2);
+             initialize = reader.IsDBNull(0);
+             if (initialize && !created)
+                 throw new InvalidDataException("Existing execution authority has no persisted payload.");
+@@ -147,6 +170,9 @@ internal sealed class RelationalInstanceAuthority(
+                   ?? throw new InvalidDataException("Invalid execution authority.");
+             if (row.Store != incarnation || row.Instance != instance)
+                 throw new InvalidDataException("Wrong execution store incarnation or workflow stream.");
++            if (!postgres && (await reader.ReadAsync(token).ConfigureAwait(false) ||
++                              await reader.NextResultAsync(token).ConfigureAwait(false)))
++                throw new InvalidDataException("Unexpected authority result.");
+         }
+         // Even a rejected cold governance proposal can commit the lock row
+         // without validating its fence. Keep this inert epoch-zero row restorable.
