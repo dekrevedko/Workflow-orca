@@ -79,7 +79,7 @@ internal sealed class SqlServerTransactionBarrier(string connectionString, strin
                         if (await reader.ReadAsync(deadline.Token))
                             return (reader.GetInt16(0), reader.GetString(1));
                     }
-                    await Task.Delay(10, deadline.Token);
+                    await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, deadline.Token);
                 }
                 await operation;
                 return (0, null);

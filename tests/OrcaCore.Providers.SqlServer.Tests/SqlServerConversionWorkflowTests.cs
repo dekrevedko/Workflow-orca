@@ -166,6 +166,7 @@ public sealed class SqlServerConversionWorkflowTests(SqlServerContainerFixture d
     [InlineData("update {0}orcacore_acceptance set high_water=high_water+1")]
     [InlineData("delete from {0}orcacore_workflow_records where family='projection'")]
     [InlineData("insert {0}orcacore_subscription_members(instance_id,ordinal,event_name,version,lookup_digest) values(newid(),1,N'extra',1,0x00)")]
+    [Trait("AC", "AC-695")]
     public async Task IndependentReadbackDetectsEvenConsistentLookingDamage(string mutation)
     {
         var token = TestContext.Current.CancellationToken;

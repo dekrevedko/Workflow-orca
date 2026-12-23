@@ -117,6 +117,7 @@ public sealed partial class SqlServerConversionAuthorityTests(SqlServerContainer
     [InlineData("missing-head")]
     [InlineData("missing-wake")]
     [InlineData("changed-retirement")]
+    [Trait("AC", "AC-695")]
     public async Task Rotation_RequiresExactProofAndRetiresCallbacksAndLeases(string scenario)
     {
         var token = TestContext.Current.CancellationToken;

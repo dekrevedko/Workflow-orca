@@ -75,6 +75,7 @@ public sealed class SqlServerSchemaTests(SqlServerContainerFixture database)
     }
 
     [Fact]
+    [Trait("AC", "AC-695")]
     public async Task RecognizedPredecessorJournal_CannotBootstrapOverExistingData()
     {
         var schema = SqlServerContainerFixture.CreateSchemaName();

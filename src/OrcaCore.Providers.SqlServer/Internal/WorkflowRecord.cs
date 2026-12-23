@@ -100,8 +100,8 @@ internal sealed record WorkflowRecord(
         private readonly List<string> dispatch = [];
         internal void Remember(object row, string key) => keys.Add(row, key);
         internal void RememberDispatch(string key) => dispatch.Add(key);
-        internal string Dispatch(int index) => index < dispatch.Count ? dispatch[index] : Guid.NewGuid().ToString("D");
-        internal string For(object row) => keys.TryGetValue(row, out var key) ? key : Guid.NewGuid().ToString("D");
+        internal string Dispatch(int index) => index < dispatch.Count ? dispatch[index] : Guid.CreateVersion7().ToString("D");
+        internal string For(object row) => keys.TryGetValue(row, out var key) ? key : Guid.CreateVersion7().ToString("D");
     }
 
     internal static StateSnapshot Decode(IReadOnlyList<WorkflowRecord> rows, long highWater, OrderedKeys ordered,

@@ -28,6 +28,7 @@ public sealed class SqlServerStorageReservationTests(SqlServerContainerFixture d
     }
 
     [Fact]
+    [Trait("AC", "AC-698")]
     public async Task AggregateReservation_AliasesContendButIndependentSchemasAndKeysProgress()
     {
         var token = TestContext.Current.CancellationToken;
@@ -52,6 +53,7 @@ public sealed class SqlServerStorageReservationTests(SqlServerContainerFixture d
     }
 
     [Fact]
+    [Trait("AC", "AC-698")]
     public async Task OpenAuthorityAndCatalog_RejectDamagedActivation()
     {
         var token = TestContext.Current.CancellationToken;

@@ -32,7 +32,12 @@ public static class StartProbe
         }
         var cmd=obj as DbCommand;
         var tag=cmd?.Parameters.Contains("@purpose")==true?cmd.Parameters["@purpose"].Value?.ToString():"";
-        if(cmd!=null && cmd.Parameters.Contains("@changes"))tag+=$" bytes={((string)cmd.Parameters["@changes"].Value!).Length*2}";
+        if(cmd!=null && cmd.Parameters.Contains("@changes")){
+            var bytes=cmd.Parameters["@changes"].Value switch{
+                string text=>text.Length*2, byte[] blob=>blob.Length, _=>-1
+            };
+            tag+=$" bytes={bytes}";
+        }
         sink($"{Path.GetFileName(f)}:{n} {op} {tag}",cmd?.CommandText??"",took);
     }
 }

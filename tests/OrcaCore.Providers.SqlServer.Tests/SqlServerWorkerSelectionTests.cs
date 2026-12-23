@@ -22,6 +22,61 @@ public sealed class SqlServerWorkerSelectionTests(SqlServerContainerFixture data
         .AddOrcaCoreSqlServerDurableProvider(new(database.ConnectionString, schema)).BuildServiceProvider();
 
     [Fact]
+    [Trait("AC", "AC-698")]
+    public async Task EmptyPollAfterFirstSettlementDoesNotProveThatTheStreamIsDrained()
+    {
+        const string execution = "orders/v1";
+        var token = TestContext.Current.CancellationToken;
+        var id = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        static OutboxWrite Wake() => new(OutboxRecordId.New(), OutboxKinds.Continue, [1]);
+        var batch = GroupedContinuationProbe.Batch(id, execution, Wake(), Wake());
+        var hidden = batch.OutboxRecords[1].OutboxRecordId;
+        int attempt;
+        await using (var root = Build())
+        {
+            var events = root.GetRequiredService<IWorkflowEventStore>();
+            Assert.True((await events.AppendAsync(batch, token)).IsSuccess);
+            var store = root.GetRequiredService<IWorkflowOutboxStore>();
+            var request = GroupedContinuationProbe.Request(root, execution, 1, 0, 1, 1);
+            var first = Assert.Single(await store.ClaimAsync(request, token));
+            Assert.Equal(batch.OutboxRecords[0].OutboxRecordId, first.OutboxRecordId);
+            Assert.True(await store.MarkAsync(first.OutboxRecordId, first.DispatchAttempt, OutboxRecordState.Dispatched, token));
+
+            // All observed records have settled. One empty read can still hide
+            // another committed continuation on this same stream.
+            await using var connection = new SqlConnection(database.ConnectionString);
+            await connection.OpenAsync(token);
+            await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(token);
+            await using var hold = new SqlCommand(
+                $"select payload from [{schema}].[orcacore_instance_authority] " +
+                "with (xlock, rowlock, forceseek) where instance_id = @id", connection, tx);
+            hold.Parameters.AddWithValue("@id", id.Value);
+            Assert.NotNull(await hold.ExecuteScalarAsync(token));
+            Assert.Empty(await store.ClaimAsync(request, token));
+            await tx.RollbackAsync(token);
+
+            var late = Assert.Single(await store.ClaimAsync(request, token));
+            Assert.Equal(hidden, late.OutboxRecordId);
+            attempt = late.DispatchAttempt;
+            Assert.Equal(1, attempt);
+            // Model the release a stopping host performs before admission.
+            Assert.True(await store.ReleaseAsync(hidden, attempt, token));
+        }
+
+        await using var successor = Build();
+        var recovered = successor.GetRequiredService<IWorkflowOutboxStore>();
+        Assert.Equal(OutboxRecordState.Retryable, (await recovered.GetStateAsync(hidden, token)).Value);
+        var poll = GroupedContinuationProbe.Request(successor, execution, 1, 0, 1, 1);
+        var retry = Assert.Single(await recovered.ClaimAsync(poll, token));
+        Assert.Equal(hidden, retry.OutboxRecordId);
+        Assert.Equal(attempt + 1, retry.DispatchAttempt);
+        Assert.False(await recovered.MarkAsync(hidden, attempt, OutboxRecordState.Dispatched, token));
+        Assert.True(await recovered.MarkAsync(hidden, retry.DispatchAttempt, OutboxRecordState.Dispatched, token));
+        Assert.Empty(await recovered.ClaimAsync(poll, token));
+        Assert.Equal(OutboxRecordState.Dispatched, (await recovered.GetStateAsync(hidden, token)).Value);
+    }
+
+    [Fact]
     public async Task ConcurrentBatchesKeepEachIssuedTurnAndPreserveSiblingOrder()
     {
         var token = TestContext.Current.CancellationToken;

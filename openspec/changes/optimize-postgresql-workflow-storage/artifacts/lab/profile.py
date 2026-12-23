@@ -5,14 +5,17 @@ base=Path(__file__).resolve().parent
 os.environ.update(DOTNET_PROCESSOR_COUNT="3",MSBUILDDISABLENODEREUSE="1",PYTHONDONTWRITEBYTECODE="1",TEMP=r"C:\codex_scratch\tmp",TMP=r"C:\codex_scratch\tmp",TMPDIR=r"C:\codex_scratch\tmp")
 sys.path.insert(0,str(Path.cwd()/'openspec/changes/isolate-workflow-storage-contention/artifacts/lab'))
 from candidate_storage import export,cmd,IMAGES,digest
-rev=cmd('git','rev-parse','80b9f231^{commit}')
+revision=os.environ.get('STORAGE_BASELINE','80b9f231')
+rev=cmd('git','rev-parse','--verify','--end-of-options',revision+'^{commit}')
 dest=Path(sys.argv[1]).resolve()
 provider=sys.argv[2]
 variant=sys.argv[3] if len(sys.argv)>3 else "stock"
 image,image_id=IMAGES[provider]
 assert cmd("docker","image","inspect",image,"--format","{{.Id}}")=="sha256:"+image_id
 os.environ["SIZE"]="12"
+if dest.is_relative_to(Path.cwd().resolve()):raise ValueError("Choose an external output directory")
 dest.mkdir()
+(dest/"revision.txt").write_text(rev+"\n",newline="\n")
 export(dest,rev,False)
 lab=dest/'StorageLab'
 prog=lab/'StorageLab.cs'
