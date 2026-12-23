@@ -5,8 +5,8 @@
 
 ## 2. Reproduce behavior
 
-- [ ] 2.1 Freeze real SQL Server workloads, role and isolation coverage, exact builds, supported modes, measurement budgets, quantitative promotion rules and adverse controls. Account independently for commands, trips, transaction boundaries and log waits.
-- [ ] 2.2 Reproduce or bound the post-drain failure, catalog timeout and skewed queue failure separately using stock and instrumented runs. Add barriers for absent identities, held locks, aborts, clock rollback, store rotation, reconnect and unknown outcomes. Check persisted state after stop and reopen. Review and checkpoint.
+- [x] 2.1 Freeze real SQL Server workloads, role and isolation coverage, exact builds, supported modes, measurement budgets, quantitative promotion rules and adverse controls. Account independently for commands, trips, transaction boundaries and log waits.
+- [x] 2.2 Reproduce or bound the post-drain failure, catalog timeout and skewed queue failure separately using stock and instrumented runs. Add barriers for absent identities, held locks, aborts, clock rollback, store rotation, reconnect and unknown outcomes. Check persisted state after stop and reopen. Review and checkpoint.
 
 ## 3. Reduce commands safely
 

@@ -1,0 +1,15 @@
+# SQL Server lock and timing inventory
+
+Reference e5b6bb573325512fc9ef0d066fc0a5695854b8be. Apply the [control matrix](controls.md) and [predeclared limits](protocol.md). A shared transaction does not imply a shared command deadline.
+
+| Operation | Lifetime and failure contract |
+|---|---|
+| [Transaction locks](../../../../src/OrcaCore.Provider.Abstractions/SqlServerTransactionLocks.cs) | Resolve the actual table object ID per database. Preserve purpose, key, binary resource and shared or exclusive mode. Single reservation inherits driver command timeout. Transaction-owned application lock timeout 5,000 ms. Missing object or negative result throws 51000 before guarded work. Preserve native cancellation, timeout and victim diagnostics. Multi-key cursor follows caller order. |
+| [Activation](../../../../src/OrcaCore.Provider.Abstractions/SqlServerActivation.cs) | Separate five-second scalar after reservation. HOLDLOCK plus location, metadata, journal, protocol and seal checks. Require a nonempty GUID and compare the expected incarnation on every path. Backup copies use their existing, narrower policy. |
+| [Catalog](../../../../src/OrcaCore.Provider.Abstractions/WorkflowContractCatalog.cs) | Sync transaction pins before initialization and reads. Async writes use their supplied transaction and cancellation. No synchronous token or inherited ten-second workflow budget. No pin reuse across pool checkout. |
+| [Workflow](../../../../src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.Transactions.cs) | READ COMMITTED, five-second session lock setting. Linked ten-second operation budget starts once after transaction begins, survives routing rediscovery. Keep existing rollback, disposal, ambiguous commit reconciliation and original final observation point. No callbacks across transactions. |
+| [Documents](../../../../src/OrcaCore.Providers.SqlServer/Internal/SqlServerStateDocumentStore.cs) | Shared admission for ordinary access. Preserve exclusive maintenance, pool update and per-call budget boundaries. Recheck incarnation before using results. |
+| [Authority](../../../../src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs) | Store pin then aggregate reservation. Five seconds per guarded initialization, locked read, database clock and save command. Preserve absence, null versus corruption, exact instance, database time after waits, monotonic floors, control and stale observation even when rejected. Save exactly one row. |
+| [DAG](../../../../src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs) | Retain separate DAG pin, identity exclusion and transaction. Do not infer workflow authorization from DAG reads. Conversion and repair do not participate in optimization. |
+
+A combined command cannot simply inherit either constituent timeout. Five seconds for a whole batch can mask a native application-lock result at the boundary or shorten the second phase. A longer timeout can weaken activation. Measurements on unblocked sessions alone cannot resolve this incompatibility. Never retry part of an interrupted batch or keep a partially checked row for later use.

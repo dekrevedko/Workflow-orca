@@ -1,0 +1,20 @@
+{
+  "revision": "e5b6bb573325512fc9ef0d066fc0a5695854b8be",
+  "gitTree": "b5f8446b9e83e454d47205aa1ed8db33d34e9223",
+  "source": "git-archive",
+  "overlay": {},
+  "hashes": {
+    "codec": "42793a5239dabc820aea941659452ac8b4d525aed2d354eedf9996aec8818fa6",
+    "StorageLab.cs": "c51a3bd79f97e527f1a2eb938371fd9ef4a87574c53ce82ee61d4bd2ffd800cb",
+    "StorageLab.csproj": "fe66b43ee6268966a07788099b0d9fb435b84d99a179813519ebe3e29522f478",
+    "StoragePressure.cs": "3f87b7ba73134d331d0a4d00251cd7ef138312c06d4a6c979866dcbd9080e3a1"
+  },
+  "runner": "35636c83217c434d48441b05c191ca81baead9b7c846d29092beac2780c7cff7",
+  "image": "mcr.microsoft.com/mssql/server:2022-latest",
+  "imageId": "sha256:e07b9699a2b749969f19d86563ceeea22bd3a69f7f1db85a8d1ac4bdaf0c6f56",
+  "sdk": "10.0.403",
+  "processors": 3,
+  "provider": "SqlServer",
+  "suite": "all",
+  "smoke": false
+}
