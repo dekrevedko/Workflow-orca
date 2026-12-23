@@ -728,7 +728,14 @@ The Durable host SHALL pass the relevant batch ceiling and lease on each new cla
 
 ### Requirement: Server workflow writes isolate unrelated instances
 
-PostgreSQL and experimental SQL Server SHALL protect exactly the applicable business decisions on ordinary workflow starts and appends without a schema-wide workflow serialization point or reconstruction or replacement of unrelated workflow histories. They SHALL protect distinct absent and installed wait registrations with a shared identity pin and ordered key-specific exclusion across binding and installation. They SHALL retain the existing catalog, ordering, execution authority, provider-time, expected-version, control, receipt and atomic write-set requirements. Discovery SHALL confer no mutation authority. Writers SHALL restart on dependency drift in the prescribed lock order. InMemory SHALL preserve the same outcomes within one shared development store.
+PostgreSQL and experimental SQL Server SHALL protect exactly the applicable business decisions on ordinary workflow starts and appends without a schema-wide workflow serialization point or reconstruction or replacement of unrelated workflow histories.
+
+#### Scenario: Concurrent writers discover a changed dependency
+
+- **WHEN** certifying an ordinary start or append against a concurrent binding, control change or takeover
+- **THEN** check exclusion, restart and atomic settlement on every applicable provider
+
+They SHALL protect distinct absent and installed wait registrations with a shared identity pin and ordered key-specific exclusion across binding and installation. They SHALL retain the existing catalog, ordering, execution authority, provider-time, expected-version, control, receipt and atomic write-set requirements. Discovery SHALL confer no mutation authority. Writers SHALL restart on dependency drift in the prescribed lock order. InMemory SHALL preserve the same outcomes within one shared development store.
 
 #### Scenario: A new unrelated stream can progress
 
@@ -757,7 +764,14 @@ PostgreSQL and experimental SQL Server SHALL protect exactly the applicable busi
 
 ### Requirement: Indexed work selection preserves delivery boundaries
 
-The two server providers SHALL discover workflow work using indexed eligibility metadata without materializing unrelated stream histories. They SHALL retain atomic eligibility, stream exclusion, fair grouped limits, lane separation, durable wakes, attempt-specific conditional disposition, generation fencing, and recovery. They SHALL coordinate exclusion across every compatible selector including mixed, direct and legacy callers, rank actual heads before skipping rows, and recheck lease time after waits. A selector guard SHALL NOT require ordinary writers on independent streams to enter the same global critical section. An operation that changes recovery evidence SHALL commit the entire required decision even when it returns no work.
+The two server providers SHALL discover workflow work using indexed eligibility metadata without materializing unrelated stream histories. They SHALL retain atomic eligibility, stream exclusion, fair grouped limits, lane separation, durable wakes, attempt-specific conditional disposition, generation fencing, and recovery.
+
+#### Scenario: Concurrent selectors encounter the same work
+
+- **WHEN** checking discovery and disposition with competing selectors or writers
+- **THEN** verify the following conditions on both server providers, including empty returns
+
+They SHALL coordinate exclusion across every compatible selector including mixed, direct and legacy callers, rank actual heads before skipping rows, and recheck lease time after waits. A selector guard SHALL NOT require ordinary writers on independent streams to enter the same global critical section. An operation that changes recovery evidence SHALL commit the entire required decision even when it returns no work.
 
 #### Scenario: An eligible stream follows a locked or incompatible prefix
 
@@ -776,7 +790,14 @@ The two server providers SHALL discover workflow work using indexed eligibility 
 
 ### Requirement: SQL Server format replacement preserves obligations offline
 
-A populated predecessor SHALL remain intact and excluded from competing writes during conversion into a distinct SQL Server schema. The target SHALL reject an unsupported format, unverified journal or invariant, incomplete import or uncertain source. Activation SHALL require independent verification of original identities, payloads, ordered facts, lineage, sequence boundaries, recovery evidence, capacity, delivery and outstanding effects. Every opening and write path SHALL enforce a verified atomic activation marker. Validate raw identities and shape, ordered high-water marks and independently trusted DAG heads and duties. Require fresh authority and monotonic time floors. Reconcile inherited capabilities even when their tokens lack store identity. A restore SHALL fence the old incarnation without reminting inherited evidence. The provider SHALL NOT auto-upgrade, dual-write or silently reset a populated store.
+A populated predecessor SHALL remain intact and excluded from competing writes during conversion into a distinct SQL Server schema. The target SHALL reject an unsupported format, unverified journal or invariant, incomplete import or uncertain source.
+
+#### Scenario: Opening a converted or restored store
+
+- **WHEN** a SQL Server host attempts to open, write to or recover a target
+- **THEN** verify all of the following admission, recovery and rollback constraints
+
+Activation SHALL require independent verification of original identities, payloads, ordered facts, lineage, sequence boundaries, recovery evidence, capacity, delivery and outstanding effects. Every opening and write path SHALL enforce a verified atomic activation marker. Validate raw identities and shape, ordered high-water marks and independently trusted DAG heads and duties. Require fresh authority and monotonic time floors. Reconcile inherited capabilities even when their tokens lack store identity. A restore SHALL fence the old incarnation without reminting inherited evidence. The provider SHALL NOT auto-upgrade, dual-write or silently reset a populated store.
 
 #### Scenario: Conversion stops or evidence is inconsistent
 

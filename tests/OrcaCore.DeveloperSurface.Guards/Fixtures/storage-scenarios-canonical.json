@@ -1,0 +1,23 @@
+{
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "46c272c16d679a174550d7f662e07a2ab66dfd7005f7cff951bc51495cad55fd",
+    "Original": "6c7d3ed7b9b0a1f2f9351b9071e290b1bc201052bfd0a238efcb6e9a5a29e182",
+    "Edits": [
+      {
+        "Start": 70891,
+        "Length": 217,
+        "Previous": " "
+      },
+      {
+        "Start": 68875,
+        "Length": 239,
+        "Previous": " "
+      },
+      {
+        "Start": 66039,
+        "Length": 262,
+        "Previous": " "
+      }
+    ]
+  }
+}

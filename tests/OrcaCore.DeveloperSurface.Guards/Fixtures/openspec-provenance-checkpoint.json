@@ -3,7 +3,7 @@
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 367,
   "recordBytes": 97364,
-  "recordSha256": "e2ec0721a7dd11e3e9946135c60a033f67bfc1466310c62d2efbe2f06176664d",
+  "recordSha256": "2997ea63836826d0b7db8dcf92f7bd54171745451a8f8b3e354cf725991de464",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
@@ -245,8 +245,8 @@
   "capabilityDirectoryCount": 113,
   "capabilityDirectoryBytes": 9199,
   "capabilityDirectorySha256": "2ff0468da4e13eb31a2cca43117caa75cb3839bb64cbf3490d226546e5033aaa",
-  "artifactPath": "openspec/changes/optimize-postgresql-workflow-storage/artifacts/sync-openspec-provenance-2026-12-22.md",
-  "artifactNormalizedSha256": "8f1044b1390469a29dd23ef59b1a07f40c5e940be5390a990745d312bd54b82c",
+  "artifactPath": "openspec/changes/isolate-workflow-storage-contention/artifacts/strict-openspec-provenance-2026-12-22.md",
+  "artifactNormalizedSha256": "efa784670a99aa5f935608bb5164bf0b18df00f53df73e80d35098079248f58e",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

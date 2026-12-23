@@ -122,10 +122,14 @@ internal static class OpenSpec24History
         ReadAmendments("provider-optimization-canonical.json",
             "3112018d357a959acb4f4691422c1c6a254f3251a0b4f2a94d41db580bfb8946"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> StorageScenarios = new(() =>
+        ReadAmendments("storage-scenarios-canonical.json",
+            "cd191dc8a84fcb2d5d7dd4d4ff95306db335a1c870a45fa231ecb161580cdb89"));
+
     internal static void VerifyStorageIsolation()
     {
         foreach (var path in StorageIsolation.Value.Keys.Union(StorageActivation.Value.Keys)
-                     .Union(ProviderOptimization.Value.Keys))
+                     .Union(ProviderOptimization.Value.Keys).Union(StorageScenarios.Value.Keys))
             _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
@@ -182,7 +186,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(ProviderOptimization.Value, path, live);
+        var reviewed = Revert(StorageScenarios.Value, path, live);
+        reviewed = Revert(ProviderOptimization.Value, path, reviewed);
         reviewed = Revert(StorageActivation.Value, path, reviewed);
         reviewed = Revert(StorageIsolation.Value, path, reviewed);
         reviewed = Revert(PreRcDocumentation.Value, path, reviewed);
@@ -199,6 +204,7 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        StorageScenarios.Value.ContainsKey(path) ||
         ProviderOptimization.Value.ContainsKey(path) ||
         StorageActivation.Value.ContainsKey(path) ||
         StorageIsolation.Value.ContainsKey(path) ||

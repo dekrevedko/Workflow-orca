@@ -16,7 +16,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerProviderCertificationTests.cs",
-      "sha256": "31425bce49c6915b8fedb73c92ab02501d8cb5cc70b1029bfe96c54fbc1861b7"
+      "sha256": "179fd489c473d076b463eb1a8951ad2c535f6f747348fbc49b00f25fd37ec529"
     }
   ],
   "providers": [

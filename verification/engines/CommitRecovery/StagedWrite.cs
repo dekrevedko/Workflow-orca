@@ -24,9 +24,14 @@ internal static class StagedWrite
             BEGIN PERFORM pg_sleep(120); RETURN NEW; END $$;
             CREATE TRIGGER hold_commit AFTER INSERT OR UPDATE ON public.orcacore_checkpoints
                 FOR EACH ROW EXECUTE FUNCTION hold_commit();
-            """.Replace("orcacore_checkpoints", delivery ? "orcacore_outbox" : "orcacore_checkpoints"), """
-            CREATE TRIGGER commit_recovery.hold_commit ON commit_recovery.orcacore_provider_state
-                AFTER INSERT, UPDATE AS BEGIN SET NOCOUNT ON; WAITFOR DELAY '00:02:00'; END
+            """.Replace("orcacore_checkpoints", delivery ? "orcacore_outbox" : "orcacore_checkpoints"), $"""
+            CREATE TRIGGER commit_recovery.hold_commit ON commit_recovery.orcacore_workflow_records
+                AFTER INSERT, UPDATE AS
+            BEGIN
+                SET NOCOUNT ON;
+                IF EXISTS (SELECT 1 FROM inserted WHERE family = '{(delivery ? "outbox" : "checkpoint")}')
+                    WAITFOR DELAY '00:02:00';
+            END
             """, token);
 
     internal static async Task WaitAsync(bool postgres, string connection, CancellationToken token)

@@ -50,8 +50,9 @@ the expected head before the append. Each case starts a new worker process.
 | Staged | Install an after-write trigger, observe the server sleeping in the open transaction, kill the database and stop the worker | Previous committed prefix |
 | After | Kill the worker after provider success before the driver gets the reply, then kill the database | New committed prefix |
 
-PostgreSQL pauses on the checkpoint row and SQL Server on the workflow
-state document. The controller restarts the same container, drops the test
+Both providers pause on the checkpoint write. On SQL Server, the trigger
+checks the inserted rows for the `checkpoint` family in `orcacore_workflow_records`.
+The controller restarts the same container, drops the test
 trigger if installed and uses fresh connections. PostgreSQL requires fsync
 and synchronous commit. SQL Server uses a user database with delayed
 durability disabled.
@@ -84,8 +85,9 @@ Use the same commands with an optional final `--delivery` argument to run
 just the direct-input checks. A provider batch conditionally moves a received
 input to Applied, appends a fact and checkpoint and creates one stable
 outgoing record. Stale stream and stale inbox preconditions are tested
-separately. PostgreSQL pauses after outbox insertion and SQL Server after
-state document mutation. A database kill during the open transaction must
+separately. Both providers pause after outbox insertion. The SQL Server
+trigger checks for the `outbox` family in the same transaction.
+A database kill during the open transaction must
 preserve all four prior observations. Memory skips that append.
 
 In the other cut the controller observes provider success and withholds it

@@ -125,6 +125,16 @@ try {
             if ($current.Count -ne 457 -or $digest -cne 'ccd7ce552e01c024e6a90a85858a2379922d7480e3dca63fe445100588794261') {
                 throw 'Core discovery differs from the lifecycle inventory plus the nested graph and grouping cases.'
             }
+
+            # AC-696 adds one storage evidence guard after the verified grouping inventory.
+            if (!$unique.Add('OrcaCore.Core.Tests.RepositoryGuardTests.PostgreSqlControlEvidence_CoversPairedBarriersAndRotatedPressureRuns')) {
+                throw 'Duplicate PostgreSQL control evidence case.'
+            }
+            $current = [string[]]$unique
+            $digest = NameDigest $current
+            if ($current.Count -ne 458 -or $digest -cne 'cfd86f64e58df54ffa6ae4dd6e36eb75e07da8e88c68cb4451893427ab6034fb') {
+                throw 'Core discovery differs from the grouping inventory plus the PostgreSQL control evidence case.'
+            }
         }
         $required.$name.names = $current
         $record[$name+'NamesSha256'] = $digest

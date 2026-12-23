@@ -55,11 +55,15 @@ public sealed class SqlServerAdmissionTests(SqlServerContainerFixture database)
             """, observer);
         wait.Parameters.AddWithValue("@tag", schema);
         wait.Parameters.AddWithValue("@holder", holder.ServerProcessId);
-        while (await wait.ExecuteScalarAsync(token) is null)
+        async Task WaitForAdmissionBlockAsync(Task pending)
         {
-            Assert.False(blocked.IsCompleted);
-            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
+            while (await wait.ExecuteScalarAsync(token) is null)
+            {
+                Assert.False(pending.IsCompleted);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
+            }
         }
+        await WaitForAdmissionBlockAsync(blocked);
         cancel.Cancel();
         // SqlClient can surface the server attention acknowledgement as a
         // native cancellation error instead of a cancelled task.
@@ -71,6 +75,14 @@ public sealed class SqlServerAdmissionTests(SqlServerContainerFixture database)
         }
         else
             Assert.IsAssignableFrom<OperationCanceledException>(aborted);
+
+        // The scheduler cancels its read-only recovery scan when admission stops.
+        // A blocked scan must surface cancellation even if SqlClient reports attention.
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var scan = Assert.IsType<SqlServerWorkflowStore>(store).DiscoverExpiredAsync(10, stop.Token).AsTask();
+        await WaitForAdmissionBlockAsync(scan);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scan);
 
         // Reopen the same pool before unlocking. The failed caller must not
         // retain an active transaction or leave a partial reservation behind.

@@ -30,6 +30,19 @@ internal sealed partial class SqlServerWorkflowStore : IInstanceAuthorityStore
     public ValueTask<T> UpdateAuthorityAsync<T>(Guid instance, Func<InstanceAuthority, DateTimeOffset, T> apply,
         CancellationToken token) => Authority.UpdateAsync(instance, apply, token);
 
-    public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
-        Authority.DiscoverAsync(limit, token, after);
+    public async ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null)
+    {
+        try
+        {
+            return await Authority.DiscoverAsync(limit, token, after).ConfigureAwait(false);
+        }
+        // Stopping recovery can interrupt the shared admission lock. SqlClient sometimes
+        // reports the attention acknowledgement as a native error on this read-only scan.
+        catch (SqlException error) when (token.IsCancellationRequested &&
+            error.Message.Contains("Operation cancelled by user", StringComparison.OrdinalIgnoreCase) &&
+            error.Errors.Cast<SqlError>().All(item => item.Number == 0))
+        {
+            throw new OperationCanceledException("SQL Server recovery discovery was cancelled.", error, token);
+        }
+    }
 }
