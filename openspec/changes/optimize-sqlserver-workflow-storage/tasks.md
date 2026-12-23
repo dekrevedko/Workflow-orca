@@ -21,4 +21,4 @@
 
 ## 5. Qualify and decide
 
-- [ ] 5.1 Publish each comparison including failed runs. Verify exact schema, conversion, reopens, stale rejection, all affected provider, Durable and DAG suites and unchanged other providers. Enable only independently reviewed qualifying paths. Record any rejection, PR-080/084 overlap or drain and fence evidence, rollback and support limits. Review and checkpoint the final result.
+- [x] 5.1 Publish each comparison including failed runs. Verify exact schema, conversion, reopens, stale rejection, all affected provider, Durable and DAG suites and unchanged other providers. Enable only independently reviewed qualifying paths. Record any rejection, PR-080/084 overlap or drain and fence evidence, rollback and support limits. Review and checkpoint the final result.
