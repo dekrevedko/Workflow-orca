@@ -1,0 +1,26 @@
+// One read-only index per closed definition, shared by every worker.
+sealed class Matcher<S,T,F> where S:struct,Enum where T:struct,Enum
+{
+    readonly Dictionary<(S,T),Rule<S,T,F>[]> rules;
+    internal Matcher(Rule<S,T,F>[] declarations)
+    {
+        rules = declarations.GroupBy(x=>(x.From,x.Trigger)).ToDictionary(g=>g.Key,g=>g.ToArray());
+        foreach (var bucket in rules.Values)
+            if(bucket.Length>1 && (bucket.Any(r=>r.Guard is null) || bucket.Distinct().Count()!=bucket.Length))
+                throw new InvalidOperationException("duplicate or unconditional conflict");
+    }
+    internal Decision<S> Decide(S from,T trigger,F input)
+    {
+        if(!rules.TryGetValue((from,trigger),out var bucket))return default;
+        Decision<S> result = default;
+        bool found=false;
+        foreach(var rule in bucket)
+        {
+            if(rule.Guard is not null && !rule.Guard(input))continue;
+            if(found)throw new InvalidOperationException("overlap");
+            result=rule.Result;
+            found=true;
+        }
+        return result;
+    }
+}

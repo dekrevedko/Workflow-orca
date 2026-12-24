@@ -1,0 +1,82 @@
+#if !A
+using S=WorkflowInstanceStatus;
+using T=LifecycleTrigger;
+using P=ConfirmationState;
+using Q=ConfirmationSignal;
+using L=DurableLeaseObligationPhase;
+using O=OutboxRecordState;
+
+enum Kind { Reject, Apply, Satisfied, Revalidate }
+enum Reason { Illegal, Trigger, Committed, Busy, Stale, Confirmed, ProofMissing, Foreign, Lost, Replay, Delivered, Released, Failure, Poison }
+enum Proof { Missing, Foreign, Exact, TicketLoss }
+enum ActionId { Mark, Release, Retry, Poison }
+readonly record struct Claim(bool Current,bool Live,bool Eligible,bool Entered,bool Typed)
+{
+    internal bool Valid => Current && Live && Eligible;
+    internal bool CanMark => Valid && (!Typed || Entered);
+}
+readonly record struct Decision<S>(Kind Kind,S? Target,Reason Why) where S:struct,Enum
+{
+    internal bool Allowed => Kind==Kind.Apply;
+    internal static Decision<S> Move(S to,Reason reason) => new(Kind.Apply,to,reason);
+}
+readonly record struct Rule<S,T,F>(S From,T Trigger,Decision<S> Result,Func<F,bool>? Guard=null)
+    where S:struct,Enum where T:struct,Enum;
+sealed class Engine
+{
+#if B || C
+#if C
+    static readonly Engine Shared = new();
+    internal static Engine Create()=>Shared;
+#else
+    internal static Engine Create()=>new();
+#endif
+    readonly Matcher<S,T,byte> workflow = new(Reference.Transitions.Select(kv=>
+        new Rule<S,T,byte>(kv.Key.Current,kv.Key.Trigger,Decision<S>.Move(kv.Value,Reason.Trigger))).ToArray());
+    readonly Matcher<P,Q,byte> confirmation = new([
+        new(P.PendingRepair,Q.OwnerBusy,Decision<P>.Move(P.Deferred,Reason.Busy)),
+        new(P.PendingRepair,Q.StopPending,Decision<P>.Move(P.Deferred,Reason.Busy)),
+        new(P.PendingRepair,Q.Committed,Decision<P>.Move(P.Published,Reason.Committed)),
+        new(P.CorrectingLegacyId,Q.Committed,Decision<P>.Move(P.Published,Reason.Committed)),
+        new(P.PendingRepair,Q.Stale,Decision<P>.Move(P.Reload,Reason.Stale)),
+        new(P.CorrectingLegacyId,Q.Stale,Decision<P>.Move(P.Reload,Reason.Stale))]);
+    readonly Matcher<L,Signal,Proof> lease = new([
+        new(L.Quarantined,Signal.Reconcile,Decision<L>.Move(L.Released,Reason.Confirmed),static p=>p==Proof.Exact),
+        new(L.Quarantined,Signal.Reconcile,new(Kind.Revalidate,null,Reason.ProofMissing),static p=>p==Proof.Missing),
+        new(L.Quarantined,Signal.Reconcile,new(Kind.Reject,null,Reason.Foreign),static p=>p==Proof.Foreign),
+        new(L.Held,Signal.Reconcile,Decision<L>.Move(L.LeaseLost,Reason.Lost),static p=>p==Proof.TicketLoss),
+        new(L.Released,Signal.Reconcile,new(Kind.Satisfied,null,Reason.Replay),static p=>p==Proof.Exact)]);
+    readonly Matcher<O,ActionId,Claim> outbox = new([
+        new(O.Claimed,ActionId.Mark,Decision<O>.Move(O.Dispatched,Reason.Delivered),static c=>c.CanMark),
+        new(O.Claimed,ActionId.Release,Decision<O>.Move(O.Retryable,Reason.Released),static c=>c.Valid),
+        new(O.Claimed,ActionId.Retry,Decision<O>.Move(O.Retryable,Reason.Failure),static c=>c.CanMark),
+        new(O.Claimed,ActionId.Poison,Decision<O>.Move(O.Poisoned,Reason.Poison),static c=>c.CanMark)]);
+    internal Decision<S> Workflow(S s,T t)=>workflow.Decide(s,t,0);
+    internal Decision<P> Publication(P s,Q t)=>confirmation.Decide(s,t,0);
+    internal Decision<L> Lease(L s,Proof p)=>lease.Decide(s,Signal.Reconcile,p);
+    internal Decision<O> Settle(O s,ActionId a,Claim c)=>outbox.Decide(s,a,c);
+#else
+    internal static Engine Create()=>new();
+    internal Decision<S> Workflow(S s,T t)=>Reference.Transitions.TryGetValue(new(s,t),out var target)
+        ?Decision<S>.Move(target,Reason.Trigger):default;
+    internal Decision<P> Publication(P s,Q t)=>Reference.CanTransition(s,t,out var target)
+        ?Decision<P>.Move(target,target==P.Published?Reason.Committed:target==P.Deferred?Reason.Busy:Reason.Stale):default;
+    // These two projections model prepared provider facts. They never replace the actual storage checks.
+    internal Decision<L> Lease(L s,Proof p)=>(s,p) switch {
+        (L.Quarantined,Proof.Exact)=>Decision<L>.Move(L.Released,Reason.Confirmed),
+        (L.Quarantined,Proof.Missing)=>new(Kind.Revalidate,null,Reason.ProofMissing),
+        (L.Quarantined,Proof.Foreign)=>new(Kind.Reject,null,Reason.Foreign),
+        (L.Released,Proof.Exact)=>new(Kind.Satisfied,null,Reason.Replay),
+        (L.Held,Proof.TicketLoss)=>Decision<L>.Move(L.LeaseLost,Reason.Lost), _=>default };
+    internal Decision<O> Settle(O s,ActionId a,Claim c) {
+        if(s!=O.Claimed || !c.Valid || (a!=ActionId.Release && c.Typed && !c.Entered))return default;
+        return a switch {
+            ActionId.Mark=>Decision<O>.Move(O.Dispatched,Reason.Delivered),
+            ActionId.Release=>Decision<O>.Move(O.Retryable,Reason.Released),
+            ActionId.Retry=>Decision<O>.Move(O.Retryable,Reason.Failure),
+            ActionId.Poison=>Decision<O>.Move(O.Poisoned,Reason.Poison),_=>default };
+    }
+#endif
+}
+enum Signal { Reconcile }
+#endif

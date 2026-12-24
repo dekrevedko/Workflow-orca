@@ -1,0 +1,50 @@
+using System.Runtime.CompilerServices;
+
+// Restricted to the current small, int-backed enums. Never size from untrusted input.
+sealed class Matcher<S,T,F> where S:struct,Enum where T:struct,Enum
+{
+    readonly Rule<S,T,F>[]?[] rules;
+    readonly int width, height;
+    internal Matcher(Rule<S,T,F>[] declarations)
+    {
+        if(Enum.GetUnderlyingType(typeof(S))!=typeof(int)||Enum.GetUnderlyingType(typeof(T))!=typeof(int))
+            throw new NotSupportedException();
+        width=Enum.GetValues<T>().Max(x=>Unsafe.BitCast<T,int>(x))+1;
+        height=Enum.GetValues<S>().Max(x=>Unsafe.BitCast<S,int>(x))+1;
+        if(width is <1 or >64 || height is <1 or >64)throw new NotSupportedException();
+        rules=new Rule<S,T,F>[height*width][];
+        foreach(var group in declarations.GroupBy(x=>(x.From,x.Trigger)))
+        {
+            var (s,t)=group.Key;
+            if(!Enum.IsDefined(s)||!Enum.IsDefined(t))throw new ArgumentException();
+            var bucket=group.ToArray();
+            if(bucket.Length>1 && (bucket.Any(r=>r.Guard is null) || bucket.Distinct().Count()!=bucket.Length))
+                throw new InvalidOperationException("conflicting declaration");
+            rules[checked(Unsafe.BitCast<S,int>(s)*width+Unsafe.BitCast<T,int>(t))]=bucket;
+        }
+    }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal Decision<S> Decide(S from,T trigger,F input)
+    {
+        int i=Unsafe.BitCast<S,int>(from),j=Unsafe.BitCast<T,int>(trigger);
+        if((uint)i>=(uint)height || (uint)j>=(uint)width)return default;
+        var bucket=rules[i*width+j];
+        if(bucket is null)return default;
+        if(bucket.Length!=1)return Match(bucket,input);
+        var guard=bucket[0].Guard;
+        return guard is null || guard(input)?bucket[0].Result:default;
+    }
+    static Decision<S> Match(Rule<S,T,F>[] bucket,F input)
+    {
+        Decision<S> result=default;
+        bool found=false;
+        foreach(var rule in bucket)
+        {
+            if(!rule.Guard!(input))continue;
+            if(found)throw new InvalidOperationException("overlap");
+            result=rule.Result;
+            found=true;
+        }
+        return result;
+    }
+}
