@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 801,
-    "physicalDeclarations": 2754,
-    "activeFiles": 637,
-    "activeDeclarations": 2025,
+    "physicalFiles": 805,
+    "physicalDeclarations": 2764,
+    "activeFiles": 641,
+    "activeDeclarations": 2035,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -1673,7 +1673,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableOutputObservationTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 9
+      "declarations": 16
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartIdempotencyFacadeTests.cs",
@@ -1685,7 +1685,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartTimestampTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 5
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableWorkflowCatalogTests.cs",
@@ -3464,6 +3464,12 @@
       "declarations": 3
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/DurableTerminalCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/DurableWorkerBudgetTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -4382,6 +4388,12 @@
       "declarations": 3
     },
     {
+      "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTerminalTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTimerSchedulerCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
@@ -4742,6 +4754,12 @@
       "declarations": 5
     },
     {
+      "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTerminalTests.cs",
+      "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTestRecords.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
@@ -4797,6 +4815,12 @@
     },
     {
       "source": "tests/OrcaCore.TestSupport/DagFacadeWire.cs",
+      "ownerProject": "tests/OrcaCore.TestSupport/OrcaCore.TestSupport.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.TestSupport/DurableObservation.cs",
       "ownerProject": "tests/OrcaCore.TestSupport/OrcaCore.TestSupport.csproj",
       "status": "active",
       "declarations": 0

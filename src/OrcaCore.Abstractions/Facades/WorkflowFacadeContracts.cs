@@ -253,6 +253,7 @@ public class WorkflowInstanceHandle
     private readonly Func<CancellationToken, ValueTask<WorkflowCancellationRequestStatus>> requestCancellation;
     private readonly Func<CancellationToken, ValueTask<WorkflowTerminationStatus>> terminate;
     private readonly Task? settlement;
+    private readonly Func<CancellationToken, ValueTask<WorkflowInstanceSnapshot>>? waitForTerminal;
 
     internal WorkflowInstanceHandle(
         InstanceId instanceId,
@@ -260,7 +261,8 @@ public class WorkflowInstanceHandle
         Func<Type, CancellationToken, ValueTask<object?>> getState,
         Func<CancellationToken, ValueTask<WorkflowCancellationRequestStatus>> requestCancellation,
         Func<CancellationToken, ValueTask<WorkflowTerminationStatus>> terminate,
-        Task? settlement = null)
+        Task? settlement = null,
+        Func<CancellationToken, ValueTask<WorkflowInstanceSnapshot>>? waitForTerminal = null)
     {
         ArgumentNullException.ThrowIfNull(instanceId);
         ArgumentNullException.ThrowIfNull(getSnapshot);
@@ -273,6 +275,7 @@ public class WorkflowInstanceHandle
         this.requestCancellation = requestCancellation;
         this.terminate = terminate;
         this.settlement = settlement;
+        this.waitForTerminal = waitForTerminal;
     }
 
     public InstanceId InstanceId { get; }
@@ -283,6 +286,18 @@ public class WorkflowInstanceHandle
         cancellationToken.ThrowIfCancellationRequested();
         if (settlement is null) return ValueTask.FromException(new NotSupportedException("Physical settlement is only supported for ephemeral handles."));
         return settlement.IsCompletedSuccessfully ? ValueTask.CompletedTask : new ValueTask(settlement.WaitAsync(cancellationToken));
+    }
+
+    /// <summary>Waits for a committed terminal snapshot of this Durable instance, including unsuccessful outcomes.</summary>
+    /// <remarks>Cancellation stops only this observation. Completion does not imply physical settlement.</remarks>
+    /// <exception cref="NotSupportedException">The handle is Ephemeral.</exception>
+    public ValueTask<WorkflowInstanceSnapshot> WaitForTerminalAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return waitForTerminal is null
+            ? ValueTask.FromException<WorkflowInstanceSnapshot>(new NotSupportedException(
+                "Terminal snapshot observation is only supported for Durable handles."))
+            : waitForTerminal(cancellationToken);
     }
 
     public ValueTask<WorkflowInstanceSnapshot> GetSnapshotAsync(
@@ -324,8 +339,9 @@ public sealed class WorkflowInstanceHandle<TOutput> : WorkflowInstanceHandle
         Func<CancellationToken, ValueTask<WorkflowTerminationStatus>> terminate,
         Func<CancellationToken, ValueTask<WorkflowOutputResult<TOutput>>> getOutput,
         Func<CancellationToken, ValueTask<TOutput>> waitForOutput,
-        Task? settlement = null)
-        : base(instanceId, getSnapshot, getState, requestCancellation, terminate, settlement)
+        Task? settlement = null,
+        Func<CancellationToken, ValueTask<WorkflowInstanceSnapshot>>? waitForTerminal = null)
+        : base(instanceId, getSnapshot, getState, requestCancellation, terminate, settlement, waitForTerminal)
     {
         ArgumentNullException.ThrowIfNull(getOutput);
         ArgumentNullException.ThrowIfNull(waitForOutput);

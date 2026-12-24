@@ -1,0 +1,100 @@
+{
+  "docs/normative-source-map.md": {
+    "Current": "c1a2d3b6f9018a56b98365263f560e68fa82bbe18b077b3ea000174845f00532",
+    "Original": "8aa0142517d343164c2acf91c652283dea8208c6b0ac38c3a536ee45eee7b75e",
+    "Edits": [
+      {
+        "Start": 21172,
+        "Length": 574,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "e2c794c43f4070d8e427dbcdea1553bfbe1eaf360342314b4d1da35116832f12",
+    "Original": "8eb99a5cfb98c8d10b4f717ff523c81ed791beacd8111450436649a4a4cc2c2e",
+    "Edits": [
+      {
+        "Start": 62199,
+        "Length": 2144,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "e447ac4145aaba22a6dd9f2c4248666e4a71b1c8e6582ed9ada749128df6adbb",
+    "Original": "c3a9180d56b62043b48167d1b8e79463145d1bf45bca80d75e6f32e2633514ce",
+    "Edits": [
+      {
+        "Start": 52804,
+        "Length": 765,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "f2466c277ebf400e93a67043b75faead9c2916f25543880a3e16908ef1be9a6d",
+    "Original": "4bcb84ea6a0738aaf95c2361a5fdd61d8baf1839864650002883aae352e7ab08",
+    "Edits": [
+      {
+        "Start": 98295,
+        "Length": 1088,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/17-public-authoring-contract.cs": {
+    "Current": "671703b1af236e465b1ad6f97b1e4038f6de4873f73625dff0bb7c14936d25b9",
+    "Original": "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a",
+    "Edits": [
+      {
+        "Start": 57524,
+        "Length": 162,
+        "Previous": ""
+      },
+      {
+        "Start": 56964,
+        "Length": 85,
+        "Previous": "// All existing members remain specified by document 17. Only ExceptionType and the\n// base WaitForSettlementAsync member are additions; executable baselines wait for source.\n"
+      }
+    ]
+  },
+  "docs/specs/17-selected-mode-capability-matrix.md": {
+    "Current": "0dbf1908f8d54d374b119ba0e30b4da77cf746a95946ed88d37142603472e192",
+    "Original": "f9fc85ab1e6fa1132616aa45fe3b717fbf898e699de834aeed4cb88617460658",
+    "Edits": [
+      {
+        "Start": 181379,
+        "Length": 370,
+        "Previous": ""
+      },
+      {
+        "Start": 174634,
+        "Length": 125,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/developer-facing-surface/spec.md": {
+    "Current": "87c39383b56e8ffd8a7c7b8b6494ca3235019cf4de75377f057ee00021e65656",
+    "Original": "c46438719dba26042a87a131bb04048489d40830f786d1dbb6bd4d0e5b5d3297",
+    "Edits": [
+      {
+        "Start": 93026,
+        "Length": 1993,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Current": "7adb436fb9d79b82aab5e363068622ca81a830af276104a910449c83e91d669f",
+    "Original": "1b4f36bb41c6369f26fc734c65b225179ae9713891a43b1669bf5ca3829b3a8c",
+    "Edits": [
+      {
+        "Start": 85780,
+        "Length": 2672,
+        "Previous": ""
+      }
+    ]
+  }
+}

@@ -75,9 +75,10 @@ public sealed class ProtectedCompositionTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DuplicateWaitDisposesBothProtectedBranchesBeforeRejectingTheRoute(bool uncertain)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task DuplicateWaitDisposesBothProtectedBranchesBeforeRejectingTheRoute(bool uncertain, bool handoff)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(20));
@@ -90,19 +91,23 @@ public sealed class ProtectedCompositionTests
                 .Branch<int>(AuthoredBranchId.Create("right"), _ => 2,
                     b => b.AcquireResources(Next, l => l.Then<Submit>().Wait(Gate, _ => Key)).Return(s => s.Value)))
             .WhenAll((s, _) => s.Value).End(s => s.Value).Build();
-        using var host = Worker(submit, c => c.AddWorkflow(flow));
-        await host.StartAsync(ct);
+        // Withhold the pump until the creating visit returns. A one-command budget
+        // forces a worker handoff even when neither branch retries.
+        using var host = Worker(submit, c => c.AddWorkflow(flow),
+            policy: handoff ? new DurableHostPolicyOptions { MaxCommandsPerSegment = 1 } : null);
         var definition = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var key = StartIdempotencyKey.Create("duplicate-wait");
-        // The retry consumes the creating visit's dispatch budget. A later visit then
-        // rejects the duplicate. Without a retry the creator observes the rejection inline.
-        if (!uncertain)
+        if (!uncertain && !handoff)
             await Assert.ThrowsAsync<AmbiguousWaitRegistrationException>(async () =>
                 await definition.StartOrGetAsync(0, key, ct));
         var run = (await definition.StartOrGetAsync(0, key, ct)).GetHandleOrThrow();
+        if (handoff || uncertain)
+            Assert.Null((await run.GetSnapshotAsync(ct)).CompletedAt);
+        await host.StartAsync(ct);
         var error = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () =>
             await run.WaitForOutputAsync(ct));
         Assert.Equal("WF-WAIT-AMBIGUOUS", error.Failure?.Code);
+        Assert.Equal(uncertain ? 3 : 2, submit.Entries.Count);
         var terminal = await run.GetSnapshotAsync(ct);
         Assert.Equal(WorkflowInstanceStatus.Failed, terminal.Status);
         Assert.Empty(terminal.ActiveWaits);
@@ -382,7 +387,8 @@ public sealed class ProtectedCompositionTests
                 new WorkflowEventRoute.Direct(instance.InstanceId)), ct));
     }
 
-    private static IHost Worker(Submit submit, Action<OrcaCoreDurableEngineBuilder> register, Observe? observe = null)
+    private static IHost Worker(Submit submit, Action<OrcaCoreDurableEngineBuilder> register,
+        Observe? observe = null, DurableHostPolicyOptions? policy = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddOrcaCoreInMemoryDurableProvider();
@@ -390,6 +396,7 @@ public sealed class ProtectedCompositionTests
         if (observe is not null) builder.Services.AddSingleton(observe);
         register(builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
+            OperatingPolicy = policy ?? new(),
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
             ResourcePools = new()
             {

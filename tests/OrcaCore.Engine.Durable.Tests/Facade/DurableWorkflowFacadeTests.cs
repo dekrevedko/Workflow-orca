@@ -32,7 +32,13 @@ public sealed class DurableWorkflowFacadeTests
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await instance.WaitForSettlementAsync(cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await instance.WaitForTerminalAsync(cancelled.Token));
         probes.Should().OnlyContain(probe => probe.Calls == 0);
+        foreach (var probe in probes) { probe.Armed = false; probe.ObservationOnly = true; }
+        var terminal = await instance.WaitForTerminalAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(WorkflowInstanceStatus.Completed, terminal.Status);
+        Assert.Equal(instance.InstanceId, terminal.InstanceId);
+        Assert.All(probes, probe => Assert.Equal(1, probe.ObservationProjections));
     }
 
     public interface AllProviderPorts : IWorkflowEventStore, IWorkflowProjectionStore, IWorkflowStartIdempotencyStore, IWorkflowInboxStore, IWorkflowOutboxStore;
@@ -42,12 +48,20 @@ public sealed class DurableWorkflowFacadeTests
         internal object Target { get; set; } = null!;
         internal int Calls { get; set; }
         internal bool Armed { get; set; }
+        internal bool ObservationOnly { get; set; }
+        internal int ObservationProjections { get; private set; }
         internal Func<Task<Option<CheckpointWrite>>, Task<Option<CheckpointWrite>>>? CheckpointRead { get; set; }
         internal int CheckpointCalls { get; set; }
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             Calls++;
             if (Armed) throw new InvalidOperationException("Settlement accessed a provider.");
+            if (ObservationOnly)
+            {
+                // A successful typed workflow needs no checkpoint, output, claim or write.
+                if (targetMethod!.Name == nameof(IWorkflowProjectionStore.GetAsync)) ObservationProjections++;
+                else Assert.Equal(nameof(IWorkflowEventStore.LoadTailAsync), targetMethod.Name);
+            }
             var result = targetMethod!.Invoke(Target, args);
             if (targetMethod.Name == nameof(IWorkflowEventStore.LoadCheckpointAsync))
             {

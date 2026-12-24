@@ -126,6 +126,20 @@ internal static class OpenSpec24History
         ReadAmendments("storage-scenarios-canonical.json",
             "cd191dc8a84fcb2d5d7dd4d4ff95306db335a1c870a45fa231ecb161580cdb89"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> DurableTerminal = new(() =>
+        ReadAmendments("durable-terminal-canonical.json",
+            "820f4c0bb983a569cd572e5a0caba52f1ad5a00219398243ba4c0a92776201f6"));
+
+    private static readonly Lazy<Dictionary<string, Amendment>> DurableTerminalGuidance = new(() =>
+        ReadAmendments("durable-terminal-guidance.json",
+            "83c2d8ef61fb2ea0f03d8a31a7f40703eb7f7fb79ba0c9506ea33a7e54212687"));
+
+    internal static void VerifyDurableTerminal()
+    {
+        foreach (var path in DurableTerminal.Value.Keys.Union(DurableTerminalGuidance.Value.Keys))
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     internal static void VerifyStorageIsolation()
     {
         foreach (var path in StorageIsolation.Value.Keys.Union(StorageActivation.Value.Keys)
@@ -186,7 +200,9 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(StorageScenarios.Value, path, live);
+        var reviewed = Revert(DurableTerminalGuidance.Value, path, live);
+        reviewed = Revert(DurableTerminal.Value, path, reviewed);
+        reviewed = Revert(StorageScenarios.Value, path, reviewed);
         reviewed = Revert(ProviderOptimization.Value, path, reviewed);
         reviewed = Revert(StorageActivation.Value, path, reviewed);
         reviewed = Revert(StorageIsolation.Value, path, reviewed);
@@ -204,6 +220,7 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        DurableTerminalGuidance.Value.ContainsKey(path) || DurableTerminal.Value.ContainsKey(path) ||
         StorageScenarios.Value.ContainsKey(path) ||
         ProviderOptimization.Value.ContainsKey(path) ||
         StorageActivation.Value.ContainsKey(path) ||

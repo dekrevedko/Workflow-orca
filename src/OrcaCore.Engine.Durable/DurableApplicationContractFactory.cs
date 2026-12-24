@@ -179,13 +179,15 @@ internal static class DurableContractAdapter
         Func<CancellationToken, ValueTask<WorkflowInstanceSnapshot>> getSnapshot,
         Func<Type, CancellationToken, ValueTask<object?>> getState,
         Func<CancellationToken, ValueTask<WorkflowCancellationRequestStatus>> requestCancellation,
-        Func<CancellationToken, ValueTask<WorkflowTerminationStatus>> terminate) =>
+        Func<CancellationToken, ValueTask<WorkflowTerminationStatus>> terminate,
+        Func<CancellationToken, ValueTask<WorkflowInstanceSnapshot>> waitForTerminal) =>
         new WorkflowInstanceHandle(
             instanceId,
             getSnapshot,
             getState,
             requestCancellation,
-            terminate);
+            terminate,
+            waitForTerminal: waitForTerminal);
 
     internal static WorkflowInstanceHandle<TOutput> InstanceHandle<TOutput>(
         InstanceId instanceId,
@@ -194,7 +196,8 @@ internal static class DurableContractAdapter
         Func<CancellationToken, ValueTask<WorkflowCancellationRequestStatus>> requestCancellation,
         Func<CancellationToken, ValueTask<WorkflowTerminationStatus>> terminate,
         Func<CancellationToken, ValueTask<WorkflowOutputResult<TOutput>>> getOutput,
-        Func<CancellationToken, ValueTask<TOutput>> waitForOutput) =>
+        Func<CancellationToken, ValueTask<TOutput>> waitForOutput,
+        Func<CancellationToken, ValueTask<WorkflowInstanceSnapshot>> waitForTerminal) =>
         new WorkflowInstanceHandle<TOutput>(
             instanceId,
             getSnapshot,
@@ -202,7 +205,8 @@ internal static class DurableContractAdapter
             requestCancellation,
             terminate,
             getOutput,
-            waitForOutput);
+            waitForOutput,
+            waitForTerminal: waitForTerminal);
 
     internal static AuthoredLocation AuthoredLocation(string value) => new(value);
 

@@ -9,13 +9,13 @@ from test_resource_installed_evidence import sha
 
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 REGISTRY='verification/tla/dag-coverage/G07-registry.json'
-REGISTRY_SHA='4b249b95fd38a75f01a7358fcda14e23c48f04695dffda6b53fe4dad3cc127bf'
+REGISTRY_SHA='8a2ae3eac8105e27557b8d8ea42d766789f466d80e596f5c0083afb33587eb27'
 TLC_SHA='936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
 PROJECTS={
  'hosting':'OrcaCore.Hosting.Tests','inmemory':'OrcaCore.ProviderCertification',
  'postgresql':'OrcaCore.Providers.PostgreSql.Tests','sqlserver':'OrcaCore.Providers.SqlServer.Tests',
  'core':'OrcaCore.Core.Tests','durable':'OrcaCore.Engine.Durable.Tests','guards':'OrcaCore.DeveloperSurface.Guards'}
-COUNTS=dict(hosting=212,inmemory=50,postgresql=71,sqlserver=70,core=19,durable=423,guards=329)
+COUNTS=dict(hosting=212,inmemory=50,postgresql=71,sqlserver=70,core=19,durable=439,guards=329)
 NS={'t':'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
 
 def require(value,message):
@@ -52,7 +52,7 @@ def validate_registry(registry):
         require(all(s.startswith(PROJECTS[group['id']]+'.') for s in group['names']),'[G07.NativeNamespace]')
         require(group['lane']==('guards' if group['id']=='guards' else 'native'),'[G07.NativeLane]')
         names+=group['names']
-    require(len(names)==len(set(names))==1174,'[G07.UniqueNames]')
+    require(len(names)==len(set(names))==1190,'[G07.UniqueNames]')
     explicit=[n for g in registry['explicit'] for n in g['names']]
     require(len(explicit)==len(set(explicit))==20 and not set(explicit)&set(names) and len(registry['explicit'])==9,'[G07.ExplicitNames]')
     for group in registry['explicit']:
