@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "bda54bd4251e36493db2dcd85cbfa95c5aa27007904f16dbdeb246b0d7a8e659";
+        "2157a9195f343fe52feaef9e9603bea12a9d123a15ae8547d6f5f10864700dc9";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "671703b1af236e465b1ad6f97b1e4038f6de4873f73625dff0bb7c14936d25b9";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 89;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 90;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "a2ffc16513295fce41098d13866b289b2c8437fdafa5f8e228691f42157dc93d";
+        "6287d960eb4b1a76190216582019823ca67b89f813d2645c592608900e6b8f8e";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -564,6 +564,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "efa784670a99aa5f935608bb5164bf0b18df00f53df73e80d35098079248f58e"),
             ("openspec/changes/observe-durable-workflow-state/artifacts/pending-openspec-provenance-2026-12-23.md",
                 "abb5444e98c73a54fcfd2320c07ed1f3f07f78ec6e4eb7d7358be4ab03785703"),
+            ("openspec/changes/observe-durable-workflow-state/artifacts/sync-openspec-provenance-2026-12-23.md",
+                "bda54bd4251e36493db2dcd85cbfa95c5aa27007904f16dbdeb246b0d7a8e659"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
