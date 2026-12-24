@@ -223,6 +223,27 @@ public static partial class InstanceOwnerTests
                     """;
                 Assert.Equal(1, await damage.ExecuteNonQueryAsync(token));
             }
+            async Task AdvanceHeadAsync(InstanceId id)
+            {
+                var before = step.Calls;
+                var result = await replacement.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+                if (result.Outcome == DurableSegmentOutcome.Suspended)
+                {
+                    // A busy store can exhaust the shared turn before the grant.
+                    // Only an immediately due Visit can take another turn here.
+                    var row = await authority.UpdateAuthorityAsync(id.Value, (current, _) => current, token);
+                    var wait = Assert.Single(row.OrdinaryWaits!.Values);
+                    Assert.Equal(OrdinaryBlock.Visit, wait.Reason);
+                    Assert.Equal(now, wait.Due);
+                    Assert.Empty(row.Activity);
+                    Assert.Equal(before, step.Calls);
+                    Assert.Contains(id.Value, await selection.DiscoverEligibleAsync(
+                        replacement.Runtime.Capabilities!, 20, token));
+                    await replacement.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+                }
+                Assert.Equal(before + 1, step.Calls);
+            }
+
             for (var page = 0; page < 4; page++)
             {
                 now = now.AddMinutes(1);
@@ -241,7 +262,7 @@ public static partial class InstanceOwnerTests
                 Assert.Contains(next.Value, seen);
                 var late = await Start(10 + page);
                 Assert.Equal(page + 1, step.Calls);
-                await replacement.Runtime.DriveAsync(next, DurableDriveMode.RequiredShared, token);
+                await AdvanceHeadAsync(next);
                 Assert.Equal(page + 2, step.Calls);
                 Assert.Null(await authority.UpdateAuthorityAsync(next.Value, (row, _) => row.OrdinaryWaits, token));
                 pending.Add(late);
@@ -249,7 +270,7 @@ public static partial class InstanceOwnerTests
             for (var n = 4; n < pending.Count; n++)
             {
                 now = now.AddMinutes(1);
-                await replacement.Runtime.DriveAsync(pending[n], DurableDriveMode.RequiredShared, token);
+                await AdvanceHeadAsync(pending[n]);
             }
             Assert.Equal(9, step.Calls);
             foreach (var id in pending)
