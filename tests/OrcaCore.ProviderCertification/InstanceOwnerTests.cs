@@ -202,15 +202,23 @@ public static partial class InstanceOwnerTests
         }
     }
 
-    private sealed class LostReplyStore : global::OrcaCore.Hosting.Tests.DagEventStoreProbe,
+    internal sealed class OrdinaryFaultStore(bool rejectCompletion = false) : global::OrcaCore.Hosting.Tests.DagEventStoreProbe,
         IOrdinaryAdmissionStore, IWorkflowStartIdempotencyStore
     {
         private IInstanceAuthorityStore Authority => (IInstanceAuthorityStore)Inner;
         internal ProviderCommitBatch? Lost;
+        internal PhysicalDispatch? RejectedDispatch;
         internal int Resolutions;
 
         public override async Task<Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken token)
         {
+            if (rejectCompletion)
+            {
+                if (batch.OwnerDecision is { } resultDecision && batch.Events.Any(e => e is WorkflowStepCompletedEvent) &&
+                    Interlocked.CompareExchange(ref RejectedDispatch, resultDecision.Dispatch, null) is null)
+                    return InstanceAuthority.Conflict();
+                return await Inner.AppendAsync(batch, token);
+            }
             var result = await Inner.AppendAsync(batch, token);
             if (batch.Ordinary is not null && result.IsSuccess && Interlocked.CompareExchange(ref Lost, batch, null) is null)
                 throw new IOException("Lost ordinary append acknowledgement.");
@@ -244,7 +252,7 @@ public static partial class InstanceOwnerTests
             DistributedResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxConcurrent(1).MaxStarts(2, TimeSpan.FromMinutes(1)))
         };
-        var probe = new LostReplyStore { Inner = store };
+        var probe = new OrdinaryFaultStore { Inner = store };
         DurableWorkflowRuntime Runtime(IWorkflowEventStore events) =>
             new(new DurableCommandProcessor(events) { Definitions = registry }, registry, TimeProvider.System,
                 projectionStore: (IWorkflowProjectionStore)store);
@@ -311,7 +319,7 @@ public static partial class InstanceOwnerTests
         var processor = new DurableCommandProcessor(new DurableCommandRuntime(store, null) { ContinuationWake = wake })
             { Definitions = registry };
         var first = new DurableWorkflowRuntime(processor, registry, TimeProvider.System);
-        var probe = new LostReplyStore { Inner = peer };
+        var probe = new OrdinaryFaultStore { Inner = peer };
         var other = new DurableWorkflowRuntime(new DurableCommandProcessor(probe) { Definitions = registry },
             registry, TimeProvider.System, projectionStore: (IWorkflowProjectionStore)peer);
         var slow = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)

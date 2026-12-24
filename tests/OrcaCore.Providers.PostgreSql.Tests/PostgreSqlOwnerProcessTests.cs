@@ -32,6 +32,11 @@ public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCert
 
     [Fact]
     [Trait("AC", "AC-702")]
+    public async Task DistributedBankReplayEvidence() =>
+        await (await BankAsync()).ReplayEvidenceAsync(TestContext.Current.CancellationToken);
+
+    [Fact]
+    [Trait("AC", "AC-702")]
     public async Task DistributedBankContention() =>
         await (await BankAsync()).ContentionAsync(TestContext.Current.CancellationToken);
 

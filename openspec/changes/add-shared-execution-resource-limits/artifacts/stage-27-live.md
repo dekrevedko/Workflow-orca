@@ -67,6 +67,10 @@ A fresh dispatch always costs another start. The first version of this new test
 equated charges with entries. SQL Server contention exposed why those counts can
 differ. No existing protected assertion was relaxed.
 
+The later [second-entry investigation](second-entry-investigation.md)
+records a run with peak three and the resulting synchronization at the
+start of the first wave. The timings above predate that fixture change.
+
 ## Failures retained and changes checked
 
 * The first PostgreSQL receipt count compared a boxed 64-bit value to a 32-bit

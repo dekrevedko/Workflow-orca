@@ -139,6 +139,14 @@ order. The host owns the shared data source. Each invocation disposes its own
 connection. Open it inside the method, never in the constructor. For SQL Server
 the same pattern works with an injected factory that opens a `SqlConnection`.
 
+A step can run again even when the first database transaction committed.
+For example, a worker can lose the acknowledgement or encounter a conflict
+when saving the workflow result. The same attempt can then run twice. Use
+a stable business key such as `order_id` for deduplication. For a balance
+update, insert a unique receipt and change the balance in one transaction,
+applying the change only when the receipt is new. Each admitted start
+counts against the rate limit even if the receipt already exists.
+
 The shared constant helps keep the two registrations aligned. Orca cannot
 verify which database the injected service actually uses. DI resolves the
 client independently of the admission policy. A manual call outside the

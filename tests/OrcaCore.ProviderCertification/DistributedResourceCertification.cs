@@ -12,6 +12,7 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Definitions;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Hosting;
@@ -29,6 +30,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
     private readonly string receipts = schema + "_receipts";
     private readonly ConcurrentQueue<(int Job, int Attempt, int Worker, string Operation)> entries = [];
     private readonly ConcurrentQueue<string> metrics = [];
+    private readonly ConcurrentQueue<(int Job, int Attempt, string Outcome)> transactions = [];
     private int active, peak, rollbacks, duplicates;
 
     private MeterListener Listen()
@@ -62,7 +64,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
     }
 
     private sealed class Post(DistributedResourceCertification test, int worker, CancellationToken budget,
-        Barrier? barrier = null) : IStep<int>
+        Barrier? barrier = null, int? loseReplyForJob = null, TaskCompletionSource? firstFour = null) : IStep<int>
     {
         public async ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
         {
@@ -75,6 +77,13 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
             while ((old = test.peak) < count && Interlocked.CompareExchange(ref test.peak, count, old) != old) { }
             try
             {
+                if (firstFour is not null && !firstFour.Task.IsCompleted)
+                {
+                    // Make the first four admitted bodies overlap even on slow stores.
+                    // Never hold a business connection or a row lock at this barrier.
+                    if (count == 4) firstFour.TrySetResult();
+                    await firstFour.Task.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, token);
+                }
                 if (barrier is not null && job == 0)
                 {
                     // Deliberately uncooperative downstream operation. Cancellation
@@ -82,21 +91,27 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
                     using var registration = token.Register(() => barrier.Cancelled.TrySetResult());
                     Assert.True(barrier.Entered.TrySetResult(execution.WorkflowInstanceId));
                     await barrier.Submit.Task.WaitAsync(budget);
-                    await test.WriteAsync(job, false, false, budget);
+                    await test.WriteAsync(job, execution.AttemptNumber, false, false, budget);
                     barrier.Submitted.SetResult();
                     await barrier.Return.Task.WaitAsync(budget);
                 }
                 else
                 {
                     var rollback = barrier is null && job % 9 == 0 && execution.AttemptNumber == 1;
-                    await test.WriteAsync(job, rollback, barrier is null, token);
+                    await test.WriteAsync(job, execution.AttemptNumber, rollback, barrier is null, token);
+                    if (job == loseReplyForJob && execution.AttemptNumber == 1)
+                        throw new IOException("Injected loss of the business commit acknowledgement.");
                 }
                 context.ReplaceState(barrier is null ? 1 : worker + 1);
                 return new StepResult.Completed();
             }
-            catch (Exception error) when (error is not IOException)
+            catch (Exception error)
             {
-                TestContext.Current.TestOutputHelper!.WriteLine($"job={job} attempt={execution.AttemptNumber} error={error}");
+                // Host workers need not inherit the runner's test output context.
+                // Collect the error here and report it from the observing test.
+                test.transactions.Enqueue((job, execution.AttemptNumber, error.GetType().Name));
+                if (error is not IOException)
+                    TestContext.Current.TestOutputHelper?.WriteLine($"job={job} attempt={execution.AttemptNumber} error={error}");
                 throw;
             }
             finally { Interlocked.Decrement(ref test.active); }
@@ -118,7 +133,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
         create table {receipts}(job int primary key, cents int not null);
         """, token);
 
-    private async Task WriteAsync(int job, bool rollback, bool hold, CancellationToken token)
+    private async Task WriteAsync(int job, int attempt, bool rollback, bool hold, CancellationToken token)
     {
         await using var connection = business();
         await connection.OpenAsync(token);
@@ -132,7 +147,8 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
               insert into {receipts} select {job},{cents} where not exists
                 (select 1 from {receipts} with (updlock,holdlock) where job={job})
               """;
-        if (await command.ExecuteNonQueryAsync(token) == 0)
+        var duplicate = await command.ExecuteNonQueryAsync(token) == 0;
+        if (duplicate)
             Interlocked.Increment(ref duplicates);
         else
         {
@@ -143,10 +159,32 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
         if (rollback)
         {
             await tx.RollbackAsync(token);
+            transactions.Enqueue((job, attempt, "rolled back"));
             Interlocked.Increment(ref rollbacks);
             throw new IOException("Injected rollback after the account update.");
         }
         await tx.CommitAsync(token);
+        transactions.Enqueue((job, attempt, duplicate ? "deduplicated" : "committed"));
+    }
+
+    private static int VerifyDispatches(InstanceAuthority row, ActivityEvidence[] entered)
+    {
+        var withdrawn = 0;
+        foreach (var unused in row.Activity.Values.Where(a => !a.EntryConfirmed))
+        {
+            Assert.True(unused.Residual && unused.OrdinaryExpired);
+            Assert.NotNull(unused.FrozenUntil);
+            Assert.Null(unused.Returned);
+            Assert.Contains(entered, a => a.Dispatch.Attempt == unused.Dispatch.Attempt &&
+                a.Dispatch.Operation == unused.Dispatch.Operation && a.Dispatch.Id != unused.Dispatch.Id);
+            withdrawn++;
+        }
+        Assert.All(entered, a =>
+        {
+            Assert.NotNull(a.Returned);
+            Assert.False(a.OrdinaryExpired);
+        });
+        return withdrawn;
     }
 
     private async Task CheckBankAsync(int jobs, int charges, CancellationToken token)
@@ -176,6 +214,90 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
     private static ValueTask<InstanceAuthority> ReadAsync(IServiceProvider host, InstanceId id, CancellationToken token) =>
         Authority(host).UpdateAuthorityAsync(id.Value, (row, _) => row, token);
 
+    // Distinguish a business retry from re-execution after a rejected result.
+    // Each case has two real calls, one logical operation and one durable receipt.
+    public async Task ReplayEvidenceAsync(CancellationToken cancellation)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        limit.CancelAfter(TimeSpan.FromMinutes(1));
+        var token = limit.Token;
+        using var listener = Listen();
+        var admitted = new List<DateTimeOffset>();
+        var withdrawn = 0;
+        await InitializeAsync(token);
+        await using var host = services(storePort)
+            .AddSingleton(new Post(this, 0, token, loseReplyForJob: 1)).BuildServiceProvider();
+        var initializer = host.GetServices<IHostedService>().Single(s => s.GetType().Assembly == provider.Assembly);
+        await initializer.StartAsync(token);
+        try
+        {
+            var store = host.GetRequiredService<IWorkflowEventStore>();
+            var registry = new DurableDefinitionRegistry(host) { DistributedResources = Options(1).ExecutionResources };
+            DurableWorkflowRuntime Runtime(IWorkflowEventStore events) =>
+                new(new DurableCommandProcessor(events) { Definitions = registry }, registry, TimeProvider.System,
+                    projectionStore: (IWorkflowProjectionStore)store);
+            var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+                .Init<int>(input => input).Then<Post>().UsingResource(resource).WithRetry(3)
+                .End(s => s.Value).Build();
+            var worker = Runtime(store);
+            worker.RegisterDefinition(definition);
+            var conflict = new InstanceOwnerTests.OrdinaryFaultStore(rejectCompletion: true) { Inner = store };
+            for (var job = 0; job < 3; job++)
+            {
+                var first = job == 2 ? Runtime(conflict) : worker;
+                var started = await first.StartOrGetAsync<int, int>($"replay-{job}",
+                    definition.DefinitionId, definition.DefinitionVersion, job, token);
+                var id = started.InstanceId;
+                while (!entries.Any(e => e.Job == job))
+                    await first.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+                var replacement = Runtime(store);
+                while (!(await ReadAsync(host, id, token)).Terminal)
+                    await replacement.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+
+                var row = await ReadAsync(host, id, token);
+                var calls = entries.Where(e => e.Job == job).ToArray();
+                Assert.Equal(new[] { 1, job == 2 ? 1 : 2 }, calls.Select(e => e.Attempt));
+                Assert.Single(calls.Select(e => e.Operation).Distinct());
+                var entered = row.Activity.Values.Where(e => e.EntryConfirmed).ToArray();
+                Assert.Equal(2, entered.Length);
+                Assert.Equal(2, entered.Select(e => e.Dispatch.Id).Distinct().Count());
+                Assert.Equal(calls.Select(e => e.Attempt), entered.Select(e => e.Dispatch.Attempt).Order());
+                Assert.Single(entered.Select(e => e.Dispatch.Operation).Distinct());
+                withdrawn += VerifyDispatches(row, entered);
+                admitted.AddRange(row.Activity.Values.Select(e => e.AdmittedAt!.Value));
+                var history = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token);
+                Assert.Single(history.OfType<WorkflowStepCompletedEvent>());
+                Assert.Equal(WorkflowInstanceStatus.Completed, Assert.Single(history.OfType<WorkflowTerminalEvent>()).Status);
+                Assert.Equal(1, rollbacks);
+                Assert.Equal(job, duplicates);
+                (int, string)[] expected = job switch
+                {
+                    0 => [(1, "rolled back"), (1, "IOException"), (2, "committed")],
+                    1 => [(1, "committed"), (1, "IOException"), (2, "deduplicated")],
+                    _ => [(1, "committed"), (1, "deduplicated")]
+                };
+                Assert.Equal(expected, transactions.Where(e => e.Job == job).Select(e => (e.Attempt, e.Outcome)));
+                if (job == 2)
+                {
+                    // A conflict can be retried inline or on a later worker.
+                    // The two dispatches must represent the same attempt.
+                    var rejected = Assert.IsType<PhysicalDispatch>(conflict.RejectedDispatch);
+                    Assert.Contains(entered, e => e.Dispatch == rejected);
+                    var replay = Assert.Single(entered, e => e.Dispatch != rejected).Dispatch;
+                    Assert.Equal((rejected.Operation, rejected.Attempt, rejected.Generation),
+                        (replay.Operation, replay.Attempt, replay.Generation));
+                }
+            }
+            // A charged authorization may retire before the body can enter.
+            // Match every charge, including its admission time, to durable evidence.
+            Assert.Equal(withdrawn, metrics.Count(x => x == "unentered"));
+            var budget = await BudgetAsync(token);
+            Assert.Equal(admitted.Order(), budget.Charges.Select(c => c.At).Order());
+            await CheckBankAsync(3, 6 + withdrawn, token);
+        }
+        finally { await initializer.StopAsync(CancellationToken.None); }
+    }
+
     public async Task ContentionAsync(CancellationToken cancellation)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -186,6 +308,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
         var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<int>(input => input).Then<Post>().UsingResource(resource).WithRetry(3)
             .End(s => s.Value).Build();
+        var firstFour = Signal();
         var hosts = new List<IHost>();
         try
         {
@@ -195,7 +318,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
                 var host = new HostBuilder().ConfigureServices((_, collection) =>
                 {
                     foreach (var descriptor in services(storePort)) collection.Add(descriptor);
-                    collection.AddSingleton(new Post(this, worker, token));
+                    collection.AddSingleton(new Post(this, worker, token, firstFour: firstFour));
                     collection.AddOrcaCoreDurableEngine(Options(4)).AddWorkflow(definition);
                 }).Build();
                 hosts.Add(host);
@@ -224,6 +347,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
                         var output = TestContext.Current.TestOutputHelper!;
                         output.WriteLine($"job={job} instance={handle.InstanceId} expected={expected} " +
                             $"calls={string.Join(", ", entries.Where(e => e.Job == job))} " +
+                            $"transactions={string.Join(", ", transactions.Where(e => e.Job == job))} " +
                             $"observedRollbacks={rollbacks} observedDuplicates={duplicates}");
                         foreach (var item in row.Activity.Values)
                             output.WriteLine($"dispatch={item.Dispatch.Id} epoch={item.Dispatch.Grant.Epoch} " +
@@ -231,20 +355,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
                                 $"entered={item.EntryConfirmed} returned={item.Returned:O} expired={item.OrdinaryExpired}");
                     }
                     Assert.Equal(expected, entered.Length);
-                    foreach (var unused in row.Activity.Values.Where(a => !a.EntryConfirmed))
-                    {
-                        Assert.True(unused.Residual && unused.OrdinaryExpired);
-                        Assert.NotNull(unused.FrozenUntil);
-                        Assert.Null(unused.Returned);
-                        Assert.Contains(entered, a => a.Dispatch.Attempt == unused.Dispatch.Attempt &&
-                            a.Dispatch.Operation == unused.Dispatch.Operation && a.Dispatch.Id != unused.Dispatch.Id);
-                        Interlocked.Increment(ref withdrawn);
-                    }
-                    Assert.All(entered, a =>
-                    {
-                        Assert.NotNull(a.Returned);
-                        Assert.False(a.OrdinaryExpired);
-                    });
+                    Interlocked.Add(ref withdrawn, VerifyDispatches(row, entered));
                 }));
                 TestContext.Current.TestOutputHelper!.WriteLine($"wave={wave[0] / 16 + 1} elapsed={timer.Elapsed} entries={entries.Count} peak={peak}");
             }

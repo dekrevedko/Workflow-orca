@@ -28,6 +28,11 @@ public sealed class SqlServerOwnerProcessTests(SqlServerContainerFixture databas
 
     [Fact]
     [Trait("AC", "AC-702")]
+    public async Task DistributedBankReplayEvidence() =>
+        await Bank().ReplayEvidenceAsync(TestContext.Current.CancellationToken);
+
+    [Fact]
+    [Trait("AC", "AC-702")]
     public async Task DistributedBankContention() =>
         await Bank().ContentionAsync(TestContext.Current.CancellationToken);
 

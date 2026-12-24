@@ -74,8 +74,9 @@ a duplicate business effect or explain the additional confirmation. Seven
 later instrumented runs passed. The original assertion remains in force.
 [The contention test](../../../../tests/OrcaCore.ProviderCertification/DistributedResourceCertification.cs)
 now records per-job invocation and dispatch identity, attempt, epoch, expiry
-and return on mismatch. Retain this as an open qualification finding and
-capture those details on recurrence.
+and return on mismatch. The [second-entry investigation](second-entry-investigation.md)
+adds transaction outcomes and exception types, and shows how to distinguish
+a retry from replay of the same attempt. The historical cause remains open.
 
 ## Integration handoff
 
