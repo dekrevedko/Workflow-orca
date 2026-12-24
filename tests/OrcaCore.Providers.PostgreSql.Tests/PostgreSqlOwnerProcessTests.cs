@@ -5,6 +5,8 @@ using Xunit;
 
 namespace OrcaCore.Providers.PostgreSql.Tests;
 
+// Resource outcome counters are process-wide, just like the DAG gauges.
+[Collection(PostgreSqlDagPressureCollection.Name)]
 [Trait(Traits.Container, "PostgreSql")]
 [Trait("AC", "AC-648")]
 [Trait("AC", "AC-649")]
@@ -21,6 +23,28 @@ public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCert
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         await InstanceOwnerTests.VerifyHostedResourcesAsync(() =>
             PostgreSqlOwnerProcessWorker.Services(database.ConnectionString, schema), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-702")]
+    public async Task DistributedBankPartitions() =>
+        await (await BankAsync()).PartitionsAsync(TestContext.Current.CancellationToken);
+
+    [Fact]
+    [Trait("AC", "AC-702")]
+    public async Task DistributedBankContention() =>
+        await (await BankAsync()).ContentionAsync(TestContext.Current.CancellationToken);
+
+    private async Task<DistributedResourceCertification> BankAsync()
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await using var command = database.DataSource.CreateCommand($"create schema {schema}");
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        var connection = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString);
+        return new(schema, port => PostgreSqlOwnerProcessWorker.Services(
+            new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString) { Host = "127.0.0.1", Port = port }.ConnectionString,
+            schema), () => new Npgsql.NpgsqlConnection(database.ConnectionString),
+            typeof(PostgreSqlDurableProviderOptions), connection.Port, postgres: true);
     }
 
     [Theory]

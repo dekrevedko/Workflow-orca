@@ -53,3 +53,5 @@ The [Stage 2.6 host and recovery record](artifacts/stage-26-host.md) adds mixed 
 - [ ] 7.1 Run the existing #77 controls, #126 isolation case, #76 fairness workload, cancellation, lost acknowledgement and stale-dispatch matrix without weakening any original assertion. Record control failures separately.
 - [ ] 7.2 Run the PostgreSQL and SQL Server fault and contention matrix against identified builds. Record provider-specific failures and block unsupported claims.
 - [ ] 7.3 Execute the per-provider endurance protocol, reconcile all outputs and queues, archive raw measurements, verify rollback and obtain independent release review. Recheck documentation, OpenSpec and all required solution gates.
+
+[Stage 2.7 live faults and contention](artifacts/stage-27-live.md) records the three successive worker partitions, reverse recovery, three-host ordinary postings and separate protected controls. This is partial evidence for 7.1 and 7.2. The complete matrix and release review remain open.

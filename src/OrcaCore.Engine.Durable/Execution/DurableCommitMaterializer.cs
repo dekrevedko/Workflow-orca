@@ -77,7 +77,7 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
         {
             var alternative = DurableExecutionEnvelopeV2.Deserialize(wait.Checkpoint.Payload);
             parking = new(wait.Id, wait.Checkpoint, Attempts(alternative),
-                alternative.Fibers.Any(f => f.Phase == DurableFiberPhase.Runnable));
+                alternative.Fibers.Any(f => f.Phase == DurableFiberPhase.Runnable), wait.Visit);
         }
         var projectionOperations = aggregate.CreateProjectionWrites(decision.Events, decision.Checkpoint);
         var position = decision.Checkpoint is { ContentType: DurableExecutionEnvelopeV2.ContentType } checkpoint

@@ -6,9 +6,17 @@ using OrcaCore.Abstractions.Durable;
 namespace OrcaCore.Abstractions.Providers;
 
 internal sealed record OrdinaryParking(Guid Id, CheckpointWrite Checkpoint,
-    IReadOnlyDictionary<string, AttemptPosition> Attempts, bool Continue);
+    IReadOnlyDictionary<string, AttemptPosition> Attempts, bool Continue,
+    OrdinaryVisitBudget? Visit = null);
 
-internal enum OrdinaryBlock { Capacity, Class, Window, Predecessor }
+// Local scheduling time is only a veto. It never determines the provider's
+// authoritative grant, wait time or rate window and is never persisted.
+internal sealed record OrdinaryVisitBudget(System.Diagnostics.Stopwatch Elapsed, TimeSpan Duration)
+{
+    internal bool Exhausted => Elapsed.Elapsed >= Duration;
+}
+
+internal enum OrdinaryBlock { Capacity, Class, Window, Predecessor, Visit }
 
 internal sealed record OrdinaryWait(Guid Id, OrdinaryAdmission Request, long Sequence,
     DateTimeOffset CheckedAt, DateTimeOffset Due, OrdinaryBlock Reason, int CompetingClasses)

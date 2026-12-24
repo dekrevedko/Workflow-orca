@@ -61,13 +61,49 @@ internal sealed partial class RelationalInstanceAuthority
         var ids = budget.Owners(request.Dispatch.Grant.Instance);
         if (reservedOwners is not null && !ids.SequenceEqual(reservedOwners)) return null;
         Dictionary<Guid, InstanceAuthority> owners = [];
-        foreach (var id in ids)
+        if (postgres)
         {
-            var (row, _) = await LockAsync(connection, transaction, id, token, requireExisting: true).ConfigureAwait(false);
-            owners.Add(id, row);
+            foreach (var id in ids)
+            {
+                var (row, _) = await LockAsync(connection, transaction, id, token, requireExisting: true).ConfigureAwait(false);
+                owners.Add(id, row);
+            }
         }
+        else await ReadReservedOwnersAsync(connection, transaction, ids, owners, token).ConfigureAwait(false);
         return new(budget, owners, raw is null, key,
             await ReadHeadsAsync(connection, transaction, request, token).ConfigureAwait(false));
+    }
+
+    // SQL Server's append transaction already pinned the store and reserved
+    // every aggregate in canonical order. Keep that order for the row locks,
+    // without another pin, reservation and clock round trip per witness.
+    private async Task ReadReservedOwnersAsync(DbConnection connection, DbTransaction transaction, Guid[] ids,
+        Dictionary<Guid, InstanceAuthority> owners, CancellationToken token)
+    {
+        var keys = JsonSerializer.Serialize(ids.Select(id => id.ToString("D")).ToArray(), OrdinaryJson.Default.StringArray);
+        await using var command = Command(connection, transaction, $"""
+            declare @incarnation uniqueidentifier = (select incarnation from {store} where protocol=2);
+            declare @id uniqueidentifier;
+            declare witnesses cursor local fast_forward for
+                select convert(uniqueidentifier,[value]) from openjson(@ids) order by convert(int,[key]);
+            open witnesses;
+            fetch next from witnesses into @id;
+            while @@fetch_status=0
+            begin
+                select payload,@incarnation from {table} with (updlock,holdlock,forceseek) where instance_id=@id;
+                fetch next from witnesses into @id;
+            end
+            close witnesses;
+            deallocate witnesses;
+            """, ("ids", keys));
+        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+        foreach (var id in ids)
+        {
+            if (owners.Count != 0 && !await reader.NextResultAsync(token).ConfigureAwait(false) ||
+                !await reader.ReadAsync(token).ConfigureAwait(false))
+                throw new InvalidOperationException("Missing instance authority.");
+            owners.Add(id, ReadAuthority(reader, id, created: false).Row);
+        }
     }
 
     internal async Task DiscardColdBudgetAsync(DbConnection connection, DbTransaction transaction,

@@ -390,7 +390,7 @@ internal sealed partial class DurableCommandProcessor
             {
                 Ordinary = command.Ordinary,
                 Parking = command.Parking is { } wait
-                    ? (wait.Id, aggregate.DecideYield(command with { Envelope = wait.Envelope }).Checkpoint!)
+                    ? (wait.Id, aggregate.DecideYield(command with { Envelope = wait.Envelope }).Checkpoint!, wait.Visit)
                     : null
             },
             cancellationToken,

@@ -140,23 +140,29 @@ internal sealed partial class RelationalInstanceAuthority(
         {
             if (!await reader.ReadAsync(token).ConfigureAwait(false))
                 throw new InvalidOperationException("Missing instance authority.");
-            if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
-            var incarnation = reader.GetGuid(1);
-            pinned?.Verify(incarnation);
-            initialize = reader.IsDBNull(0);
-            if (initialize && !created)
-                throw new InvalidDataException("Existing execution authority has no persisted payload.");
-            row = initialize
-                ? new InstanceAuthority { Instance = instance, Store = incarnation }
-                : JsonSerializer.Deserialize(reader.GetString(0), InstanceAuthorityJson.Default.InstanceAuthority)
-                  ?? throw new InvalidDataException("Invalid execution authority.");
-            if (row.Store != incarnation || row.Instance != instance)
-                throw new InvalidDataException("Wrong execution store incarnation or workflow stream.");
+            (row, initialize) = ReadAuthority(reader, instance, created);
         }
         // Even a rejected cold governance proposal can commit the lock row
         // without validating its fence. Keep this inert epoch-zero row restorable.
         if (initialize) await SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
         return (row, await TimeAsync(connection, transaction, token).ConfigureAwait(false));
+    }
+
+    private (InstanceAuthority Row, bool Initialize) ReadAuthority(DbDataReader reader, Guid instance, bool created)
+    {
+        if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
+        var incarnation = reader.GetGuid(1);
+        pinned?.Verify(incarnation);
+        var initialize = reader.IsDBNull(0);
+        if (initialize && !created)
+            throw new InvalidDataException("Existing execution authority has no persisted payload.");
+        var row = initialize
+            ? new InstanceAuthority { Instance = instance, Store = incarnation }
+            : JsonSerializer.Deserialize(reader.GetString(0), InstanceAuthorityJson.Default.InstanceAuthority)
+              ?? throw new InvalidDataException("Invalid execution authority.");
+        if (row.Store != incarnation || row.Instance != instance)
+            throw new InvalidDataException("Wrong execution store incarnation or workflow stream.");
+        return (row, initialize);
     }
 
     internal async ValueTask SaveAsync(DbConnection connection, DbTransaction transaction, InstanceAuthority row,

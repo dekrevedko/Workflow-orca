@@ -28,6 +28,64 @@ public sealed class InMemoryInstanceOwnerTests
         await InstanceOwnerTests.VerifyOrdinaryAsync(provider.EventStore, provider.EventStore, TestContext.Current.CancellationToken);
     }
 
+    private sealed class CancelledCommand : DbException;
+
+    // SqlClient may surface an interrupted command as a DbException rather than
+    // OperationCanceledException. Force the callback to finish on either side
+    // of the monitor stop, without depending on a particular server's latency.
+    private sealed class ObservationPort(IInstanceAuthorityStore inner) : IInstanceAuthorityStore
+    {
+        internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal bool Block;
+
+        public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => inner.UtcNowAsync(token);
+        public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
+            inner.DiscoverExpiredAsync(limit, token, after);
+
+        public async ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply,
+            CancellationToken token)
+        {
+            if (!Block) return await inner.UpdateAuthorityAsync(id, apply, token);
+            Started.TrySetResult();
+            await Finish.Task;
+            throw new CancelledCommand();
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ActivityCommandInterruptionOnlyIgnoredWhenMonitorStopped(bool completed)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        var port = new ObservationPort((IInstanceAuthorityStore)provider.EventStore);
+        var runtime = new DurableCommandRuntime(provider.EventStore) { AuthorityPort = port };
+        var instance = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        var token = TestContext.Current.CancellationToken;
+        await using var owner = await DurableInstanceOwner.TryTakeAsync(runtime, instance, InstanceControl.None, token);
+        Assert.NotNull(owner);
+        using var scope = new DurableCommandRuntime.StepCancellationScope(runtime, instance, token);
+        using var monitor = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var dispatch = new PhysicalDispatch(Guid.NewGuid(), owner.Grant, 0, "activity", 1, false);
+        port.Block = true;
+        var watch = owner.WatchAsync(dispatch, scope, monitor.Token);
+        try
+        {
+            await port.Started.Task.WaitAsync(token);
+            if (completed) await monitor.CancelAsync();
+        }
+        finally
+        {
+            port.Block = false;
+            port.Finish.TrySetResult();
+        }
+        await watch;
+        Assert.Equal(!completed, scope.OperatorCancellationRequested);
+        if (completed) scope.RequireActivity();
+        else Assert.IsType<CancelledCommand>(Assert.Throws<InvalidOperationException>(scope.RequireActivity).InnerException);
+    }
+
     [Fact]
     public async Task UnboundInlineDriveCannotConsumeRecoveryBehindAnOlderClaim()
     {
@@ -554,6 +612,47 @@ public static partial class InstanceOwnerTests
                 await VerifyColdBudgetIsolationAsync(left, right, database, prefix, cold, disjoint, token);
             }
 
+            // Even with a completely free slot, a decision made after the local
+            // visit expired must park without authorizing an unenterable attempt.
+            var late = await Prepare(policy with { Name = resource + "-visit", QueueClasses = "00" });
+            var proposal = late.Ordinary!;
+            var instance = proposal.Dispatch.Grant.Instance;
+            var owner = await authority.UpdateAuthorityAsync(instance, (row, _) => row, token);
+            var owners = new Dictionary<Guid, InstanceAuthority> { [instance] = owner };
+            var clock = new System.Diagnostics.Stopwatch();
+            var alternative = new OrdinaryParking(proposal.Dispatch.Id, late.Checkpoint!,
+                new Dictionary<string, AttemptPosition>(), false, new(clock, TimeSpan.Zero));
+            var budget = OrdinaryBudget.Empty(proposal);
+            var deferred = budget.Prepare(late with { Parking = alternative }, owners, now, [], out var wait);
+            Assert.NotNull(deferred);
+            Assert.NotNull(wait);
+            Assert.Equal(OrdinaryBlock.Visit, wait.Reason);
+            Assert.Equal(now, wait.Due);
+            Assert.Empty(deferred.Active);
+            Assert.Empty(deferred.Charges);
+            Assert.Empty(owner.Activity);
+            owner.OrdinaryWaits = new() { [wait.Id] = wait };
+            var nextVisit = late with
+            {
+                Parking = alternative with { Visit = new(clock, TimeSpan.FromSeconds(1)) },
+                Ordinary = proposal with { Dispatch = proposal.Dispatch with { Id = Guid.NewGuid() } }
+            };
+            var admitted = deferred.Prepare(nextVisit, owners, now, [wait.Head], out var pending);
+            Assert.NotNull(admitted);
+            Assert.Null(pending);
+            Assert.Single(admitted.Charges);
+            Assert.Equal(nextVisit.Ordinary.Dispatch, Assert.Single(admitted.Active).Dispatch);
+            admitted.Commit(nextVisit, deferred, owners);
+            var unused = nextVisit.Ordinary.Dispatch;
+            Assert.False(owner.WithdrawUnentered(unused with { Id = Guid.NewGuid() }, now));
+            Assert.True(owner.WithdrawUnentered(unused, now));
+            Assert.False(owner.ConfirmOrdinary(unused, now));
+            Assert.False(owner.ObserveActivity(unused, now));
+            Assert.False(owner.WithdrawUnentered(unused, now));
+            Assert.Null(owner.Activity[unused.Id].Returned);
+            Assert.Equal(now, owner.Activity[unused.Id].OrdinaryUntil);
+            Assert.Single(admitted.Charges);
+
             var a = await Prepare(policy);
             var b = await Prepare(policy);
             var results = await Task.WhenAll(left.AppendAsync(a, token), right.AppendAsync(b, token));
@@ -665,7 +764,7 @@ public static partial class InstanceOwnerTests
         Assert.Contains("Window", distinct);
         Assert.Contains("Predecessor", distinct);
         Assert.Contains("admitted", distinct);
-        Assert.All(distinct, value => Assert.Contains(value, new[] { "Class", "Window", "Capacity", "Predecessor",
+        Assert.All(distinct, value => Assert.Contains(value, new[] { "Class", "Window", "Capacity", "Predecessor", "Visit", "unentered",
             "admitted", "possible_overlap", "stale", "owner_renewal_uncertain", "activity_uncertain" }));
     }
 
@@ -694,6 +793,17 @@ public static partial class InstanceOwnerTests
         var pending = store.AppendAsync(cold, token);
         Assert.True((await peer.AppendAsync(other, token)).IsSuccess);
         Assert.False(pending.IsCompleted);
+        if (prefix.Length != 0)
+        {
+            // Hold the SQL Server budget through the actual lock timeout.
+            // It must leave no grant and allow this exact append to retry.
+            var rejected = await pending.WaitAsync(token);
+            Assert.True(rejected.IsFailure);
+            Assert.IsType<OrcaCore.Abstractions.Errors.WorkflowConcurrencyException>(rejected.Error);
+            Assert.Empty(await ((IInstanceAuthorityStore)peer).UpdateAuthorityAsync(cold.Owner!.Instance,
+                (row, _) => row.Activity, token));
+            pending = store.AppendAsync(cold, token);
+        }
         await transaction.RollbackAsync(token);
         Assert.True((await pending).IsSuccess);
     }

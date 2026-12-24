@@ -126,7 +126,8 @@ public sealed class StateAndCodecGreenGuards
             ["OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs"] = 2,
             // Ordinary partition/name key framing and the provider-owned budget row.
             ["OrcaCore.Provider.Abstractions/OrdinaryAdmission.cs"] = 1,
-            ["OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.Ordinary.cs"] = 3,
+            // Includes ordered SQL Server witness GUIDs for the reserved authority read.
+            ["OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.Ordinary.cs"] = 4,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.Projections.cs"] = 2,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.Recovery.cs"] = 6,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.RecoveryOutbox.cs"] = 2,

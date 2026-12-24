@@ -89,6 +89,10 @@ internal sealed partial class SqlServerWorkflowStore
                 Parked = batch.Parked, ResourceWake = authority!.ReleasedResources is not null
             }) : outcome;
         }
+        catch (SqlServerWorkflowRecords.OrdinaryBusyException)
+        {
+            return InstanceAuthority.Conflict();
+        }
         catch (WaitContractMismatchException)
         {
             return EventStoreConflict.WaitContractMismatch();

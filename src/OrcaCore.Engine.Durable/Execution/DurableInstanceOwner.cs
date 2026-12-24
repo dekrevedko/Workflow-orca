@@ -232,10 +232,24 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        // The body has returned when its supervision token is stopped. SqlClient
+        // can report the interrupted observation as a database exception. The
+        // independent return write and publication fence must still succeed.
+        catch (System.Data.Common.DbException) when (token.IsCancellationRequested) { }
         catch (Exception error)
         {
             if (ordinary) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("activity_uncertain");
             step.SignalActivity(error);
+        }
+    }
+
+    internal async Task WithdrawUnenteredAsync(PhysicalDispatch entry)
+    {
+        if (await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+                (row, now) => row.WithdrawUnentered(entry, now), CancellationToken.None).ConfigureAwait(false))
+        {
+            Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("unentered");
+            runtime.ContinuationWake?.SignalResource();
         }
     }
 

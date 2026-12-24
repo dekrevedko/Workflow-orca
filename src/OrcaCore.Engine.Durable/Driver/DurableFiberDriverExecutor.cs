@@ -948,7 +948,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 {
                                     Ordinary = ordinary,
                                     Parking = parking is null ? null :
-                                        (waitId, BuildEnvelope(context, parking, state, ownedObligations)),
+                                        (waitId, BuildEnvelope(context, parking, state, ownedObligations),
+                                            new OrdinaryVisitBudget(elapsed, context.Budget.MaxSegmentDuration)),
                                     ExpectedStreamVersion = currentVersion
                                 },
                                 cancellationToken)).ConfigureAwait(false);
@@ -1060,6 +1061,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         if (executed.AdmissionRetired && (context.AdmissionToken.IsCancellationRequested ||
                             rejectedEntry?.Outcome == DurableSegmentOutcome.BudgetExhausted))
                             ownedDispatchClaim?.ReturnBeforeEntry();
+                        if (executed.AdmissionRetired && authorized is not null &&
+                            rejectedEntry?.Outcome == DurableSegmentOutcome.BudgetExhausted &&
+                            DurableInstanceOwner.For(context.InstanceId) is { } currentOwner)
+                            await currentOwner.WithdrawUnenteredAsync(authorized).ConfigureAwait(false);
                         if (executed.AdmissionRetired)
                             return rejectedEntry ?? new DurableSegmentResult(DurableSegmentOutcome.Conflict, "Local physical-entry authority was retired.");
                         execution = executed.Execution;

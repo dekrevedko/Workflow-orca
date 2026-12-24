@@ -9,6 +9,7 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 internal sealed partial class SqlServerWorkflowRecords
 {
     internal sealed class RoutingChangedException : Exception;
+    internal sealed class OrdinaryBusyException : Exception;
 
     // The phases below also order the separate admission queries. A writer may
     // discover later keys under earlier locks, never the reverse.
@@ -94,9 +95,24 @@ internal sealed partial class SqlServerWorkflowRecords
         Guid[]? witnesses = null;
         if (batch.Ordinary is { } ordinary)
         {
+            // A queued admission can outlive several complete changes of the
+            // active set. Reserve the budget in its normal position first, so
+            // the witness list cannot go stale while waiting for the same key.
+            reservations.Add(("ordinary", Convert.ToHexString(ordinary.Key), false));
+            try
+            {
+                await SqlServerTransactionLocks.ReserveManyAsync(connection, transaction, prefix + "orcacore_execution_store",
+                    reservations, token).ConfigureAwait(false);
+            }
+            catch (SqlException error) when (error.Number == 51001 && !token.IsCancellationRequested)
+            {
+                // Only the pre-write ordinary application lock timed out. No
+                // mutation or ambiguous commit may use this retry path.
+                throw new OrdinaryBusyException();
+            }
+            reservations.Clear();
             witnesses = await RelationalInstanceAuthority.DiscoverOrdinaryAsync(connection, transaction,
                 prefix, ordinary, token).ConfigureAwait(false);
-            reservations.Add(("ordinary", Convert.ToHexString(ordinary.Key), false));
             foreach (var owner in witnesses)
                 reservations.Add(("aggregate", owner.ToString("D"), false));
         }

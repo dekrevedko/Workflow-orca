@@ -126,13 +126,15 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
         var blocked = live.Count >= policy.Ceiling ? OrdinaryBlock.Capacity :
             live.Count(x => x.Class == policy.Class) >= policy.ClassLimit ? OrdinaryBlock.Class :
             (policy.PerLane ? lane == 0 : charges.Count >= policy.Starts) ? OrdinaryBlock.Window :
-            first is not null && (waiting is null || first.Sequence < waiting.Sequence) ? OrdinaryBlock.Predecessor : (OrdinaryBlock?)null;
+            first is not null && (waiting is null || first.Sequence < waiting.Sequence) ? OrdinaryBlock.Predecessor :
+            batch.Parking?.Visit?.Exhausted == true ? OrdinaryBlock.Visit : (OrdinaryBlock?)null;
         if (blocked is { } reason)
         {
             if (batch.Parking is not { } alternative || policy.QueueClasses is null) return null;
             // A return can advance this estimate. Keep an independent recovery time
             // for a lost signal, expired holder or removed queue index entry.
-            var due = reason == OrdinaryBlock.Predecessor ? now.AddSeconds(30) :
+            var due = reason == OrdinaryBlock.Visit ? now :
+                reason == OrdinaryBlock.Predecessor ? now.AddSeconds(30) :
                 live.Where(x => reason != OrdinaryBlock.Class || x.Class == policy.Class)
                     .Select(x => owners[x.Dispatch.Grant.Instance].Activity[x.Dispatch.Id].OrdinaryUntil)
                     .Concat(charges.Select(x => x.At.Add(policy.Window))).Min();
@@ -192,6 +194,22 @@ internal sealed partial class InstanceAuthority
                 EntryConfirmed: false, FrozenUntil: null } evidence ||
             evidence.Ordinary.Admission.Dispatch != dispatch || evidence.OrdinaryUntil <= Floor) return false;
         Activity[dispatch.Id] = evidence with { EntryConfirmed = true };
+        return true;
+    }
+
+    // Only the exact dispatch that lost its visit before entry can be retired.
+    // Keep the authorization and rate charge, without inventing a body return.
+    internal bool WithdrawUnentered(PhysicalDispatch dispatch, DateTimeOffset now)
+    {
+        if (!Owns(dispatch.Grant, now) || !IsCurrent(dispatch) ||
+            Activity[dispatch.Id] is not { Ordinary: { } receipt, EntryConfirmed: false,
+                OrdinaryExpired: false, FrozenUntil: null } evidence ||
+            receipt.Admission.Dispatch != dispatch) return false;
+        Activity[dispatch.Id] = evidence with
+        {
+            FrozenUntil = Floor, OrdinaryExpired = true, Residual = true
+        };
+        WakeOrdinary(receipt.Admission);
         return true;
     }
 
