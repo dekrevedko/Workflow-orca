@@ -7,10 +7,10 @@
 ## 2. Authoring and policy contracts
 
 - [x] 2.1 Add failing consumer and fingerprint tests for A, B, both, conflicts, repeated step types, invalid placement, missing configuration, unsupported providers and unsafe combinations. Preserve existing opt-out fingerprints.
-- [ ] 2.2 Implement typed keys, normalized descriptors and role-specific immutable policy catalogs. Exercise dynamic registration, duplicate profiles, readiness, worker capability matching and trim-safe Ephemeral registration.
+- [x] 2.2 Implement typed keys, normalized descriptors and role-specific immutable policy catalogs. Exercise dynamic registration, duplicate profiles, readiness, worker capability matching and trim-safe Ephemeral registration.
 - [x] 2.3 Add deterministic clock tests for total and per-lane limits, bursts, class caps, oldest eligible order and rate-only configurations. Implement the common decision logic and versioned advanced policy interface with stale and fault diagnostics.
 
-The [Stage 2.3 checkpoint](artifacts/stage-23-implementation.md) implements the Ephemeral host and catalog portions of 2.2 and 3.2–3.3. Durable worker matching, activation and cross-engine qualification remain open.
+The [Stage 2.3 checkpoint](artifacts/stage-23-implementation.md) implements the Ephemeral host and catalog portions of 2.2 and 3.2–3.3. [Stage 2.6](artifacts/stage-26-host.md) adds Durable worker matching and enables built-in distributed limits. Cross-engine local coordination remains open.
 
 ## 3. Local coordination and execution
 
@@ -27,17 +27,19 @@ The [Stage 2.3 checkpoint](artifacts/stage-23-implementation.md) implements the 
 - [x] 4.5 Connect physical activity, return, expiry and approved stop-fence handling. Verify isolated lost activity, live hangs, multiple failures, delayed writes and strict separation from protected execution.
 - [ ] 4.6 Verify the integrated reservation order across owners, head and authority operations, conversion checks and discovery contracts in the [provider handoff](artifacts/provider-integration.md). Prove disjoint progress with actual workflow appends, catalog initialization, wait cancellation and recovery.
 
-The [Stage 2.4 transaction and evidence](artifacts/stage-24-transaction.md) covers the distributed portion of 4.4 and the provider implementations in 4.2–4.3. Keep 4.2 open for the remaining failure cuts, 4.4 for tentative Durable local reservations, and 4.6 for the full lock, conversion and wait-recovery matrix. Task 4.5 uses deterministic activity histories. Live network and process qualification remains in 7.2. The public Durable gate stays closed through recoverable parking.
+The [Stage 2.4 transaction and evidence](artifacts/stage-24-transaction.md) covers the distributed portion of 4.4 and the provider implementations in 4.2–4.3. Keep 4.2 open for the remaining failure cuts, 4.4 for tentative Durable local reservations, and 4.6 for the full lock, conversion and wait-recovery matrix. Task 4.5 uses deterministic activity histories. Live network and process qualification remains in 7.2. The public Durable gate stayed closed through recoverable parking.
 
 ## 5. Durable waiting and wake-up
 
 - [x] 5.1 Commit per-occurrence queue state with continuation disposition. Release the visit, path and owner before waiting. Test the caller-visible owner loss from the raw prototype.
-- [ ] 5.2 Add bounded oldest-eligible selection with class and lane fairness. Verify cursor progress, non-barging, compatible replacement and inactive partitions under sustained arrivals.
-- [ ] 5.3 Atomically mark eligible work due, signal the existing scheduler after commit and support timed discovery after loss of every local signal. Test duplicate claims, rate-only eligibility and host loss around the commit.
-- [ ] 5.4 Reconcile cancellation, branch loss, generation retirement, workflow deadline, terminal cleanup, index repair and shutdown. Prove no ghost grant, missed successor or stale re-entry.
-- [ ] 5.5 Publish bounded counters, wait reasons, due time, pressure, stale outcomes, renewal uncertainty and possible physical overlap. Verify operational redaction and cardinality.
+- [x] 5.2 Add bounded oldest-eligible selection with class and lane fairness. Verify cursor progress, non-barging, compatible replacement and inactive partitions under sustained arrivals.
+- [x] 5.3 Atomically mark eligible work due, signal the existing scheduler after commit and support timed discovery after loss of every local signal. Test duplicate claims, rate-only eligibility and host loss around the commit.
+- [x] 5.4 Reconcile cancellation, branch loss, generation retirement, workflow deadline, terminal cleanup, index repair and shutdown. Prove no ghost grant, missed successor or stale re-entry.
+- [x] 5.5 Publish bounded counters, wait reasons, due time, pressure, stale outcomes, renewal uncertainty and possible physical overlap. Verify operational redaction and cardinality.
 
-The [Stage 2.5 wait protocol and evidence](artifacts/stage-25-parking.md) covers the distributed implementation. Remaining checks include sustained mixed arrivals for 5.2, forced process failure around the parking transaction for 5.3, branch, generation, shutdown and damaged-index cases for 5.4, and pressure and cardinality under load for 5.5. The provider tests exercise order, inactive partition exclusion, cancellation, lost replies, multiple waiting branches, index reconstruction, post-commit signals and replacement scheduler recovery. Public Durable activation remains gated by 2.2.
+The [Stage 2.5 wait protocol and evidence](artifacts/stage-25-parking.md) covers the distributed implementation. It exercises order, inactive partition exclusion, cancellation, lost replies, multiple waiting branches, index reconstruction, post-commit signals and replacement scheduler recovery.
+
+The [Stage 2.6 host and recovery record](artifacts/stage-26-host.md) adds mixed arrivals over four rate boundaries, forced exits around the parking commit, real host shutdown and replacement, orphan removal, and unlabelled pressure samples. Branch loss, generation replacement and deadline cleanup use deterministic forks of provider state. Keep the live fault, contention and endurance campaigns in section 7 separate from these checks.
 
 ## 6. Documentation and runnable examples
 

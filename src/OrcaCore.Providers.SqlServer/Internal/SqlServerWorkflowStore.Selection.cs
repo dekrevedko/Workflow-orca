@@ -61,6 +61,7 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
         await documents.PinAsync(connection, transaction, false, token).ConfigureAwait(false);
         await CheckIncarnationAsync(connection, transaction, capabilities, token).ConfigureAwait(false);
         var now = await Authority.TimeAsync(connection, transaction, token).ConfigureAwait(false);
+        await Authority.ReconcileDueAsync(connection, transaction, now, after, limit, token).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandTimeout = 5;

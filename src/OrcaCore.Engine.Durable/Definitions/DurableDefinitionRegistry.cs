@@ -12,13 +12,12 @@ namespace OrcaCore.Engine.Durable.Definitions;
 /// <summary>
 /// Keeps the workflow definition versions a durable host can resume.
 /// </summary>
-internal sealed class DurableDefinitionRegistry
+internal sealed partial class DurableDefinitionRegistry
 {
     private readonly ConcurrentDictionary<DurableDefinitionKey, RegisteredDefinition> definitions = [];
     internal DurableContractBindings? Contracts { get; init; }
     internal string? Partition { get; init; }
 
-    // Internal activation only until the public host can recover parked occurrences.
     internal ExecutionResourceCatalog DistributedResources { get; init; } = ExecutionResourceCatalog.Empty;
 
     internal OrdinaryPolicy DistributedPolicy(ExecutionResourceBinding binding)
@@ -156,7 +155,7 @@ internal sealed class DurableDefinitionRegistry
         string? policy = null;
         if (Contracts is { } contracts)
         {
-            var candidate = contracts.Effects.Bind(new WorkflowContractCandidate(key.DefinitionId.Value,
+            var candidate = Candidate(new WorkflowContractCandidate(key.DefinitionId.Value,
                 key.DefinitionVersion.Value, plan.Fingerprint, plan.Contracts), definition);
             policy = candidate.ProtectedPolicyDigest;
             if (!contracts.Set.Contains(candidate) && contracts.Set.Bind([candidate]) is { } conflict)

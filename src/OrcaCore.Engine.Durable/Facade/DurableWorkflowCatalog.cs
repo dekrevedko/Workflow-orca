@@ -11,7 +11,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
     private WorkflowContractCandidate Candidate(Guid id, int version, string fingerprint, object definition)
     {
         var compiled = WorkflowContractCandidate.Create(id, version, fingerprint, definition);
-        return runtime.Contracts?.Effects.Bind(compiled, definition) ?? compiled;
+        return runtime.Definitions.Candidate(compiled, definition);
     }
 
     // A provider can reject a binding. Do not run provider I/O from a service
@@ -108,6 +108,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                     d.DefinitionId.Value, d.DefinitionVersion.Value, d.DefinitionFingerprint.Value, d.RuntimeDefinition))
                     .ToArray()) is { } conflict)
             {
+                if (ResourceFailure(batch[conflict.Index].RuntimeDefinition, conflict.Path) is { } failure)
+                    throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.HostCompatibility(failure);
                 System.Diagnostics.Trace.TraceWarning(conflict.Diagnostic);
                 throw StagedRegistrationConflict(batch[conflict.Index], new DefinitionFingerprint(conflict.Fingerprint));
             }
@@ -119,14 +121,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
         }
     }
 
-    private static DefinitionHostCompatibilityFailure.ExecutionResources? ResourceFailure(object definition)
-    {
-        var issues = ((WorkflowDefinitionRuntimeMetadata)definition).ResourceSteps
-            .Select(step => step.Policy.Resource!)
-            .Select(binding => new ExecutionResourceIssue(binding.Resource, binding.WorkloadClass,
-                ExecutionResourceIssueReason.UnsupportedProvider)).ToArray();
-        return issues.Length == 0 ? null : new(issues);
-    }
+    private DefinitionHostCompatibilityFailure.ExecutionResources? ResourceFailure(object definition,
+        string? conflict = null) => runtime.Definitions.ResourceFailure(definition, eventStore, conflict);
 
     private IReadOnlyList<ResourcePoolName> MissingDurablePools(object runtimeDefinition) =>
         RequiredDurablePools(runtimeDefinition)

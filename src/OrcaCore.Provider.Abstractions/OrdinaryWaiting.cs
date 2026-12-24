@@ -11,7 +11,7 @@ internal sealed record OrdinaryParking(Guid Id, CheckpointWrite Checkpoint,
 internal enum OrdinaryBlock { Capacity, Class, Window, Predecessor }
 
 internal sealed record OrdinaryWait(Guid Id, OrdinaryAdmission Request, long Sequence,
-    DateTimeOffset CheckedAt, DateTimeOffset Due, OrdinaryBlock Reason)
+    DateTimeOffset CheckedAt, DateTimeOffset Due, OrdinaryBlock Reason, int CompetingClasses)
 {
     internal const string Prefix = "ordinary:";
     internal static Guid? Parse(string? marker) =>

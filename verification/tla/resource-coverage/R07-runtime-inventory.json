@@ -64,11 +64,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "cbd690a92ab272f433a9c4f19e73435871da672e313ca58ca207080ca2c53d1a"
+      "sha256": "4f929053fc09247fd7cb3fc5a59f819d5a5d4c3062f5d834cbfdcf66f1a5d803"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "adbebe45963c03700b010c50044bd78c2ae9935a474497868f4d4f02fd12860a"
+      "sha256": "c5b1322748481e0a15804fdbeb728941268718632cfb86755ccd84ce3f22955b"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -80,7 +80,7 @@
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "9ca9fa4f3d1a08494ded025a0895e3ebebaf04b4946be7e843160eade71ce785"
+      "sha256": "0fb26f718a2419cfafa94626d302ee1908ead5f2d60007f8085f0825272f2961"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ProtectedEffects.cs",
@@ -124,7 +124,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Diagnostics/OrcaCoreDurableDiagnostics.cs",
-      "sha256": "12611e773e0bd4e6f48fef7cf6f71d5d2b69f84fe489a9e69fece076b4a1c9f0"
+      "sha256": "b35ec95fd35eb3712c210f04ca077802db5d51635b1c48ffe9b889950802eaf5"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/ContinuationGroupingOptions.cs",
@@ -252,7 +252,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommitPipeline.cs",
-      "sha256": "c8d68be8c41330df94b00a1f26fd81bae4232b496ea2b93287e6602cc00e9f51"
+      "sha256": "0824c9f7c1d8eb53a047e3fa01372d50c5a5be97095d579af612318f61f7ce4e"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableInstanceOwner.cs",
@@ -296,7 +296,7 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/InstanceAuthority.cs",
-      "sha256": "2798e373fa00d17c9db4815147c4fd1d69617f97704f5e49f296f6dd4c75ac7d"
+      "sha256": "c639efe6dee71fdd9505f0caf3a6effc4aaff3a270a955d9c4566f65d9b66f81"
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/OutboxStoreRules.cs",
@@ -304,7 +304,7 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs",
-      "sha256": "d622fa25441c2b5752dcfcb357a23dcef7ed6402f1d21e12180010acd6fde1d6"
+      "sha256": "f76621f358f2bcdb07838eacbe905104ba6b95ea4c0e6054c6188966a63b715c"
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/SqlServerActivation.cs",
@@ -408,7 +408,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "1f253e1437e36ea5bdac91d181b09c1895a0869856e84c2dd5db76cea23110e0"
+      "sha256": "72be3f83ae7cc4890660dbd9e493e042fcc51c4c583f6a7ad18a8023c902a9ad"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -544,7 +544,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "8ae86d0871ff4bcc922768160835d44c86d17595bd75df60fc0138b39bff026d"
+      "sha256": "27ffa766c30f3efb5b0edab1a84621dc5d37d1cac7553b9fc6230080f088c3f7"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
@@ -850,15 +850,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "ea04fedc104971a8ac5291f449ab9629f336baf6d0c11f39a0854b78ecf7ab83"
+      "sha256": "57b3f496fc005086e9847d51114c7cc69ef05c968d198e06d63639c5a197e6ea"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "35bccd0e66d4a6996120883c8c377f85c18861f51c1b32dbd14f6c35289a4723"
+      "sha256": "b4b064b0a797adab5776b848a527fa7915fa64bc88a7cb1c6a92245d475d9651"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "7d87e7c26168a365307f86ce57b595c6f62be57304398ecc2132d6874124ec61"
+      "sha256": "c83d6fb1b883f27de865b3cfc8229a77c1a71f261002da629e03c06720ed7403"
     }
   ],
   "groups": [

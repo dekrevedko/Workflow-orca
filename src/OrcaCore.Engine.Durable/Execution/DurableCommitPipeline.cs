@@ -79,7 +79,8 @@ internal sealed class DurableCommitPipeline(
         if (appendResult.Value.ResourceWake) wake?.SignalResource();
         if (parked is not null)
         {
-            Diagnostics.OrcaCoreDurableDiagnostics.RecordResource(parked.Reason.ToString(), parked.Due - parked.CheckedAt);
+            Diagnostics.OrcaCoreDurableDiagnostics.RecordResource(parked.Reason.ToString(),
+                parked.Due - parked.CheckedAt, parked.CompetingClasses);
             wake?.ScheduleResource(parked.Due - parked.CheckedAt);
             return new DurableCommandResult(DurableCommandOutcome.Committed, null, appendResult.Value.NewVersion)
                 { Parked = parked };

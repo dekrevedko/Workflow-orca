@@ -32,6 +32,34 @@ public static partial class OwnerProcessCertification
         Assert.Equal((worker.Id, p.Definition, cut), (marker.Pid, marker.Definition, marker.Cut));
         var id = InstanceId.Parse(marker.Instance.ToString());
 
+        if (p.Parking)
+        {
+            await worker.KillAsync();
+            var stopped = await host.ReadAsync(id, token);
+            Assert.NotNull(Assert.Single(stopped.Activity.Values).Returned);
+            if (cut == Cut.AfterParking)
+            {
+                var wait = Assert.Single(stopped.OrdinaryWaits!.Values);
+                Assert.Equal(OrdinaryBlock.Window, wait.Reason);
+                Assert.DoesNotContain(wait.Request.Dispatch.Operation, stopped.Attempts!.Keys);
+            }
+            else Assert.Null(stopped.OrdinaryWaits);
+            Assert.Empty(Directory.GetFiles(p.Directory, "entry-*"));
+            host.AdvanceTo((await host.Authority.UtcNowAsync(token)).AddMinutes(4));
+            await DiscoverAsync(host, id, token);
+            var recovered = await host.ReadAsync(id, token);
+            Assert.Null(recovered.OrdinaryWaits);
+            Assert.Equal(2, recovered.Activity.Count);
+            Assert.Equal(2, recovered.Activity.Values.Select(x => x.Dispatch.Grant.Boot).Distinct().Count());
+            var entry = Read<Submission>(Assert.Single(Directory.GetFiles(p.Directory, "entry-*")));
+            Assert.Equal((Environment.ProcessId, 1), (entry.Pid, entry.Attempt));
+            Assert.Equal(WorkflowInstanceStatus.Completed,
+                Assert.Single((await host.HistoryAsync(id, token)).OfType<WorkflowTerminalEvent>()).Status);
+            Write(p.FileName("verified.json"), new { worker = worker.Id, controller = Environment.ProcessId,
+                marker.Instance, entry, cut = cut.ToString() });
+            return;
+        }
+
         if (cut == Cut.SameVersion) await TransferAsync(host, worker, p, id, token);
         else if (p.Control) await ControlAsync(host, worker, p, id, token);
         else await CrashAsync(host, worker, p, marker, id, token);

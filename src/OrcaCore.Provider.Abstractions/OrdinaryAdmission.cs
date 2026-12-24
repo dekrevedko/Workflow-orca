@@ -105,8 +105,12 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
         }
 
         var waiting = batch.Parking is { } option ? owner.OrdinaryWaits?.GetValueOrDefault(option.Id) : null;
-        if (waiting is not null && !waiting.Matches(request)) return null;
-        var first = heads.Where(h => h.Limit is null ||
+        // A fresh marker is the proposal ID. A resumed marker must still be
+        // owned by this exact occurrence under the authority lock.
+        if (waiting is not null ? !waiting.Matches(request) :
+            batch.Parking is { } resume && resume.Id != request.Dispatch.Id) return null;
+        var candidates = heads as IReadOnlyCollection<OrdinaryHead> ?? heads.ToArray();
+        var first = candidates.Where(h => h.Limit is null ||
             live.Count(x => OrdinaryWait.ClassKey(x.Class).AsSpan().SequenceEqual(h.ClassKey)) < h.Limit)
             .MinBy(h => h.Sequence);
         var charges = Charges.Where(x => now - x.At < policy.Window).ToList();
@@ -135,7 +139,7 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
             if (owner.Attempts?.GetValueOrDefault(request.Dispatch.Operation)?.Deadline is { } deadline && deadline < due)
                 due = deadline;
             var sequence = checked(Revision + 1);
-            parked = new(alternative.Id, request, waiting?.Sequence ?? sequence, now, due, reason);
+            parked = new(alternative.Id, request, waiting?.Sequence ?? sequence, now, due, reason, candidates.Count);
             return this with { Revision = sequence, Floor = now, Active = live.ToArray(), Charges = charges.ToArray() };
         }
         if (policy.Starts.HasValue) charges.Add(new(now, lane));

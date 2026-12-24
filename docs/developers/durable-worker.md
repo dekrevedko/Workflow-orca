@@ -55,6 +55,56 @@ static class DurableRegistration
 }
 ```
 
+### Share an orders database across workers
+
+Use the same resource name and partition on every worker connected to the same
+workflow store. After registering PostgreSQL or the experimental SQL Server
+provider, configure the budget once. This example allows four active step
+invocations across workers and ten starts in any rolling minute across all four.
+
+```csharp
+using OrcaCore;
+using OrcaCore.Hosting;
+
+var db = ExecutionResourceName.Create("orders-db");
+services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+{
+    StructuredExecution = new()
+    {
+        MaxConcurrentExecutionPathsPerInstance = 4,
+        StepThrottles = []
+    },
+    ResourcePools = new()
+    {
+        PartitionId = ResourceGovernancePartitionId.Create("orders"),
+        Pools = []
+    },
+    ExecutionResources = ExecutionResourceCatalog.Create(c =>
+        c.For(db).Distributed().MaxConcurrent(4).MaxStarts(10, TimeSpan.FromMinutes(1)))
+});
+```
+
+On a workflow path, use `.Then<SaveOrder>().UsingResource(db)`. For a step that
+always uses this database, put `[UsesResource("orders-db")]` on the step class
+instead. Other steps can share the same budget without a list of step types in
+the host. Keep calculation and notification in separate steps if only the save
+needs a slot. Avoid a legacy throttle on the same step.
+
+The application still opens and closes its own connections. One start counts
+one admitted invocation, including a fresh retry. A single invocation can issue
+several database transactions. Use one transaction per invocation if you want
+the start limit to bound transaction attempts. A waiting invocation parks
+without occupying a worker. On restart the scheduler can rediscover it even
+when the original wake-up was lost.
+
+The first registered definition using a resource binds its limits and class
+map in the store. An incompatible worker fails registration before it can pick
+up work. Restore the original configuration to recover parked work. Drain
+before migrating to a new key, since two keys create independent budgets.
+Durable currently accepts built-in distributed policies only. A permit can
+expire while an unreachable worker is still running. Keep protected execution
+for effects that must retain capacity until verified stop or settlement.
+
 ### Customize batches, leases and segment length
 
 This alternative sets the continuation caller limit to 20, the continuation

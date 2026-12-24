@@ -69,10 +69,10 @@ internal sealed partial class RelationalInstanceAuthority(
     internal async ValueTask<IReadOnlyList<Guid>> DiscoverAsync(int limit, CancellationToken token, Guid? after)
     {
         await using var connection = await open(token).ConfigureAwait(false);
-        await using var transaction = postgres ? null :
-            await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
-        if (transaction is not null) await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
+        await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
         var now = await TimeAsync(connection, transaction, token).ConfigureAwait(false);
+        await ReconcileDueAsync(connection, transaction, now, after, limit, token).ConfigureAwait(false);
         var due = $"(a.recover_at <= @now or exists (select 1 from {waits} w where w.instance_id=a.instance_id and w.due_at<=@now))";
         var query = postgres
             ? $"select instance_id from {table} a where {due} and instance_id > @after " +
@@ -81,9 +81,10 @@ internal sealed partial class RelationalInstanceAuthority(
               $"where {due} and instance_id > @after order by instance_id";
         await using var command = Command(connection, transaction, query, ("now", now), ("limit", limit),
             ("after", after ?? Guid.Empty));
-        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
         var instances = new List<Guid>();
-        while (await reader.ReadAsync(token).ConfigureAwait(false)) instances.Add(reader.GetGuid(0));
+        await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
+            while (await reader.ReadAsync(token).ConfigureAwait(false)) instances.Add(reader.GetGuid(0));
+        await transaction.CommitAsync(token).ConfigureAwait(false);
         return instances;
     }
 

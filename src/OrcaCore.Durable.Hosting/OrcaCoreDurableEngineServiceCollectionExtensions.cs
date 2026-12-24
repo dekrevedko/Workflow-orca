@@ -106,6 +106,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             {
                 Contracts = provider.GetRequiredService<DurableContractBindings>(),
                 Partition = copied.PartitionId.Value,
+                DistributedResources = copied.ExecutionResources,
                 WorkflowEventFailureLimit = copied.WorkflowEventFailureLimit,
                 WorkflowEventDestination = WorkflowEventMessageDispatcher.DestinationOf(
                     provider.GetService<IWorkflowEventDispatcher>()),
@@ -419,7 +420,8 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
     private static bool SameProfile(ValidatedDurableEngineHostOptions? left, ValidatedDurableEngineHostOptions? right)
     {
         if (left is null || right is null) return left is null && right is null;
-        return left.WorkflowEventFailureLimit == right.WorkflowEventFailureLimit &&
+        return DurableDefinitionRegistry.SameResources(left.ExecutionResources, right.ExecutionResources) &&
+            left.WorkflowEventFailureLimit == right.WorkflowEventFailureLimit &&
             left.Grouping == right.Grouping && left.OperatingPolicy == right.OperatingPolicy &&
             left.StructuredExecution.MaxConcurrentExecutionPathsPerInstance == right.StructuredExecution.MaxConcurrentExecutionPathsPerInstance &&
             string.Equals(left.PartitionId.Value, right.PartitionId.Value, StringComparison.Ordinal) &&

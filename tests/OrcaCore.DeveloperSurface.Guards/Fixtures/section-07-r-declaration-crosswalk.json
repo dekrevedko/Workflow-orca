@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 803,
-    "physicalDeclarations": 2769,
-    "activeFiles": 639,
-    "activeDeclarations": 2040,
+    "physicalFiles": 804,
+    "physicalDeclarations": 2771,
+    "activeFiles": 640,
+    "activeDeclarations": 2042,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -3662,6 +3662,12 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.Resources.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -4283,7 +4289,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlOwnerProcessTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlPromotionRecoveryTests.cs",
@@ -4613,7 +4619,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerOwnerProcessTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerPoolObservationTests.cs",

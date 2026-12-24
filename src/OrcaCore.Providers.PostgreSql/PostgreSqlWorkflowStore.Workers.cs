@@ -119,6 +119,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         await VerifyWorkerAsync(connection, transaction, capabilities, token).ConfigureAwait(false);
         await RepairWorkerActivationsAsync(connection, transaction, token).ConfigureAwait(false);
         var now = await Authority.TimeAsync(connection, transaction, token).ConfigureAwait(false);
+        await Authority.ReconcileDueAsync(connection, transaction, now, after, limit, token).ConfigureAwait(false);
         // Mirror CanRecover. Missing business capability must never hide a deadline,
         // cancellation or outstanding activity whose disposition is still unknown.
         await using var command = new NpgsqlCommand(

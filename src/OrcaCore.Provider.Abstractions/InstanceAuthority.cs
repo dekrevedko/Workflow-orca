@@ -470,7 +470,9 @@ internal sealed partial class InstanceAuthority
             Control = InstanceControl.None;
             RecoverAt = CleanupPending ? Floor : null;
         }
-        if (Terminal || PendingFailure || Control != InstanceControl.None) RemoveOrdinaryWaits(null);
+        if (Terminal || PendingFailure || Control != InstanceControl.None ||
+            OrdinaryWaits is not null && batch.Events.Any(e => e is WorkflowContinuedAsNewEvent))
+            RemoveOrdinaryWaits(null);
         else if (batch.WaitIds is { } retained)
         {
             RemoveOrdinaryWaits(retained);

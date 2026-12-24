@@ -101,7 +101,7 @@ public sealed class InMemoryInstanceOwnerTests
 
 }
 
-public static class InstanceOwnerTests
+public static partial class InstanceOwnerTests
 {
     private sealed class OrdinarySave : IStep<string>
     {
@@ -361,6 +361,7 @@ public static class InstanceOwnerTests
         Assert.Equal(2, waits.Length);
         Assert.NotEqual(waits[0].Sequence, waits[1].Sequence);
         Assert.NotEqual(waits[0].Request.Occurrence, waits[1].Request.Occurrence);
+        VerifyWaitRetirement(id, waits);
         Assert.Equal(DurableCommandOutcome.Committed, (await processor.ProcessAsync(new CancelWorkflowCommand
         {
             CommandId = CommandId.New(), InstanceId = id, RequestedAt = await authority.UtcNowAsync(token)
@@ -498,16 +499,19 @@ public static class InstanceOwnerTests
         DbConnection? database = null, string prefix = "")
     {
         var outcomes = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var pressure = new System.Collections.Concurrent.ConcurrentQueue<double>();
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, current) =>
         {
             if (instrument.Meter.Name == OrcaCoreDiagnostics.DurableSourceName &&
-                instrument.Name == "orca.execution_resource.policy_decisions")
+                instrument.Name is "orca.execution_resource.policy_decisions" or "orca.execution_resource.waiting_classes")
                 current.EnableMeasurementEvents(instrument);
         };
         listener.SetMeasurementEventCallback<long>((_, _, tags, _) =>
             outcomes.Enqueue(tags.Length == 1 && tags[0].Key == "outcome" && tags[0].Value is string outcome
                 ? outcome : "invalid dimensions"));
+        listener.SetMeasurementEventCallback<double>((_, value, tags, _) =>
+            pressure.Enqueue(tags.IsEmpty ? value : -1));
         listener.Start();
         if (database is not null) await database.OpenAsync(token);
         await VerifyRateWaitAsync(left, right, token);
@@ -653,6 +657,9 @@ public static class InstanceOwnerTests
         await VerifyLostReplyAsync(left, right, token);
         await VerifyOrdinaryDriverAsync(left, right, token);
         await VerifyWaitingSiblingsAsync(left, right, token);
+        await VerifyResourceWorkersAsync(left, right, database, prefix, token);
+        Assert.Contains(1d, pressure);
+        Assert.All(pressure, sample => Assert.True(sample >= 0));
         var distinct = outcomes.ToHashSet();
         Assert.Contains("Class", distinct);
         Assert.Contains("Window", distinct);

@@ -76,6 +76,7 @@ public sealed class DurableOperationalTelemetryTests
     private static readonly string[] RequiredHistograms =
     [
         "orca.execution_resource.next_check",
+        "orca.execution_resource.waiting_classes",
         OrcaCoreMetrics.CommandsDuration,
         OrcaCoreMetrics.StepsDuration,
         OrcaCoreMetrics.ProviderCommitDuration,

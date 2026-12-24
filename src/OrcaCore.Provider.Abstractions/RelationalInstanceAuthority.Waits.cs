@@ -39,14 +39,56 @@ internal sealed partial class RelationalInstanceAuthority
         return heads;
     }
 
+    // Inspect a bounded page of index hints, never the business checkpoint.
+    // A committed wait ID is unique. A removed ID cannot become current again.
+    // Use a separate read before the conditional delete so no queue update lock
+    // is held while reading an authority being cancelled by a concurrent writer.
+    internal async Task ReconcileDueAsync(DbConnection connection, DbTransaction transaction,
+        DateTimeOffset now, Guid? after, int limit, CancellationToken token)
+    {
+        var query = postgres ? $"""
+            with page as (
+                select instance_id,wait_id,queue_seq from {waits}
+                where due_at<=@now and instance_id>@after order by instance_id limit @limit
+            )
+            select w.instance_id,w.wait_id,w.queue_seq from page w
+            left join {table} a on a.instance_id=w.instance_id
+            where (a.payload::jsonb -> 'OrdinaryWaits' -> (w.wait_id::text)) is null
+            """ : $"""
+            with page as (
+                select top (@limit) instance_id,wait_id,queue_seq from {waits} with (readpast,readcommittedlock)
+                where due_at<=@now and instance_id>@after order by instance_id
+            )
+            select w.instance_id,w.wait_id,w.queue_seq from page w
+            left join {table} a on a.instance_id=w.instance_id
+            where not exists (select 1 from openjson(a.payload,'$.OrdinaryWaits') j
+                where j.[key]=lower(convert(varchar(36),w.wait_id)))
+            """;
+        await using var read = Command(connection, transaction, query,
+            ("now", now), ("after", after ?? Guid.Empty), ("limit", limit));
+        List<(Guid Instance, Guid Wait, long Sequence)> stale = [];
+        await using (var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false))
+            while (await reader.ReadAsync(token).ConfigureAwait(false))
+                stale.Add((reader.GetGuid(0), reader.GetGuid(1), reader.GetInt64(2)));
+        foreach (var row in stale)
+        {
+            await using var clear = Command(connection, transaction, $"""
+                delete from {waits} where instance_id=@instance and wait_id=@id and queue_seq=@seq and due_at<=@now
+                """, ("instance", row.Instance), ("id", row.Wait), ("seq", row.Sequence), ("now", now));
+            await clear.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }
+    }
+
     private async Task SaveWaitAsync(DbConnection connection, DbTransaction transaction,
         Guid instance, OrdinaryWait wait, CancellationToken token)
     {
         // Preserve priority on recheck. A missing derived row is recreated with
         // its original sequence from the locked authority, never a fresh ticket.
         await using var update = Command(connection, transaction, $"""
-            update {waits} set due_at=@due where wait_id=@id and instance_id=@instance and queue_seq=@seq
-            """, ("due", wait.Due.ToUniversalTime()), ("id", wait.Id), ("instance", instance), ("seq", wait.Sequence));
+            update {waits} set due_at=@due,resource_key=@key,class_key=@classKey,
+                class_limit=nullif(@cap,0),queue_seq=@seq where wait_id=@id and instance_id=@instance
+            """, ("due", wait.Due.ToUniversalTime()), ("id", wait.Id), ("instance", instance), ("seq", wait.Sequence),
+            ("key", wait.Request.Key), ("classKey", wait.Head.ClassKey), ("cap", wait.Head.Limit ?? 0));
         if (await update.ExecuteNonQueryAsync(token).ConfigureAwait(false) == 1) return;
         await using var insert = Command(connection, transaction, $"""
             insert into {waits}(wait_id,instance_id,resource_key,class_key,class_limit,queue_seq,due_at)

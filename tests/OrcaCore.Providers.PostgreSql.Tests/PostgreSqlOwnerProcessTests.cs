@@ -12,6 +12,17 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCertificationTests.Database database)
     : IClassFixture<PostgreSqlResourceGovernanceCertificationTests.Database>
 {
+    [Fact]
+    [Trait("AC", "AC-702")]
+    public async Task DistributedResourceWorkerReadinessAndShutdown()
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await using var command = database.DataSource.CreateCommand($"create schema {schema}");
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        await InstanceOwnerTests.VerifyHostedResourcesAsync(() =>
+            PostgreSqlOwnerProcessWorker.Services(database.ConnectionString, schema), TestContext.Current.CancellationToken);
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     [Trait("AC", "DR-AC-024")]
