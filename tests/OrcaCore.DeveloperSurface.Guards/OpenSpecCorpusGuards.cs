@@ -1592,7 +1592,12 @@ public sealed partial class OpenSpecCorpusGuards
         OpenSpec24History.VerifyDurableTerminal();
         var terminalAmendment = ResolveChangeRecord(root, "observe-durable-workflow-state");
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(terminalAmendment, "artifacts", "post-gate-amendment.json"))))
-            .Should().Be("26f30c0480257c9ac8c8d8efadf852620bfe3af3cb5ce373b87c729c2ecaae23");
+            .Should().Be("267576518f136a5de69037d2a092cd69ffb9aabdb4fc22fb8dab148204f1430a");
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(terminalAmendment, "artifacts", "qualification.md"))))
+            .Should().Be("936a420ef6b7e3cbccbbc97a5ab3787f772f078de4a7fe19b017d1aeed90c781");
+        var terminalTasks = File.ReadAllLines(Path.Combine(terminalAmendment, "tasks.md"));
+        foreach (var task in new[] { "1.1", "1.2", "1.3", "2.1", "2.2", "2.3", "2.4", "3.1", "3.2", "3.3", "3.4" })
+            terminalTasks.Should().ContainSingle(line => line.StartsWith($"- [x] {task} ", StringComparison.Ordinal));
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(terminalAmendment, "artifacts", "contracts.md"))))
             .Should().Be("b6b14df183d73a6e8aff86e5e24dde9a62b0412b715ddebb9620384168f801b1");
         OpenSpec24History.VerifyStorageIsolation();

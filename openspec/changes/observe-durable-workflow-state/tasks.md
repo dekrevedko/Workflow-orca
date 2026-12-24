@@ -13,7 +13,7 @@
 
 ## 3. Verification and guidance
 
-- [ ] 3.1 Exercise InMemory and real PostgreSQL and SQL Server, including separate observers and executors, remote completion without a hint, cold reopen, cancellation before finalization and a worker-owned rejection. Check final snapshot equivalence with the committed query.
-- [ ] 3.2 Measure pending read rate, outstanding reads, burst handling and retained subscriptions after completion and cancellation against output waiting. Report scheduling and provider limitations.
-- [ ] 3.3 Update developer guidance and runnable examples for resultless and unsuccessful workflows, deadlines, retention, fresh handles after restart, exact registration checks and the distinction from physical settlement.
-- [ ] 3.4 Run strict OpenSpec, public API, behavior, integration and existing output, settlement and DAG regressions. Record evidence and remaining qualification limits. Independently review and commit the final checkpoint.
+- [x] 3.1 Exercise InMemory and real PostgreSQL and SQL Server, including separate observers and executors, remote completion without a hint, cold reopen, cancellation before finalization and a worker-owned rejection. Check final snapshot equivalence with the committed query.
+- [x] 3.2 Measure pending read rate, outstanding reads, burst handling and retained subscriptions after completion and cancellation against output waiting. Report scheduling and provider limitations.
+- [x] 3.3 Update developer guidance and runnable examples for resultless and unsuccessful workflows, deadlines, retention, fresh handles after restart, exact registration checks and the distinction from physical settlement.
+- [x] 3.4 Run strict OpenSpec, public API, behavior, integration and existing output, settlement and DAG regressions. Record evidence and remaining qualification limits. Independently review and commit the final checkpoint.

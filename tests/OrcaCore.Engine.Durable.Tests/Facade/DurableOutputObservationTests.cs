@@ -317,8 +317,10 @@ public sealed class DurableOutputObservationTests : IDisposable
         Assert.Equal(3, clock.Fired);
     }
 
-    [Fact]
-    public async Task IdleRechecksKeepTheHostSubscriptionListStableWithThousandsOfWaiters()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdleRechecksKeepTheHostSubscriptionListStableWithThousandsOfWaiters(bool terminal)
     {
         const int waiterCount = 2048;
         var (local, _) = await StartWaitingAsync();
@@ -332,7 +334,8 @@ public sealed class DurableOutputObservationTests : IDisposable
         var baseline = Subscribers();
         var initialReads = reads.Count;
         using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var waits = Enumerable.Range(0, waiterCount).Select(_ => local.WaitForOutputAsync(caller.Token).AsTask()).ToArray();
+        Task Observe() => terminal ? local.WaitForTerminalAsync(caller.Token).AsTask() : local.WaitForOutputAsync(caller.Token).AsTask();
+        var waits = Enumerable.Range(0, waiterCount).Select(_ => Observe()).ToArray();
         try
         {
             await clock.ExpectArmsAsync(waiterCount, token);
@@ -355,6 +358,9 @@ public sealed class DurableOutputObservationTests : IDisposable
         }
 
         Assert.All(waits, wait => Assert.True(wait.IsCanceled));
+        Assert.Equal(0, reads.Outstanding);
+        clock.Advance(Interval * 3);
+        Assert.Equal(initialReads + 3 * waiterCount, reads.Count);
         Assert.Equal(baseline, Subscribers());
     }
 
@@ -458,6 +464,7 @@ public sealed class DurableOutputObservationTests : IDisposable
             Assert.Null(reads.OnNextRead);
             var notify = Subscribers(hub)!;
             Assert.Equal(1 + (before?.GetInvocationList().Length ?? 0), notify.GetInvocationList().Length);
+            Assert.Equal(1, reads.Outstanding);
             for (var i = 0; i < 100; i++) notify(local.InstanceId);
             clock.Advance(Interval * 10);
             Assert.Equal(start + 1, reads.Count);
@@ -473,6 +480,7 @@ public sealed class DurableOutputObservationTests : IDisposable
             clock.Advance(TimeSpan.FromMilliseconds(1));
             await waiting.WaitAsync(Watchdog, token);
             Assert.Equal(start + 3, reads.Count);
+            Assert.Equal(0, reads.Outstanding);
             Assert.Equal(1, clock.Fired);
             Assert.True(clock.Current.Disposed);
             Assert.Equal(before, Subscribers(hub));
@@ -726,6 +734,8 @@ public sealed class DurableOutputObservationTests : IDisposable
     private sealed class ObservationReads(IWorkflowProjectionStore store) : IWorkflowProjectionStore
     {
         private int count;
+        private int outstanding;
+        internal int Outstanding => Volatile.Read(ref outstanding);
         private Func<CancellationToken, Task>? onNextRead;
         internal int Count => Volatile.Read(ref count);
         internal bool Hide { get; set; }
@@ -739,16 +749,21 @@ public sealed class DurableOutputObservationTests : IDisposable
 
         public async Task<Option<WorkflowProjectionSnapshot>> GetAsync(InstanceId id, CancellationToken token)
         {
-            var result = await store.GetAsync(id, token);
-            if (Hide) result = Option<WorkflowProjectionSnapshot>.None;
-            if (result.HasValue && Project is not null) result = Option<WorkflowProjectionSnapshot>.Some(Project(result.Value));
-            Interlocked.Increment(ref count);
-            LastStatus = result.HasValue ? result.Value.Status : null;
-            if (Interlocked.Exchange(ref onNextRead, null) is { } hook)
+            Interlocked.Increment(ref outstanding);
+            try
             {
-                await hook(token);
+                var result = await store.GetAsync(id, token);
+                if (Hide) result = Option<WorkflowProjectionSnapshot>.None;
+                if (result.HasValue && Project is not null) result = Option<WorkflowProjectionSnapshot>.Some(Project(result.Value));
+                Interlocked.Increment(ref count);
+                LastStatus = result.HasValue ? result.Value.Status : null;
+                if (Interlocked.Exchange(ref onNextRead, null) is { } hook)
+                {
+                    await hook(token);
+                }
+                return result;
             }
-            return result;
+            finally { Interlocked.Decrement(ref outstanding); }
         }
 
         public Task ApplyAsync(IReadOnlyList<ProjectionWrite> writes, CancellationToken token)

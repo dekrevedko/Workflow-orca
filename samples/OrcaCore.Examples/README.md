@@ -15,6 +15,8 @@ dotnet run --project samples/OrcaCore.Examples -- --real-world customs
 
 Use `--list` to see the 24 in-process workflows or `--real-world` to run them together. Use `--postgres` to list 12 database jobs. Follow the [PostgreSQL setup](PostgreSql/README.md) before running one. Pass `--help` for all modes.
 
+Run `dotnet run --project samples/OrcaCore.Examples -- --terminal` to [observe two resultless workflows](TerminalExample.cs). Invoice registration completes. A separate collection workflow receives a cancellation request and the example waits for its final status. See [Durable observation](../../docs/developers/durable.md#wait-for-a-final-status).
+
 ## Learn the building blocks
 
 [Typed workflow](Basics/typed/README.md) · [Branches and batches](Basics/structured/README.md) · [Dependent nodes](Basics/dag/README.md)

@@ -1,6 +1,6 @@
 {
   "change": "observe-durable-workflow-state",
-  "stage": "ApprovedPending",
+  "stage": "Complete",
   "approvedProposal": "fb60c081af130aebbec58086a943052c654fffe9",
   "reviewedProposalTree": "db91caeb795795b6ee88994ab99df865982c6e69",
   "approval": "Owner authorized adoption after independent approval of the proposal and amendments.",
@@ -46,5 +46,26 @@
     "3.3",
     "3.4"
   ],
-  "provenanceSha256": "77be59a7b70393babea9fdab4043dfa1288fabdfb0a27a95529342ec018de813"
+  "provenanceSha256": "77be59a7b70393babea9fdab4043dfa1288fabdfb0a27a95529342ec018de813",
+  "canonicalCheckpoint": "0a5144d0089069fef9b92559cec19a9be4a7ee62",
+  "canonicalReviewedTree": "66449491d0393cb984b35f96b722f597d9de36ae",
+  "implementationCheckpoint": "ad54bcc9434d28ac79c0936fb3c3fb2a8c8de985",
+  "implementationReviewedTree": "ea1d3f63609b5bcf468b02ac1da0faa2da9e9efd",
+  "independentReview": "One independent reviewer approved each of the named trees after corrections.",
+  "implementationTaskCount": 4,
+  "qualificationPath": "openspec/changes/observe-durable-workflow-state/artifacts/qualification.md",
+  "qualificationSha256": "936a420ef6b7e3cbccbbc97a5ab3787f772f078de4a7fe19b017d1aeed90c781",
+  "executableEvidence": [
+    "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableOutputObservationTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableStartTimestampTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableWorkflowFacadeTests.cs",
+    "tests/OrcaCore.Engine.Ephemeral.Tests/Failures/OriginalStepFailureTests.cs",
+    "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableLifecycleFacadeTests.cs",
+    "tests/OrcaCore.ProviderCertification/DurableTerminalCertification.cs",
+    "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTerminalTests.cs",
+    "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTerminalTests.cs",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/PublicApi/v1/OrcaCore.api.txt",
+    "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
+    "samples/OrcaCore.Examples/TerminalExample.cs"
+  ]
 }
