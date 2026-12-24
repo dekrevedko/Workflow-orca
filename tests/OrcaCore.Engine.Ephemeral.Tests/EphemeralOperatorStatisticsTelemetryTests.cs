@@ -14,6 +14,7 @@ public sealed class EphemeralOperatorStatisticsTelemetryTests
 {
     private static readonly string[] RequiredInstrumentNames =
     [
+        "orca.execution_resource.policy_decisions",
         OrcaCoreMetrics.CommandsProcessed,
         OrcaCoreMetrics.EventsApplied,
         OrcaCoreMetrics.StepsCompleted,

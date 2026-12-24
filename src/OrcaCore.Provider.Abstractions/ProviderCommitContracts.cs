@@ -24,6 +24,7 @@ public sealed record ProviderCommitBatch
     [JsonIgnore] internal Guid[]? OwnerSettlementIntents { get; init; }
     [JsonIgnore] internal bool OwnerAwaitingRelease { get; init; }
     [JsonIgnore] internal bool OwnerFailureElected { get; init; }
+    [JsonIgnore] internal OrdinaryAdmission? Ordinary { get; init; }
     [JsonIgnore] internal DispatchDecision? OwnerDecision { get; init; }
     [JsonIgnore] internal IReadOnlyDictionary<string, AttemptPosition>? OwnerCurrentAttempts { get; init; }
 

@@ -6,6 +6,10 @@ using OrcaCore.Engine.Durable.Definitions;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using Xunit;
+using System.Data.Common;
+using OrcaCore.Abstractions.Primitives;
+using Microsoft.Extensions.DependencyInjection;
+using OrcaCore.Hosting;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
@@ -14,6 +18,14 @@ namespace OrcaCore.ProviderCertification;
 [Trait("AC", "AC-648")]
 public sealed class InMemoryInstanceOwnerTests
 {
+    [Fact]
+    [Trait("AC", "AC-702")]
+    public async Task AtomicOrdinaryDispatch()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyOrdinaryAsync(provider.EventStore, provider.EventStore, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task UnboundInlineDriveCannotConsumeRecoveryBehindAnOlderClaim()
     {
@@ -89,6 +101,323 @@ public sealed class InMemoryInstanceOwnerTests
 
 public static class InstanceOwnerTests
 {
+    private sealed class OrdinarySave : IStep<string>
+    {
+        internal int Calls;
+
+        public ValueTask<StepResult> ExecuteAsync(StepContext<string> context, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref Calls);
+            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        }
+    }
+
+    private sealed class LostReplyStore : global::OrcaCore.Hosting.Tests.DagEventStoreProbe,
+        IOrdinaryAdmissionStore, IWorkflowStartIdempotencyStore
+    {
+        private IInstanceAuthorityStore Authority => (IInstanceAuthorityStore)Inner;
+        internal ProviderCommitBatch? Lost;
+        internal int Resolutions;
+
+        public override async Task<Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken token)
+        {
+            var result = await Inner.AppendAsync(batch, token);
+            if (batch.Ordinary is not null && result.IsSuccess && Interlocked.CompareExchange(ref Lost, batch, null) is null)
+                throw new IOException("Lost ordinary append acknowledgement.");
+            return result;
+        }
+
+        public Task<Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(string key, CancellationToken token) =>
+            ((IWorkflowStartIdempotencyStore)Inner).GetStartedAsync(key, token);
+
+        public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => Authority.UtcNowAsync(token);
+        public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
+            Authority.DiscoverExpiredAsync(limit, token, after);
+        public ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply, CancellationToken token) =>
+            Authority.UpdateAuthorityAsync(id, (row, time) =>
+            {
+                var result = apply(row, time);
+                if (Lost is not null && result is true && row.ResolveOrdinary(Lost)) Interlocked.Increment(ref Resolutions);
+                return result;
+            }, token);
+    }
+
+    private static async Task VerifyLostReplyAsync(IWorkflowEventStore store, IWorkflowEventStore peer, CancellationToken token)
+    {
+        var step = new OrdinarySave();
+        using var services = new ServiceCollection().AddSingleton(step).BuildServiceProvider();
+        var db = ExecutionResourceName.Create("lost-reply-db");
+        var registry = new DurableDefinitionRegistry(services)
+        {
+            DistributedResources = ExecutionResourceCatalog.Create(c =>
+                c.For(db).Distributed().MaxConcurrent(1).MaxStarts(2, TimeSpan.FromMinutes(1)))
+        };
+        var probe = new LostReplyStore { Inner = store };
+        DurableWorkflowRuntime Runtime(IWorkflowEventStore events) =>
+            new(new DurableCommandProcessor(events) { Definitions = registry }, registry, TimeProvider.System,
+                projectionStore: (IWorkflowProjectionStore)store);
+        var runtime = Runtime(probe);
+        var definition = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(input => input).Then<OrdinarySave>().UsingResource(db).WithStepTimeout(TimeSpan.FromMinutes(3)).End().Build();
+        runtime.RegisterDefinition(definition);
+        var started = await runtime.StartOrGetAsync<string, string>(Guid.NewGuid().ToString(),
+            definition.DefinitionId, definition.DefinitionVersion, "order", token);
+        Assert.NotNull(probe.Lost);
+        Assert.True(probe.Resolutions > 0);
+        Assert.Equal(0, step.Calls);
+        var first = probe.Lost.Ordinary!.Dispatch;
+        var clock = ((IFencedTimerScheduler)peer).InstanceAuthorityClock;
+        var prior = clock.TestUtcNow;
+        try
+        {
+            var advanced = (await ((IInstanceAuthorityStore)peer).UtcNowAsync(token)).AddSeconds(31);
+            clock.TestUtcNow = () => advanced;
+            await Runtime(peer).DriveAsync(started.InstanceId, DurableDriveMode.RequiredShared, token);
+            Assert.Equal(1, step.Calls);
+            var attempts = await ((IInstanceAuthorityStore)peer).UpdateAuthorityAsync(started.InstanceId.Value,
+                (row, _) => row.Activity.Values.ToArray(), token);
+            Assert.Equal(2, attempts.Length);
+            var second = Assert.Single(attempts, a => a.EntryConfirmed).Dispatch;
+            Assert.NotEqual(first.Id, second.Id);
+            Assert.Equal((first.Operation, first.Attempt, first.Deadline), (second.Operation, second.Attempt, second.Deadline));
+        }
+        finally { clock.TestUtcNow = prior; }
+    }
+
+    private static async Task VerifyOrdinaryDriverAsync(IWorkflowEventStore store, IWorkflowEventStore peer, CancellationToken token)
+    {
+        var step = new OrdinarySave();
+        using var services = new ServiceCollection().AddSingleton(step).BuildServiceProvider();
+        var resource = ExecutionResourceName.Create("orders-db");
+        var registry = new DurableDefinitionRegistry(services)
+        {
+            DistributedResources = ExecutionResourceCatalog.Create(c =>
+                c.For(resource).Distributed().MaxConcurrent(1).MaxStarts(1, TimeSpan.FromMinutes(1)))
+        };
+        var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store) { Definitions = registry },
+            registry, TimeProvider.System);
+        var definition = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(input => input).Then<OrdinarySave>().UsingResource(resource)
+            .WithStepTimeout(TimeSpan.FromMinutes(2)).End().Build();
+        runtime.RegisterDefinition(definition);
+        var started = await runtime.StartOrGetAsync<string, string>(Guid.NewGuid().ToString(),
+            definition.DefinitionId, definition.DefinitionVersion, "order", token);
+        await runtime.DriveAsync(started.InstanceId, DurableDriveMode.RequiredShared, token);
+        Assert.Equal(1, step.Calls);
+        var evidence = await ((IInstanceAuthorityStore)peer).UpdateAuthorityAsync(started.InstanceId.Value,
+            (row, _) => Assert.Single(row.Activity.Values), token);
+        Assert.True(evidence.EntryConfirmed);
+        Assert.NotNull(evidence.Returned);
+        Assert.NotNull(evidence.Dispatch.Deadline);
+        Assert.Equal("orders-db", evidence.Ordinary!.Admission.Policy.Name);
+        Assert.True(evidence.Ordinary.Checkpoint.Version > evidence.Ordinary.ExpectedVersion);
+        Assert.Equal(WorkflowInstanceStatus.Completed,
+            (await ((IWorkflowProjectionStore)peer).GetAsync(started.InstanceId, token)).Value.Status);
+    }
+
+    public static async Task VerifyOrdinaryAsync(IWorkflowEventStore left, IWorkflowEventStore right, CancellationToken token,
+        DbConnection? database = null, string prefix = "")
+    {
+        var now = DateTimeOffset.UnixEpoch.AddYears(55);
+        var clocks = new[] { left, right }.Distinct().Select(x => ((IFencedTimerScheduler)x).InstanceAuthorityClock).ToArray();
+        var saved = clocks.Select(c => c.TestUtcNow).ToArray();
+        foreach (var clock in clocks) clock.TestUtcNow = () => now;
+        var resource = Guid.NewGuid().ToString("N");
+        var policy = new OrdinaryPolicy(resource, 1, 2, TimeSpan.FromMinutes(1), false, null, null, "v1");
+        var authority = (IInstanceAuthorityStore)left;
+        async Task<ProviderCommitBatch> Prepare(OrdinaryPolicy profile)
+        {
+            var id = InstanceId.Parse(Guid.NewGuid().ToString());
+            var grant = Assert.IsType<ExecutionGrant>(await authority.UpdateAuthorityAsync(id.Value,
+                (row, time) => row.Take(Guid.NewGuid(), "ledger", time, InstanceControl.None), token));
+            var dispatch = new PhysicalDispatch(Guid.NewGuid(), grant, 0, "write", 1, false, now.AddMinutes(3));
+            return new ProviderCommitBatch
+            {
+                StreamId = new(id), ExpectedVersion = StreamVersion.Empty, Owner = grant,
+                Events = [new WorkflowStartedEvent
+                {
+                    EventId = EventId.Create(Guid.NewGuid().ToString("N")), InstanceId = id,
+                    CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = now,
+                    DefinitionId = DefinitionId.New(), DefinitionVersion = DefinitionVersion.Initial
+                }],
+                OwnerCurrentAttempts = new Dictionary<string, AttemptPosition> { ["write"] = new(0, 1, dispatch.Deadline) },
+                Ordinary = new OrdinaryAdmission(profile, "ledger", "branch/1", "save", dispatch),
+                Checkpoint = new CheckpointWrite(id, new StreamVersion(1), "application/orcacore-certification", [1])
+            };
+        }
+
+        try
+        {
+            if (database is not null)
+            {
+                await database.OpenAsync(token);
+                await VerifyOrdinaryRollbackAsync(left, right, database, prefix, await Prepare(policy), token);
+                var cold = await Prepare(policy with { Name = resource + "-cold" });
+                var disjoint = await Prepare(policy with { Name = resource + "-other" });
+                await VerifyColdBudgetIsolationAsync(left, right, database, prefix, cold, disjoint, token);
+            }
+
+            var a = await Prepare(policy);
+            var b = await Prepare(policy);
+            var results = await Task.WhenAll(left.AppendAsync(a, token), right.AppendAsync(b, token));
+            Assert.Single(results, r => r.IsSuccess);
+            var winner = results[0].IsSuccess ? a : b;
+            var loser = ReferenceEquals(winner, a) ? b : a;
+            var first = winner.Ordinary!.Dispatch;
+            var witness = await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, _) =>
+            {
+                var current = row.Activity[first.Id];
+                row.Activity.Remove(first.Id);
+                return current;
+            }, token);
+            await Assert.ThrowsAsync<InvalidDataException>(() => right.AppendAsync(loser, token));
+            await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, _) => row.Activity[first.Id] = witness, token);
+            Assert.True(await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, time) => row.ConfirmOrdinary(first, time), token));
+            Assert.False(await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, time) => row.ConfirmOrdinary(first, time), token));
+            Assert.False(await authority.UpdateAuthorityAsync(loser.Owner!.Instance,
+                (row, _) => row.Attempts is not null || row.Activity.Count != 0, token));
+            Assert.False((await right.AppendAsync(winner, token)).IsSuccess);
+            for (var n = 0; n < 2; n++)
+                Assert.True(await ((IInstanceAuthorityStore)right).UpdateAuthorityAsync(first.Grant.Instance,
+                    (row, _) => row.ResolveOrdinary(winner), token));
+            Assert.False(await authority.UpdateAuthorityAsync(first.Grant.Instance,
+                (row, _) => row.ResolveOrdinary(winner with { Checkpoint = winner.Checkpoint! with { Payload = [2] } }), token));
+            Assert.False((await right.AppendAsync(await Prepare(policy with { Revision = "wrong" }), token)).IsSuccess);
+            now = now.AddSeconds(20);
+            Assert.True(await authority.UpdateAuthorityAsync(first.Grant.Instance,
+                (row, time) => row.ObserveActivity(first, time), token));
+            now = now.AddSeconds(12);
+            Assert.False((await right.AppendAsync(await Prepare(policy), token)).IsSuccess);
+            // A requested stop does not freeze. The irreversible fence does, even as activity continues.
+            Assert.True(await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, time) =>
+            {
+                row.Take(Guid.NewGuid(), "ledger", time, InstanceControl.Cancellation);
+                if (!row.ObserveActivity(first, time)) return false;
+                row.FreezeOrdinary(first.Id);
+                return true;
+            }, token));
+            now = now.AddSeconds(20);
+            Assert.True(await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, time) =>
+            {
+                row.FreezeOrdinary(first.Id);
+                return row.ObserveActivity(first, time);
+            }, token));
+            Assert.False((await left.AppendAsync(await Prepare(policy), token)).IsSuccess);
+            now = now.AddSeconds(10);
+            var replacement = await Prepare(policy);
+            Assert.True((await right.AppendAsync(replacement, token)).IsSuccess);
+            Assert.False(await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, time) => row.ObserveActivity(first, time), token));
+            Assert.True(await authority.UpdateAuthorityAsync(first.Grant.Instance, (row, time) => row.RecordReturn(first, time), token));
+            Assert.False((await left.AppendAsync(await Prepare(policy), token)).IsSuccess);
+            async Task Return(ProviderCommitBatch batch) =>
+                Assert.True(await authority.UpdateAuthorityAsync(batch.Owner!.Instance,
+                    (row, time) => row.RecordReturn(batch.Ordinary!.Dispatch, time), token));
+            await Return(replacement);
+            var last = await Prepare(policy);
+            Assert.True((await left.AppendAsync(last, token)).IsSuccess);
+            await Return(last);
+            Assert.False((await right.AppendAsync(await Prepare(policy), token)).IsSuccess);
+            now = now.AddMinutes(1);
+            Assert.True((await right.AppendAsync(await Prepare(policy), token)).IsSuccess);
+
+            var lanes = policy with { Name = resource + "-lanes", PerLane = true, Ceiling = 2, Starts = 1 };
+            var slow = lanes with { Class = "slow", ClassLimit = 1 };
+            var firstLane = await Prepare(slow);
+            Assert.True((await left.AppendAsync(firstLane, token)).IsSuccess);
+            Assert.False((await right.AppendAsync(await Prepare(slow), token)).IsSuccess);
+            var secondLane = await Prepare(lanes);
+            Assert.True((await right.AppendAsync(secondLane, token)).IsSuccess);
+            await Return(firstLane);
+            await Return(secondLane);
+            Assert.False((await left.AppendAsync(await Prepare(lanes), token)).IsSuccess);
+            now = now.AddMinutes(1);
+            Assert.True((await right.AppendAsync(await Prepare(slow), token)).IsSuccess);
+
+            // With no observation from three successive workers, each replacement
+            // waits a full activity horizon. Late supervisors cannot revive their grant.
+            var failures = policy with { Name = resource + "-failures", Starts = null, Window = default };
+            var prior = await Prepare(failures);
+            Assert.True((await left.AppendAsync(prior, token)).IsSuccess);
+            for (var n = 0; n < 3; n++)
+            {
+                now = now.AddSeconds(29);
+                Assert.False((await right.AppendAsync(await Prepare(failures), token)).IsSuccess);
+                now = now.AddSeconds(1);
+                var fresh = await Prepare(failures);
+                Assert.True((await right.AppendAsync(fresh, token)).IsSuccess);
+                Assert.False(await authority.UpdateAuthorityAsync(prior.Owner!.Instance,
+                    (row, time) => row.ObserveActivity(prior.Ordinary!.Dispatch, time), token));
+                await Return(prior);
+                prior = fresh;
+            }
+            Assert.False((await left.AppendAsync(await Prepare(failures), token)).IsSuccess);
+            await Return(prior);
+        }
+        finally
+        {
+            for (var n = 0; n < clocks.Length; n++) clocks[n].TestUtcNow = saved[n];
+        }
+        await VerifyLostReplyAsync(left, right, token);
+        await VerifyOrdinaryDriverAsync(left, right, token);
+    }
+
+    private static async Task VerifyColdBudgetIsolationAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
+        DbConnection connection, string prefix, ProviderCommitBatch cold, ProviderCommitBatch other, CancellationToken token)
+    {
+        await using var transaction = await connection.BeginTransactionAsync(token);
+        var key = cold.Ordinary!.Key;
+        if (prefix.Length == 0)
+        {
+            await using var claim = connection.CreateCommand();
+            claim.Transaction = transaction;
+            claim.CommandText = "insert into orcacore_ordinary_budgets(resource_key,payload) values (@key,'pending')";
+            var parameter = claim.CreateParameter();
+            parameter.ParameterName = "key";
+            parameter.Value = key;
+            claim.Parameters.Add(parameter);
+            await claim.ExecuteNonQueryAsync(token);
+        }
+        else
+        {
+            await SqlServerTransactionLocks.ReserveAsync(connection, transaction, prefix + "orcacore_execution_store",
+                "ordinary", Convert.ToHexString(key), token);
+        }
+
+        var pending = store.AppendAsync(cold, token);
+        Assert.True((await peer.AppendAsync(other, token)).IsSuccess);
+        Assert.False(pending.IsCompleted);
+        await transaction.RollbackAsync(token);
+        Assert.True((await pending).IsSuccess);
+    }
+
+    // Both stores have staged a workflow decision when the authority write fails.
+    // An actual constraint violation exercises rollback on the provider connection.
+    private static async Task VerifyOrdinaryRollbackAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
+        DbConnection database, string prefix, ProviderCommitBatch batch, CancellationToken token)
+    {
+        var instance = batch.Owner!.Instance;
+        var table = prefix + "orcacore_instance_authority";
+        await using var ddl = database.CreateCommand();
+        ddl.CommandText = $"alter table {table} add constraint fail_dispatch check (instance_id <> '{instance:D}' or payload not like '%{batch.Ordinary!.Dispatch.Id:D}%')";
+        await ddl.ExecuteNonQueryAsync(token);
+        try
+        {
+            await Assert.ThrowsAnyAsync<DbException>(() => store.AppendAsync(batch, token));
+        }
+        finally
+        {
+            ddl.CommandText = $"alter table {table} drop constraint fail_dispatch";
+            await ddl.ExecuteNonQueryAsync(token);
+        }
+
+        Assert.False(await ((IInstanceAuthorityStore)peer).UpdateAuthorityAsync(instance,
+            (row, _) => row.Activity.Count > 0 || row.Attempts is not null, token));
+        Assert.Empty(await peer.LoadTailAsync(batch.StreamId, StreamVersion.Empty, token));
+        Assert.False((await peer.LoadCheckpointAsync(batch.StreamId.InstanceId, token)).HasValue);
+        ddl.CommandText = $"select count(*) from {prefix}orcacore_ordinary_budgets";
+        Assert.Equal(0L, Convert.ToInt64(await ddl.ExecuteScalarAsync(token)));
+    }
+
     // These fixtures alter an inner invariant while retaining the outer
     // checkpoint binding. Use AppendFixtureAsync for missing or stale bindings.
     public static ProviderCommitBatch BindProtectedFixture(ProviderCommitBatch batch, CheckpointWrite checkpoint) =>

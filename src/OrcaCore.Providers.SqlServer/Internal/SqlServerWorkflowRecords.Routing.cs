@@ -69,7 +69,7 @@ internal sealed partial class SqlServerWorkflowRecords
         }
     }
 
-    private async Task ReserveAppendAsync(ProviderCommitBatch batch, CancellationToken token)
+    private async Task<Guid[]?> ReserveAppendAsync(ProviderCommitBatch batch, CancellationToken token)
     {
         // Discovery is provisional. A new records object rechecks the same inputs
         // after reservation and authority acquisition, before applying the batch.
@@ -91,10 +91,20 @@ internal sealed partial class SqlServerWorkflowRecords
             .. Ordered(AppendRoutes(batch).Select(Route))
         ];
         if (CreatesDelivery(batch)) reservations.Add(("accept", "sequence", false));
-        reservations.Add(("aggregate", id.ToString("D"), false));
+        Guid[]? witnesses = null;
+        if (batch.Ordinary is { } ordinary)
+        {
+            witnesses = await RelationalInstanceAuthority.DiscoverOrdinaryAsync(connection, transaction,
+                prefix, ordinary, token).ConfigureAwait(false);
+            reservations.Add(("ordinary", Convert.ToHexString(ordinary.Key), false));
+            foreach (var owner in witnesses)
+                reservations.Add(("aggregate", owner.ToString("D"), false));
+        }
+        else reservations.Add(("aggregate", id.ToString("D"), false));
         reservations.AddRange(Ordered(work));
         await SqlServerTransactionLocks.ReserveManyAsync(connection, transaction, prefix + "orcacore_execution_store",
             reservations, token).ConfigureAwait(false);
+        return witnesses;
     }
 
     private async Task DiscoverAppendAsync(ProviderCommitBatch batch, CancellationToken token)

@@ -386,7 +386,7 @@ internal sealed partial class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideYield(command),
+            aggregate => aggregate.DecideYield(command) with { Ordinary = command.Ordinary },
             cancellationToken,
             commandType: nameof(DurableYieldCommand),
             expectedVersion: command.ExpectedStreamVersion);

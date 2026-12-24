@@ -253,7 +253,7 @@ public sealed class ExecutionResourceTests
         using var listener = new System.Diagnostics.Metrics.MeterListener();
         listener.InstrumentPublished = (instrument, l) =>
         {
-            if (instrument.Name == "orcacore.execution_resource.policy_decisions")
+            if (instrument.Name == "orca.execution_resource.policy_decisions")
                 l.EnableMeasurementEvents(instrument);
         };
         listener.SetMeasurementEventCallback<long>((_, _, tags, _) =>

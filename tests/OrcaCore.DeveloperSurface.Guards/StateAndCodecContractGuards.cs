@@ -124,6 +124,9 @@ public sealed class StateAndCodecGreenGuards
             // Business payloads remain opaque here and use the fixed workflow codec.
             ["OrcaCore.Provider.Abstractions/DurableEventEnvelopeFingerprint.cs"] = 1,
             ["OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs"] = 2,
+            // Ordinary partition/name key framing and the provider-owned budget row.
+            ["OrcaCore.Provider.Abstractions/OrdinaryAdmission.cs"] = 1,
+            ["OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.Ordinary.cs"] = 3,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.Projections.cs"] = 2,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.Recovery.cs"] = 6,
             ["OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.RecoveryOutbox.cs"] = 2,

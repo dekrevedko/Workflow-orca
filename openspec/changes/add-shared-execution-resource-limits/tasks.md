@@ -20,12 +20,14 @@ The [Stage 2.3 checkpoint](artifacts/stage-23-implementation.md) implements the 
 
 ## 4. Durable admission and storage
 
-- [ ] 4.1 Define provider decision, lookup, return, wait, reconciliation and due-selection operations. Document transaction boundaries, lock graph, clock floor, indexes, history retention, mixed-version fence and rollback. Extend the integrated access map and conversion plan before introducing schema changes in 4.2 or 4.3.
+- [x] 4.1 Define provider decision, lookup, return, wait, reconciliation and due-selection operations. Document transaction boundaries, lock graph, clock floor, indexes, history retention, mixed-version fence and rollback. Extend the integrated access map and conversion plan before introducing schema changes in 4.2 or 4.3.
 - [ ] 4.2 Add provider certification cases before implementation. Implement the shared InMemory test model and PostgreSQL transactions. Inject failures at every boundary in the qualification matrix.
-- [ ] 4.3 Implement SQL Server equivalents with ordered exact-key transaction reservations including absent keys, database time and independent connections. Keep experimental status and reject unsupported configuration before mutation.
+- [x] 4.3 Implement SQL Server equivalents with ordered exact-key transaction reservations including absent keys, database time and independent connections. Keep experimental status and reject unsupported configuration before mutation.
 - [ ] 4.4 Couple confirmation to attempt and physical dispatch authorization. Preserve existing attempt deadlines on re-entry. Test ambiguous commits, fresh dispatches, exact-once charging per decision and rollback of tentative local grants.
-- [ ] 4.5 Connect physical activity, return, expiry and approved stop-fence handling. Verify isolated lost activity, live hangs, multiple failures, delayed writes and strict separation from protected execution.
+- [x] 4.5 Connect physical activity, return, expiry and approved stop-fence handling. Verify isolated lost activity, live hangs, multiple failures, delayed writes and strict separation from protected execution.
 - [ ] 4.6 Verify the integrated reservation order across owners, head and authority operations, conversion checks and discovery contracts in the [provider handoff](artifacts/provider-integration.md). Prove disjoint progress with actual workflow appends, catalog initialization, wait cancellation and recovery.
+
+The [Stage 2.4 transaction and evidence](artifacts/stage-24-transaction.md) covers the distributed portion of 4.4 and the provider implementations in 4.2–4.3. Keep 4.2 open for the remaining failure cuts, 4.4 for tentative Durable local reservations, and 4.6 for the full lock, conversion and wait-recovery matrix. Task 4.5 uses deterministic activity histories. Live network and process qualification remains in 7.2. The public Durable gate stays closed through recoverable parking.
 
 ## 5. Durable waiting and wake-up
 

@@ -26,6 +26,16 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
+    [Trait("AC", "AC-702")]
+    public async Task AtomicOrdinaryDispatch()
+    {
+        var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
+        await using var database = new SqlConnection(container.ConnectionString);
+        await InstanceOwnerTests.VerifyOrdinaryAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            peer, TestContext.Current.CancellationToken, database, $"[{schema}].");
+    }
+
+    [Fact]
     [Trait("AC", "AC-648")]
     public async Task BlockedOwnerRenewalTimesOutAndCannotReviveAfterTakeover()
     {

@@ -217,6 +217,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
 
         try
         {
+            if (batch.Ordinary is not null)
+                await Authority.VerifyStoreAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             var waitKey = batch.WaitContract is { } entry
                 ? await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken).ConfigureAwait(false)
                 : null;
@@ -322,10 +324,17 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 }
             }
 
-            var (authority, electionTime) = await Authority.LockAsync(connection, transaction,
-                batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
-            if (!authority.Allows(batch, electionTime))
+            var ordinary = batch.Ordinary is { } request
+                ? await Authority.LockOrdinaryAsync(connection, transaction, request, null, cancellationToken).ConfigureAwait(false)
+                : null;
+            var (authority, electionTime) = ordinary is null
+                ? await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false)
+                : (ordinary.Owners[batch.StreamId.InstanceId.Value],
+                    await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
+            if (!authority.Allows(batch, electionTime) || ordinary is not null && !ordinary.Prepare(batch, electionTime))
             {
+                if (ordinary is not null)
+                    await Authority.DiscardColdBudgetAsync(connection, transaction, ordinary, cancellationToken).ConfigureAwait(false);
                 // Even expiry rejection must survive a subsequent clock rollback.
                 await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -435,6 +444,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 await Catalog.InsertWaitAsync(connection, transaction, waitKey, batch.WaitContract!.Canonical, cancellationToken)
                     .ConfigureAwait(false);
             authority.Committed(batch);
+            if (ordinary is not null)
+                await Authority.SaveOrdinaryAsync(connection, transaction, ordinary, batch, cancellationToken).ConfigureAwait(false);
             await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             // The post-write crash cut must include every transactional write.
             await options

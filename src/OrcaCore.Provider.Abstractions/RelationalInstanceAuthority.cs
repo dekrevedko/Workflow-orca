@@ -6,7 +6,7 @@ namespace OrcaCore.Abstractions.Providers;
 
 // All SQL identifiers come from provider-owned constants or the provider's quoted schema.
 // The state transition is shared with InMemory. The lock and the workflow append share a transaction.
-internal sealed class RelationalInstanceAuthority(
+internal sealed partial class RelationalInstanceAuthority(
     Func<CancellationToken, ValueTask<DbConnection>> open,
     string prefix,
     bool postgres,
@@ -108,7 +108,7 @@ internal sealed class RelationalInstanceAuthority(
     }
 
     internal async ValueTask<(InstanceAuthority Row, DateTimeOffset Now)> LockAsync(
-        DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token)
+        DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token, bool requireExisting = false)
     {
         if (!postgres)
         {
@@ -122,9 +122,12 @@ internal sealed class RelationalInstanceAuthority(
             ? $"insert into {table} (instance_id) values (@id) on conflict do nothing returning 1"
             : $"if not exists (select 1 from {table} with (readcommittedlock,forceseek) where instance_id=@id) " +
               $"begin insert into {table} (instance_id) values (@id); select 1; end";
-        bool created;
-        await using (var insert = Command(connection, transaction, claim, ("id", instance)))
+        var created = false;
+        if (!requireExisting)
+        {
+            await using var insert = Command(connection, transaction, claim, ("id", instance));
             created = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) is 1;
+        }
         var source = postgres ? table : table + " with (updlock,holdlock,forceseek)";
         var sql = $"select payload, (select incarnation from {store} where protocol=2) from {source} where instance_id=@id" +
                   (postgres ? " for update" : "");

@@ -3,10 +3,11 @@ using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Providers.InMemory;
 
-internal sealed partial class InMemoryWorkflowProvider : IInstanceAuthorityStore
+internal sealed partial class InMemoryWorkflowProvider : IOrdinaryAdmissionStore
 {
     private readonly Guid incarnation = Guid.CreateVersion7();
     private readonly Dictionary<Guid, InstanceAuthority> authorities = [];
+    private readonly Dictionary<string, OrdinaryBudget> ordinaryBudgets = new(StringComparer.Ordinal);
 
     internal ValueTask<ResourceGovernanceAppendResult> WithGovernanceFence(GovernanceFence fence,
         Func<bool, ResourceGovernanceAppendResult> operation)

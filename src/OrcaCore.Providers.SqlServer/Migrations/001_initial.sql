@@ -291,3 +291,8 @@ create table {{schema}}.[orcacore_activation] (
         or (source_incarnation is not null and source_incarnation <> incarnation and source_digest is not null and
             ((reconciliation_digest is null and seal is null) or (reconciliation_digest is not null and seal is not null))))
 );
+
+create table {{schema}}.[orcacore_ordinary_budgets] (
+    resource_key binary(32) not null primary key,
+    payload nvarchar(max) not null
+);

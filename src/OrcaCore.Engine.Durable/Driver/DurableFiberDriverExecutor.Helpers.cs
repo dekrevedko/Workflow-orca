@@ -336,10 +336,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     if (context.AdmissionToken.IsCancellationRequested) return false;
                     if (owner is not null)
                     {
-                        dispatch = await owner.BeginAsync(checked((long)execution.ContinueAsNewGeneration),
-                            fiber.LogicalOperationKey ?? LogicalOperationKey(execution, fiber, instruction),
-                            Math.Max(1, fiber.RetryAttempt), insideLease, fiber.TimeoutDeadline, cancellationToken,
-                            context.AdmissionToken).ConfigureAwait(false);
+                        dispatch = instruction.Policy.Resource is not null
+                            ? stepCancellation.Dispatch is { } entry
+                                ? await owner.ConfirmOrdinaryAsync(entry, cancellationToken, context.AdmissionToken).ConfigureAwait(false)
+                                : null
+                            : await owner.BeginAsync(checked((long)execution.ContinueAsNewGeneration),
+                                fiber.LogicalOperationKey ?? LogicalOperationKey(execution, fiber, instruction),
+                                Math.Max(1, fiber.RetryAttempt), insideLease, fiber.TimeoutDeadline, cancellationToken,
+                                context.AdmissionToken).ConfigureAwait(false);
                         stepCancellation.Dispatch = dispatch;
                         if (dispatch is null) return false;
                         supervision = new CancellationTokenSource();

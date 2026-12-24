@@ -2,6 +2,7 @@ using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Dag;
@@ -40,11 +41,21 @@ internal sealed class DurableCommitPipeline(
         var batch = commitMaterializer.CreateBatch(instanceId, aggregate.StreamVersion, decision, aggregate, inboxDelivery, lifecycleContext);
         var dagJoin = await DurableDagTerminalNotice.CreateAsync(eventStore, aggregate, decision, cancellationToken).ConfigureAwait(false);
         if (dagJoin is not null) batch = batch with { OutboxRecords = batch.OutboxRecords.Concat([dagJoin]).ToArray() };
-        var appendResult = await eventStore
-            .AppendAsync(
-                batch,
-                cancellationToken)
-            .ConfigureAwait(false);
+        Result<AppendEventsResult> appendResult;
+        try
+        {
+            appendResult = await eventStore.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception) when (batch.Ordinary is not null && !cancellationToken.IsCancellationRequested)
+        {
+            // Resolve only after taking the same authority lock as the original writer.
+            // Even a proven commit cannot authorize entry from the lost-reply path.
+            if (eventStore is not IOrdinaryAdmissionStore store ||
+                !await store.UpdateAuthorityAsync(instanceId.Value, (row, _) => row.ResolveOrdinary(batch),
+                    cancellationToken).ConfigureAwait(false)) throw;
+            return new DurableCommandResult(DurableCommandOutcome.Conflict,
+                "Ordinary dispatch committed without acknowledgement. Reload its checkpoint.", batch.Checkpoint!.StreamVersion);
+        }
 
         if (appendResult.IsFailure)
         {

@@ -7,9 +7,9 @@ namespace OrcaCore.Abstractions.Providers;
 // transaction. Scope this to SQL Server. PostgreSQL does not use this conversion protocol.
 internal static class SqlServerActivation
 {
-    internal const string JournalDigest = "fe11115a35ad36bc8f9062765ef550f3ec5568e5f9bd90419ce75850ae7a3dff";
+    internal const string JournalDigest = "950cb0e8e1975e4342e784ba9d8261070bcba5b9a3443740a2496ae5b7b53f28";
 
-    internal const string ShapeDigest = "66eabd544f937b698592069d1e6a080f234a97f81cc5c2c4c34b9cc4dc70fefb";
+    internal const string ShapeDigest = "c4b0b3fbb8ac68bf3f35c19fa29a218c993199f6496baa13dbf0fce92e2b3487";
 
     // Fixed-width components bind even a copied marker to the verified store. This checksum detects
     // drift, not a privileged administrator rewriting the whole proof. Conversion requires writer exclusion.

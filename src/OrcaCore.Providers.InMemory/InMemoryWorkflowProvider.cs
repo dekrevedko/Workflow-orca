@@ -202,7 +202,18 @@ internal sealed partial class InMemoryWorkflowProvider :
                 var instance = batch.StreamId.InstanceId.Value;
                 authorities[instance] = authority = new InstanceAuthority { Instance = instance, Store = incarnation };
             }
-            authority?.Committed(batch);
+            if (batch.Ordinary is { } request)
+            {
+                var key = Convert.ToHexString(request.Key);
+                var previous = ordinaryBudgets.GetValueOrDefault(key) ?? OrdinaryBudget.Empty(request);
+                var owners = previous.Owners(batch.StreamId.InstanceId.Value).ToDictionary(id => id, id => authorities[id]);
+                var next = previous.Prepare(batch, owners, ClaimNow());
+                if (next is null) return Task.FromResult(InstanceAuthority.Conflict());
+                authority!.Committed(batch);
+                next.Commit(batch, previous, owners);
+                ordinaryBudgets[key] = next;
+            }
+            else authority?.Committed(batch);
             var stream = existingStream ?? GetStream(batch.StreamId);
             stream.AddRange(batch.Events);
             ApplyInboxOperations(batch.StreamId.InstanceId, batch.InboxOperations);

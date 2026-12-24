@@ -168,6 +168,16 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         runtime.RequestStepCancellation(instance, epoch: grant.Epoch);
     }
 
+    internal async ValueTask<PhysicalDispatch?> ConfirmOrdinaryAsync(PhysicalDispatch dispatch,
+        CancellationToken token, CancellationToken admissionToken)
+    {
+        if (Retired || runtime.Authority is not IOrdinaryAdmissionStore store) return null;
+        // This is an entry check, never a second authorization or charge.
+        var current = await store.UpdateAuthorityAsync(instance.Value, (row, now) =>
+            !admissionToken.IsCancellationRequested && row.ConfirmOrdinary(dispatch, now), token).ConfigureAwait(false);
+        return current && !Retired && !admissionToken.IsCancellationRequested ? dispatch : null;
+    }
+
     internal async ValueTask<PhysicalDispatch?> BeginAsync(long generation, string operation, int attempt,
         bool leased, DateTimeOffset? deadline, CancellationToken token, CancellationToken admissionToken = default)
     {

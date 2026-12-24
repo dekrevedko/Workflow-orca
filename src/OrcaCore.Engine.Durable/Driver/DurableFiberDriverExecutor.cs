@@ -833,7 +833,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             continue;
                         }
 
-                        if (!fiber.AttemptInFlight)
+                        PhysicalDispatch? authorized = null;
+                        var distributed = instruction.Policy.Resource;
+                        if (!fiber.AttemptInFlight || distributed is not null && !expiredBeforeDispatch)
                         {
                             var admissionLease = FindActiveScopedLease(fiber, ownedObligations);
                             var admissionOwner = admissionLease is null ? null : DurableInstanceOwner.For(context.InstanceId);
@@ -850,7 +852,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             {
                                 RetryAttempt = fiber.RetryAttempt > 0 ? fiber.RetryAttempt : 1,
                                 RetryNotBefore = null,
-                                TimeoutDeadline = instruction.Policy.Timeout is { } stepTimeout
+                                TimeoutDeadline = fiber.AttemptInFlight ? fiber.TimeoutDeadline :
+                                    instruction.Policy.Timeout is { } stepTimeout
                                     ? now.Add(stepTimeout)
                                     : null,
                                 LogicalOperationKey = fiber.LogicalOperationKey ??
@@ -865,7 +868,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 },
                                 // A timed admission and its first dispatch share a scheduler turn.
                                 // Rotating here spends a sibling's budget before any author can run.
-                                Scheduler = instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
+                                Scheduler = distributed is not null || instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
                                     execution.Scheduler,
                                     fiber.Id,
                                     requeueSelected: true)
@@ -885,6 +888,20 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 ? context.Processor.Admissions.Begin(AdmissionCoordinate(execution, admittedFiber, instruction, admissionLease), currentVersion)
                                 : null;
                             if ((admissionLease?.LeasePhase is "Held" or "ReviewMarked") && freshAdmission is null) return LocalAdmissionBusy();
+                            OrdinaryAdmission? ordinary = null;
+                            if (distributed is not null)
+                            {
+                                if (admissionLease is not null || context.Processor.EventStore is not IOrdinaryAdmissionStore ||
+                                    context.Processor.Definitions is not { } definitions ||
+                                    DurableInstanceOwner.For(context.InstanceId) is not { } owner ||
+                                    context.Processor.Runtime.Partition is not { } partition)
+                                    throw new NotSupportedException("Atomic ordinary dispatch requires a capable store and owner.");
+                                authorized = new PhysicalDispatch(Guid.CreateVersion7(), owner.Grant,
+                                    checked((long)execution.ContinueAsNewGeneration), admittedFiber.LogicalOperationKey!,
+                                    admittedFiber.RetryAttempt, false, admittedFiber.TimeoutDeadline);
+                                ordinary = new(definitions.DistributedPolicy(distributed), partition, fiber.Id.Value,
+                                    instruction.Path, authorized);
+                            }
                             using var protectedAdmission = admissionOwner?.AdmittingProtected(admittedFiber.LogicalOperationKey!);
                             var admitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
                                 new DurableYieldCommand(
@@ -894,6 +911,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     $"{instruction.Path}:attempt-admission",
                                     BuildEnvelope(context, execution, state, ownedObligations))
                                 {
+                                    Ordinary = ordinary,
                                     ExpectedStreamVersion = currentVersion
                                 },
                                 cancellationToken)).ConfigureAwait(false);
@@ -904,21 +922,25 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
 
                             freshAdmission?.Acknowledge(admitted.StreamVersion);
                             immediateDispatchPending = freshAdmission is not null;
-                            if (context.SingleCommand || (instruction.Policy.Timeout is not null &&
-                                (!stepThrottles.IsConfigured(instruction.StepType) || BudgetReached(context, commands + 1, elapsed))))
+                            if (ordinary is null && (context.SingleCommand || (instruction.Policy.Timeout is not null &&
+                                (!stepThrottles.IsConfigured(instruction.StepType) || BudgetReached(context, commands + 1, elapsed)))))
                             {
                                 return DurableSegmentResult.PolicyBoundary with { ImmediateDispatchPending = true };
                             }
 
                             currentVersion = admitted.StreamVersion;
                             commands++;
-                            continue;
+                            if (ordinary is null) continue;
+                            // Keep the exact committed dispatch in this turn only. Recovery
+                            // always proposes a fresh id against the same absolute deadline.
+                            fiber = admittedFiber;
                         }
 
                         // Acquire before dispatch and hold through outcome commit.
                         // A second local driver observes a busy instance, never a failed continuation.
                         using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
                         if (stepCancellation is null) return LocalAdmissionBusy();
+                        stepCancellation.Dispatch = authorized;
                         var register = context.Processor.Runtime.Authority is null
                             ? context.Processor.TryEnterActivity : null;
                         await using var activity = register is null ? null :
@@ -950,7 +972,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         DurableSegmentResult? rejectedEntry = null;
                         bool WithinAdmissionBudget()
                         {
-                            if (!BudgetReached(context, commands, elapsed)) return true;
+                            if (!BudgetReached(context, authorized is null ? commands : commands - 1, elapsed)) return true;
                             rejectedEntry = new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
                                 CommittedProgress: commands > 0);
                             return false;

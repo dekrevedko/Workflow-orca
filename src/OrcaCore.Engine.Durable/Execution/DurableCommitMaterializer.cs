@@ -70,8 +70,9 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
         return new ProviderCommitBatch
         {
             Activation = activation,
+            Ordinary = decision.Ordinary,
             Subscriptions = position is { ActivatingSubscriptions: true } ? position.Subscriptions : null,
-            Owner = DurableInstanceOwner.For(instanceId)?.Grant,
+            Owner = decision.Ordinary?.Dispatch.Grant ?? DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
             ExpectedVersion = expectedVersion,
             Events = decision.Events,

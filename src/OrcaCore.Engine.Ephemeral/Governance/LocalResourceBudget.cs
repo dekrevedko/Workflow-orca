@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics.Metrics;
 using OrcaCore.Engine.Ephemeral.Diagnostics;
 using OrcaCore.Hosting;
 
@@ -27,8 +26,6 @@ internal sealed class LocalResourceBudget(ExecutionResourceCatalog catalog, Exec
         internal int Active;
     }
 
-    private static readonly Counter<long> PolicyDiagnostics =
-        OrcaCoreEphemeralDiagnostics.Meter.CreateCounter<long>("orcacore.execution_resource.policy_decisions");
     private readonly Lock gate = new();
     private readonly long origin = clock.GetTimestamp();
     private readonly LinkedList<Request> waiting = new();
@@ -221,7 +218,7 @@ internal sealed class LocalResourceBudget(ExecutionResourceCatalog catalog, Exec
             }
             Select();
         }
-        PolicyDiagnostics.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+        OrcaCoreEphemeralDiagnostics.PolicyDecisions.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
     }
 
     private void Reserve(LinkedListNode<Request> node, Lane lane, TimeSpan? validUntil = null)

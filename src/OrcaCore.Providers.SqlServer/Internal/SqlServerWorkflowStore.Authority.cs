@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 
 namespace OrcaCore.Providers.SqlServer.Internal;
 
-internal sealed partial class SqlServerWorkflowStore : IInstanceAuthorityStore
+internal sealed partial class SqlServerWorkflowStore : IOrdinaryAdmissionStore
 {
     // All ports on this host stay bound to the first observed store,
     // even when governance has only performed reads before a restore.

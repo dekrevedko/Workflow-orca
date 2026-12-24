@@ -519,3 +519,8 @@ create index if not exists ix_orcacore_worker_execution
     on orcacore_instance_authority (worker_execution, instance_id) where worker_execution is not null;
 create index if not exists ix_orcacore_worker_repair
     on orcacore_instance_authority (instance_id) where worker_execution is null;
+
+create table if not exists orcacore_ordinary_budgets (
+    resource_key bytea primary key check (octet_length(resource_key)=32),
+    payload text not null
+);

@@ -1,0 +1,100 @@
+using System.Data.Common;
+using System.Text.Json;
+
+namespace OrcaCore.Abstractions.Providers;
+
+internal sealed partial class RelationalInstanceAuthority
+{
+    private readonly string budgets = prefix + "orcacore_ordinary_budgets";
+
+    // Discovery holds no application locks. SQL Server repeats this read after its
+    // exact-key reservations and retries routing if the witness set changed.
+    internal static async Task<Guid[]> DiscoverOrdinaryAsync(DbConnection connection, DbTransaction transaction,
+        string prefix, OrdinaryAdmission request, CancellationToken token)
+    {
+        await using var read = Command(connection, transaction,
+            $"select payload from {prefix}orcacore_ordinary_budgets with (readcommittedlock,forceseek) where resource_key=@key",
+            ("key", request.Key));
+        var budget = await read.ExecuteScalarAsync(token).ConfigureAwait(false) is string payload
+            ? DecodeBudget(payload) : OrdinaryBudget.Empty(request);
+        return budget.Owners(request.Dispatch.Grant.Instance);
+    }
+
+    private static OrdinaryBudget DecodeBudget(string payload) =>
+        JsonSerializer.Deserialize(payload, OrdinaryJson.Default.OrdinaryBudget)
+        ?? throw new InvalidDataException("Missing ordinary budget payload.");
+
+    internal sealed record OrdinaryLocks(OrdinaryBudget Before, Dictionary<Guid, InstanceAuthority> Owners,
+        bool Insert, byte[] Key)
+    {
+        internal OrdinaryBudget? After { get; private set; }
+
+        internal bool Prepare(ProviderCommitBatch batch, DateTimeOffset now) =>
+            (After = Before.Prepare(batch, Owners, now)) is not null;
+    }
+
+    internal async Task<OrdinaryLocks?> LockOrdinaryAsync(DbConnection connection, DbTransaction transaction,
+        OrdinaryAdmission request, Guid[]? reservedOwners, CancellationToken token)
+    {
+        var key = request.Key;
+        var empty = OrdinaryBudget.Empty(request);
+        if (postgres)
+        {
+            await using var insert = Command(connection, transaction,
+                $"insert into {budgets}(resource_key,payload) values (@key,@payload) on conflict do nothing",
+                ("key", key), ("payload", JsonSerializer.Serialize(empty, OrdinaryJson.Default.OrdinaryBudget)));
+            await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+        }
+        else ArgumentNullException.ThrowIfNull(reservedOwners);
+
+        var sql = postgres
+            ? $"select payload from {budgets} where resource_key=@key for update"
+            : $"select payload from {budgets} with (updlock,readcommittedlock,forceseek) where resource_key=@key";
+        await using var read = Command(connection, transaction, sql, ("key", key));
+        var raw = await read.ExecuteScalarAsync(token).ConfigureAwait(false);
+        if (postgres && raw is null) throw new InvalidDataException("Ordinary budget disappeared.");
+        var budget = raw is null ? empty : DecodeBudget((string)raw);
+        var ids = budget.Owners(request.Dispatch.Grant.Instance);
+        if (reservedOwners is not null && !ids.SequenceEqual(reservedOwners)) return null;
+        Dictionary<Guid, InstanceAuthority> owners = [];
+        foreach (var id in ids)
+        {
+            var (row, _) = await LockAsync(connection, transaction, id, token, requireExisting: true).ConfigureAwait(false);
+            owners.Add(id, row);
+        }
+        return new(budget, owners, raw is null, key);
+    }
+
+    internal async Task DiscardColdBudgetAsync(DbConnection connection, DbTransaction transaction,
+        OrdinaryLocks locked, CancellationToken token)
+    {
+        // PostgreSQL claims absence with a unique insert. An invalid or stale first
+        // writer cannot install its policy merely by losing the ownership election.
+        if (!postgres || locked.Before.Revision != 0) return;
+        await using var remove = Command(connection, transaction,
+            $"delete from {budgets} where resource_key=@key", ("key", locked.Key));
+        await remove.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+    }
+
+    internal async Task SaveOrdinaryAsync(DbConnection connection, DbTransaction transaction,
+        OrdinaryLocks locked, ProviderCommitBatch batch, CancellationToken token)
+    {
+        var next = locked.After ?? throw new InvalidOperationException("No confirmed ordinary admission.");
+        next.Commit(batch, locked.Before, locked.Owners);
+        foreach (var (id, witness) in locked.Owners)
+        {
+            if (id == batch.StreamId.InstanceId.Value) continue;
+            if (locked.Before.Active.Any(x => x.Dispatch.Grant.Instance == id &&
+                witness.Activity[x.Dispatch.Id].OrdinaryExpired))
+                await SaveAsync(connection, transaction, witness, token).ConfigureAwait(false);
+        }
+
+        var sql = locked.Insert
+            ? $"insert into {budgets}(resource_key,payload) values (@key,@payload)"
+            : $"update {budgets} set payload=@payload where resource_key=@key";
+        await using var save = Command(connection, transaction, sql, ("key", locked.Key),
+            ("payload", JsonSerializer.Serialize(next, OrdinaryJson.Default.OrdinaryBudget)));
+        if (await save.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+            throw new InvalidOperationException("Ordinary budget changed during admission.");
+    }
+}

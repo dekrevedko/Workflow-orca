@@ -104,6 +104,7 @@ internal sealed partial class ConversionCoordinator
         };
         if (converted)
         {
+            tables.Add("orcacore_ordinary_budgets", "resource_key");
             tables.Add("orcacore_workflow_records", "ordinal");
             tables.Add("orcacore_stream_heads", "instance_id");
             tables.Add("orcacore_stream_events", "instance_id,stream_version");
