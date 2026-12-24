@@ -1,8 +1,8 @@
 ## 1. Canonical adoption
 
-- [ ] 1.1 Recheck the reviewed proposal, exact numbered insertions and identifier availability against the adoption base. Reconcile any drift before changing contracts.
-- [ ] 1.2 Adopt MG-085, PR-091, AC-699, AC-700 and both document 17 fragments from [the contract packet](artifacts/contracts.md). Synchronize `developer-facing-surface` (1) and `management-and-querying` (1) verbatim. Verify ownership and preserve historical evidence. Replace pending provenance with reviewed synchronized records and update affected source inventories.
-- [ ] 1.3 Run strict inventory and synchronization guards, inspect exact diffs and independently review and commit adoption before runtime work.
+- [x] 1.1 Recheck the reviewed proposal, exact numbered insertions and identifier availability against the adoption base. Reconcile any drift before changing contracts.
+- [x] 1.2 Adopt MG-085, PR-091, AC-699, AC-700 and both document 17 fragments from [the contract packet](artifacts/contracts.md). Synchronize `developer-facing-surface` (1) and `management-and-querying` (1) verbatim. Verify ownership and preserve historical evidence. Replace pending provenance with reviewed synchronized records and update affected source inventories.
+- [x] 1.3 Run strict inventory and synchronization guards, inspect exact diffs and independently review and commit adoption before runtime work.
 
 ## 2. Observation implementation
 

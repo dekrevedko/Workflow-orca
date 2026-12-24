@@ -296,3 +296,12 @@ The [change](../openspec/changes/isolate-workflow-storage-contention/proposal.md
 |---|---|---|---|---|
 | `quality-and-verification` | AC-697 | [PR-088 and PR-089](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | PostgreSQL workflow optimizations qualify native plans against real decisions | [Tasks](../openspec/changes/optimize-postgresql-workflow-storage/tasks.md) 2.1 through 4.3, real PostgreSQL |
 | `quality-and-verification` | AC-698 | [PR-088 and PR-089, plus PR-090](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | SQL Server workflow optimizations qualify protected operations under contention | [Tasks](../openspec/changes/optimize-sqlserver-workflow-storage/tasks.md) 2.1 through 5.1, real SQL Server |
+
+## Durable terminal observation
+
+The [observation amendment](../openspec/changes/observe-durable-workflow-state/artifacts/contracts.md) adds two requirements. Existing output, settlement and DAG contracts remain in force.
+
+| Requirement | Capability | Numbered owners | Acceptance |
+|---|---|---|---|
+| Workflow handles expose durable terminal snapshots independently of output | developer-facing-surface | PR-091, both document 17 declarations | AC-699, AC-700 |
+| Durable workflow termination is passively observable | management-and-querying | MG-085 | AC-699, AC-700 |

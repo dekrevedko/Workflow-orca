@@ -2,23 +2,10 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 369,
-  "recordBytes": 97799,
-  "recordSha256": "a1b5254b9b49003721a28a8a4601d89ffb8112c1a2bd6ec5196c8371d1760bf2",
-  "semanticApprovalEligible": false,
-  "pendingCanonicalOperations": [
-    {
-      "capability": "developer-facing-surface",
-      "count": 1,
-      "turnsGreenChange": "observe-durable-workflow-state",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "management-and-querying",
-      "count": 1,
-      "turnsGreenChange": "observe-durable-workflow-state",
-      "turnsGreenTask": "1.2"
-    }
-  ],
+  "recordBytes": 97919,
+  "recordSha256": "77be59a7b70393babea9fdab4043dfa1288fabdfb0a27a95529342ec018de813",
+  "semanticApprovalEligible": true,
+  "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -258,8 +245,8 @@
   "capabilityDirectoryCount": 115,
   "capabilityDirectoryBytes": 9358,
   "capabilityDirectorySha256": "dacfb55db3e836228ca6ae4fb2d6f234f267312f193dd3e9a56f513fe3902bf8",
-  "artifactPath": "openspec/changes/observe-durable-workflow-state/artifacts/pending-openspec-provenance-2026-12-23.md",
-  "artifactNormalizedSha256": "abb5444e98c73a54fcfd2320c07ed1f3f07f78ec6e4eb7d7358be4ab03785703",
+  "artifactPath": "openspec/changes/observe-durable-workflow-state/artifacts/sync-openspec-provenance-2026-12-23.md",
+  "artifactNormalizedSha256": "bda54bd4251e36493db2dcd85cbfa95c5aa27007904f16dbdeb246b0d7a8e659",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

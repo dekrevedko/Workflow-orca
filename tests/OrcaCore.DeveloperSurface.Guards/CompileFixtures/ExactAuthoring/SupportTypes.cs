@@ -6,6 +6,7 @@ public sealed class DefinitionFingerprint;
 public sealed class EventName;
 public sealed class EventId;
 public sealed class InstanceId;
+public sealed record WorkflowInstanceSnapshot;
 public sealed class CorrelationId;
 public sealed class StartIdempotencyKey;
 public sealed class StartIdempotencyConflict;

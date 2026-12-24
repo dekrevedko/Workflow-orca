@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "abb5444e98c73a54fcfd2320c07ed1f3f07f78ec6e4eb7d7358be4ab03785703";
+        "bda54bd4251e36493db2dcd85cbfa95c5aa27007904f16dbdeb246b0d7a8e659";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -379,10 +379,10 @@ public sealed partial class OpenSpecCorpusGuards
     private const string SemanticAppendixSourceSha256 =
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
-        "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 88;
+        "671703b1af236e465b1ad6f97b1e4038f6de4873f73625dff0bb7c14936d25b9";
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 89;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "26eb9bba8ada87c65d04d2f4460628a056d896d5ea1fa6786e94bb90e58b7a0a";
+        "a2ffc16513295fce41098d13866b289b2c8437fdafa5f8e228691f42157dc93d";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -562,6 +562,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "8f1044b1390469a29dd23ef59b1a07f40c5e940be5390a990745d312bd54b82c"),
             ("openspec/changes/isolate-workflow-storage-contention/artifacts/strict-openspec-provenance-2026-12-22.md",
                 "efa784670a99aa5f935608bb5164bf0b18df00f53df73e80d35098079248f58e"),
+            ("openspec/changes/observe-durable-workflow-state/artifacts/pending-openspec-provenance-2026-12-23.md",
+                "abb5444e98c73a54fcfd2320c07ed1f3f07f78ec6e4eb7d7358be4ab03785703"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1587,6 +1589,12 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var root = FixtureDefinitions.RepositoryRoot();
         OpenSpec24History.VerifyMigration();
+        OpenSpec24History.VerifyDurableTerminal();
+        var terminalAmendment = ResolveChangeRecord(root, "observe-durable-workflow-state");
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(terminalAmendment, "artifacts", "post-gate-amendment.json"))))
+            .Should().Be("26f30c0480257c9ac8c8d8efadf852620bfe3af3cb5ce373b87c729c2ecaae23");
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(terminalAmendment, "artifacts", "contracts.md"))))
+            .Should().Be("b6b14df183d73a6e8aff86e5e24dde9a62b0412b715ddebb9620384168f801b1");
         OpenSpec24History.VerifyStorageIsolation();
         OpenSpec24History.VerifyPreRcDocumentation();
         OpenSpec24History.VerifyDurableGroupingAndHostPolicy();
@@ -5291,7 +5299,8 @@ public sealed partial class OpenSpecCorpusGuards
             .Select(requirement => requirement.Change is "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" or
                                    "unify-durable-continuation-scheduling" or "rebuild-dag-run-projections" or
                                    "bound-durable-continuation-grouping" or "configure-durable-host-policies" or StorageChange or
-                                   "optimize-postgresql-workflow-storage" or "optimize-sqlserver-workflow-storage" ||
+                                   "optimize-postgresql-workflow-storage" or "optimize-sqlserver-workflow-storage" or
+                                   "observe-durable-workflow-state" ||
                                    IsTypedEventChange(requirement.Change)
                 ? ClassifyLiveAmendment(root, requirement)
                 : requirement.Change is DagObserverChange or DurableStateQueryChange
