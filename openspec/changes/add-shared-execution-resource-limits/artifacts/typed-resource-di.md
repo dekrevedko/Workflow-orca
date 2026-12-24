@@ -1,5 +1,8 @@
 # One admission policy with keyed .NET services
 
+The [typed binding design review](typed-resource-binding-review.md) explores
+host validation and its limits when the same step is used with different keys.
+
 This is an application prototype for the [worker guide](../../../../docs/developers/durable-worker.md).
 It uses the existing packaged API. Only the name `orders-db` crosses the workflow boundary.
 The host maps that name to a distributed policy. In the same host, keyed DI maps
