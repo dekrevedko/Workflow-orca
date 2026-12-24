@@ -1,0 +1,50 @@
+{
+  "change": "serialize-lease-confirmation-outcomes",
+  "stage": "ApprovedPending",
+  "approvedProposal": "a4667ec72c83f3bca307a712934dd32b4162e706",
+  "reviewedProposalTree": "89cd1d03732a40c70e99671043a8706736ed8214",
+  "approval": "Owner authorized adoption after independent approval of the proposal and amendments.",
+  "contracts": "artifacts/contracts.md",
+  "contractSha256": "5290b39d8226fd7e9a09a06da12c23dd778253579b0f5739ed3e092d4343af8e",
+  "numbered": [
+    "MG-086",
+    "DU-089",
+    "PR-092",
+    "AC-707",
+    "AC-708"
+  ],
+  "requirements": [
+    {
+      "capability": "durable-persistence-and-outbox",
+      "operation": "ADDED",
+      "requirement": "Pending confirmation repair survives owner contention and transfer",
+      "blockSha256": "69243965238246f0f0f3140d6eb1c85c58455006fe061bb07b47b83ad6080c51"
+    },
+    {
+      "capability": "management-and-querying",
+      "operation": "ADDED",
+      "requirement": "Trusted confirmation reports the committed provider outcome during owner contention",
+      "blockSha256": "3d3a1c2d103f18e07879bb60ce41dd5ebd34d11a60fb35565f67dfc3eed0d81e"
+    }
+  ],
+  "canonicalEdits": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-confirmation-canonical.json",
+  "canonicalTasks": [
+    "1.1",
+    "1.2"
+  ],
+  "implementationTasks": [
+    "2.1",
+    "2.2",
+    "2.3",
+    "3.1",
+    "3.2",
+    "3.3",
+    "3.4"
+  ],
+  "verificationTasks": [
+    "4.1",
+    "4.2",
+    "4.3"
+  ],
+  "provenanceSha256": "7b8682589ee71c03f794ee52f531545baec9f56c585982ad42b977e23577b73c"
+}

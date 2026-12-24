@@ -1,7 +1,7 @@
 ## 1. Contract adoption
 
-- [ ] 1.1 Reconcile the Stage 2 boundary, confirm numbered IDs, secure approval for the exact amendments and prepare the post-gate registry record.
-- [ ] 1.2 Adopt MG-086, DU-089, PR-092, AC-707 and AC-708 from [the contract packet](artifacts/contracts.md) in docs 06, 09, 10 and 12. Synchronize `durable-persistence-and-outbox` (1) and `management-and-querying` (1) verbatim. Refresh the source map, registry and provenance evidence, verify all targets and independently review this checkpoint before runtime edits.
+- [x] 1.1 Reconcile the Stage 2 boundary, confirm numbered IDs, secure approval for the exact amendments and prepare the post-gate registry record.
+- [x] 1.2 Adopt MG-086, DU-089, PR-092, AC-707 and AC-708 from [the contract packet](artifacts/contracts.md) in docs 06, 09, 10 and 12. Synchronize `durable-persistence-and-outbox` (1) and `management-and-querying` (1) verbatim. Refresh the source map, registry and provenance evidence, verify all targets and independently review this checkpoint before runtime edits.
 
 ## 2. Reproduction and decision rules
 

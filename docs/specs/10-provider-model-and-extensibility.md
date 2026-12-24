@@ -524,3 +524,7 @@ An incompatible SQL Server workflow format SHALL be installed into a fresh isola
 ### PR-091 Durable terminal snapshot wait
 
 `WorkflowInstanceHandle` SHALL expose the public nonvirtual member specified in document 17. Resultful handles inherit it. Durable handles support it on initial start, replay and reopening under the existing binding rules, with or without output. A pre-cancelled token SHALL cause cancellation with that token before mode dispatch, subscription or reading. With a live token an Ephemeral handle SHALL reject this wait with `NotSupportedException` even after retirement. Durable handles retain the existing rejection of `WaitForSettlementAsync`. Keep output, Ephemeral settlement and DAG notification contracts unchanged. All Durable providers SHALL support MG-085 without requiring local execution or peer notifications.
+
+### PR-092 Confirmation receipt and pending repair
+
+InMemory, PostgreSQL and SQL Server SHALL atomically persist the winning confirmation identity, disposition evidence, exact ticket release, eligible promotions and independently discoverable repair duty. Retain the evidence and duty until the matching owner-fenced workflow commit records the winning ID and clears only its token. Keep accepted evidence through the normal retention window. A volatile store guarantees recovery while its backing state survives. Both databases SHALL support discovery by another eligible host after process loss without caller replay. No new persistent representation or schema is required.

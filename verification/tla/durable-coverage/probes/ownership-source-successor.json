@@ -108,7 +108,7 @@
     },
     "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
       "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
-      "current": "381d87ad520361605674280ebc581c1c2157a2550b376fe69546ad0f4104e64c"
+      "current": "8a6e6d045999f4b2bdffd49bb5839b57b92c1c94d2fb9e84db8c9f38bae37981"
     },
     "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
       "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",
