@@ -90,6 +90,66 @@ instead. Other steps can share the same budget without a list of step types in
 the host. Keep calculation and notification in separate steps if only the save
 needs a slot. Avoid a legacy throttle on the same step.
 
+#### How the step gets a connection
+
+Orca checks capacity before calling `ExecuteAsync`. The provider records
+the permit against that physical dispatch. The workflow keeps just the resource
+binding. No connection goes into workflow state, and ordinary admission leaves
+`context.ResourceLease` empty. That property belongs to protected execution.
+
+Use .NET dependency injection to supply the actual database client. For example,
+these registrations use Npgsql and the attribute form of the binding. Use
+`OrdersDb.Key` for the resource name in the host configuration above too.
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using OrcaCore;
+
+services.AddKeyedSingleton<NpgsqlDataSource>(OrdersDb.Key,
+    (_, _) => NpgsqlDataSource.Create(ordersConnectionString));
+services.AddTransient<SaveOrder>();
+
+public static class OrdersDb
+{
+    public const string Key = "orders-db";
+}
+
+[UsesResource(OrdersDb.Key)]
+public sealed class SaveOrder(
+    [FromKeyedServices(OrdersDb.Key)] NpgsqlDataSource source) : IStep<Guid>
+{
+    public async ValueTask<StepResult> ExecuteAsync(
+        StepContext<Guid> context, CancellationToken token)
+    {
+        await using var connection = await source.OpenConnectionAsync(token);
+        await using var command = new NpgsqlCommand(
+            "insert into posted_orders(order_id) values ($1) on conflict (order_id) do nothing",
+            connection);
+        command.Parameters.AddWithValue(context.State);
+        await command.ExecuteNonQueryAsync(token);
+        return new StepResult.Completed();
+    }
+}
+```
+
+Here the workflow passes a stable order ID as its state. The table has a
+unique constraint on `order_id` so replay cannot insert a second row for that
+order. The host owns the shared data source. Each invocation disposes its own
+connection. Open it inside the method, never in the constructor. For SQL Server
+the same pattern works with an injected factory that opens a `SqlConnection`.
+
+The shared constant helps keep the two registrations aligned. Orca cannot
+verify which database the injected service actually uses. DI resolves the
+client independently of the admission policy. A manual call outside the
+workflow does not acquire a permit.
+
+For two services sharing a policy, the
+[typed DI prototype](../../openspec/changes/add-shared-execution-resource-limits/artifacts/typed-resource-di.md)
+binds both a data source and a repository to the same name. It includes a
+runnable PostgreSQL example and checks for registration mistakes. The helper
+belongs to the example and adds no new runtime API.
+
 The application still opens and closes its own connections. One start counts
 one admitted invocation, including a fresh retry. A single invocation can issue
 several database transactions. Use one transaction per invocation if you want
