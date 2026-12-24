@@ -134,6 +134,16 @@ internal static class OpenSpec24History
         ReadAmendments("durable-terminal-guidance.json",
             "83c2d8ef61fb2ea0f03d8a31a7f40703eb7f7fb79ba0c9506ea33a7e54212687"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> InternalLifecycle = new(() =>
+        ReadAmendments("internal-lifecycle-canonical.json",
+            "622b19075397355d1da2a2896f789b5e166699e185fa3789a8c5f76777895baf"));
+
+    internal static void VerifyInternalLifecycle()
+    {
+        foreach (var path in InternalLifecycle.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     private static readonly Lazy<Dictionary<string, Amendment>> LeaseConfirmation = new(() =>
         ReadAmendments("lease-confirmation-canonical.json",
             "b554c7bc5f2341fca0b724d570c04f38107fd9072cfd38c29d8500bd5e056ce6"));
@@ -210,7 +220,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(LeaseConfirmation.Value, path, live);
+        var reviewed = Revert(InternalLifecycle.Value, path, live);
+        reviewed = Revert(LeaseConfirmation.Value, path, reviewed);
         reviewed = Revert(DurableTerminalGuidance.Value, path, reviewed);
         reviewed = Revert(DurableTerminal.Value, path, reviewed);
         reviewed = Revert(StorageScenarios.Value, path, reviewed);
@@ -231,6 +242,7 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        InternalLifecycle.Value.ContainsKey(path) ||
         LeaseConfirmation.Value.ContainsKey(path) ||
         DurableTerminalGuidance.Value.ContainsKey(path) || DurableTerminal.Value.ContainsKey(path) ||
         StorageScenarios.Value.ContainsKey(path) ||
