@@ -44,23 +44,23 @@
     ]
   },
   "openspec/specs/durable-persistence-and-outbox/spec.md": {
-    "Current": "084379c007fc8938e52d5bb1a291c516dc98f1bbae7f16daf071163d9e581d3c",
+    "Current": "3e0beee850fcaafd5eec714ebbf72726fdb4bea7562129f9aca995fd9b162df6",
     "Original": "46c272c16d679a174550d7f662e07a2ab66dfd7005f7cff951bc51495cad55fd",
     "Edits": [
       {
         "Start": 73059,
-        "Length": 2939,
+        "Length": 2959,
         "Previous": ""
       }
     ]
   },
   "openspec/specs/management-and-querying/spec.md": {
-    "Current": "767948d19200f748ecbb9faf132f39abd08d6019f142e63356d240093dce33d9",
+    "Current": "8b0ee9979cbed210ea5502098114ab10636149729acc0f763a490ab5a48d8a24",
     "Original": "7adb436fb9d79b82aab5e363068622ca81a830af276104a910449c83e91d669f",
     "Edits": [
       {
         "Start": 88452,
-        "Length": 2355,
+        "Length": 2365,
         "Previous": ""
       }
     ]

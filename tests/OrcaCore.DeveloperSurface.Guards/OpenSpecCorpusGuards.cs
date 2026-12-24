@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "e89e1058b315c8fe5242db84da5bf5e93c94a67b1e5dbaa99c4a3f317fc2a5f2";
+        "92a0068fd6d37aa157edf0bc79802b42cebfcf68fe430f05820e08e71e60a68e";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -1596,7 +1596,7 @@ public sealed partial class OpenSpecCorpusGuards
         OpenSpec24History.VerifyLeaseConfirmation();
         var confirmation = ResolveChangeRecord(root, "serialize-lease-confirmation-outcomes");
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(confirmation, "artifacts", "post-gate-amendment.json"))))
-            .Should().Be("498b2633089194b2a9dc92607681b04bc3725beb522f5eeb2dcc1b563f30ddb7");
+            .Should().Be("2b1a3981ae51bf4cd96cf273bcf9dca2b92c46ac61ff71aad03933dd0952eafb");
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(confirmation, "artifacts", "contracts.md"))))
             .Should().Be("5290b39d8226fd7e9a09a06da12c23dd778253579b0f5739ed3e092d4343af8e");
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(confirmation, "artifacts", "qualification.md"))))

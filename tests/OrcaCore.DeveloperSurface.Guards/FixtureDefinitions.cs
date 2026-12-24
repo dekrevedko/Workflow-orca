@@ -136,7 +136,7 @@ internal static class OpenSpec24History
 
     private static readonly Lazy<Dictionary<string, Amendment>> LeaseConfirmation = new(() =>
         ReadAmendments("lease-confirmation-canonical.json",
-            "b554c7bc5f2341fca0b724d570c04f38107fd9072cfd38c29d8500bd5e056ce6"));
+            "ff1f9476f091990ffb3de9e5703d34dcc7e79ded071b26af3ef83f64dbcdb3c7"));
 
     internal static void VerifyLeaseConfirmation()
     {

@@ -1036,13 +1036,14 @@ A Durable terminal wait SHALL return the detached committed snapshot of the boun
 
 ### Requirement: Trusted confirmation reports the committed provider outcome during owner contention
 
-For InMemory, PostgreSQL and SQL Server, the Durable recovery service SHALL preserve the existing stop confirmation result precedence and at-most-once capacity release. A call that wins a verified release SHALL return `Released` when only workflow publication is blocked by an execution owner and durable recovery is established. An eligible replay SHALL return `AlreadyConfirmed` even before publication. Owner contention alone SHALL NOT exhaust the workflow version retry budget, trigger a second release or require the owner to yield before either call returns. Confirmation SHALL confer no execution authority.
+For InMemory, PostgreSQL and SQL Server, the Durable recovery service SHALL preserve the existing stop confirmation result precedence and at-most-once capacity release. A call that wins a verified release SHALL return `Released` when only workflow publication is blocked by an execution owner and durable recovery is established. An eligible replay SHALL return `AlreadyConfirmed` even before publication. Confirmation SHALL confer no execution authority.
 
 #### Scenario: A live worker holds the grant after suspension
 
 - **WHEN** the worker has committed quarantine and still holds the execution grant while a trusted caller releases the original complete ticket group
 - **THEN** the winning call returns `Released` before the worker yields and the pool reflects exactly one release
 - **AND** the workflow checkpoint may still report quarantine while repair is pending
+- **AND** Owner contention alone SHALL NOT exhaust the workflow version retry budget, trigger a second release or require the owner to yield before either call returns.
 
 #### Scenario: Two callers observe the same accepted confirmation
 
