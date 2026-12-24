@@ -11,10 +11,10 @@
 
 ## 3. Provider recovery
 
-- [ ] 3.1 Verify InMemory recovery after service reconstruction on the same backing store, including owner-held replay, cancellation, deadlines, terminality and pending cleanup exclusion.
-- [ ] 3.2 Verify PostgreSQL with independent hosts, process interruption before and after each commit, lost reply, waiter promotion, retained evidence and cold recovery.
-- [ ] 3.3 Verify SQL Server with the same failure cuts and assertions under contention, including lock order and stale writer rejection.
-- [ ] 3.4 On all three providers interrupt before acceptance and run recovery without a caller. Assert continued quarantine, occupied capacity and no invented confirmation. Retry with the same ID and token as a test case. After acceptance interrupt before and after checkpoint publication and require convergence without caller retry. Exercise distinct tokens competing for an ID, two IDs for one token, repeated takeover, wrong generation, mismatched holder, unverified evidence and a successor already using the pool. Confirm one release and one matching recorded disposition.
+- [x] 3.1 Verify InMemory recovery after service reconstruction on the same backing store, including owner-held replay, cancellation, deadlines, terminality and pending cleanup exclusion.
+- [x] 3.2 Verify PostgreSQL with independent hosts, process interruption before and after each commit, lost reply, waiter promotion, retained evidence and cold recovery.
+- [x] 3.3 Verify SQL Server with the same failure cuts and assertions under contention, including lock order and stale writer rejection.
+- [x] 3.4 On all three providers interrupt before acceptance and run recovery without a caller. Assert continued quarantine, occupied capacity and no invented confirmation. Retry with the same ID and token as a test case. After acceptance interrupt before and after checkpoint publication and require convergence without caller retry. Exercise distinct tokens competing for an ID, two IDs for one token, repeated takeover, wrong generation, mismatched holder, unverified evidence and a successor already using the pool. Confirm one release and one matching recorded disposition.
 
 ## 4. Integration and verification
 

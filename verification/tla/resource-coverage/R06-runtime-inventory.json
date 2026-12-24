@@ -4,7 +4,7 @@
   "sourceInputs": [
     {
       "path": ".github/workflows/lease-confirmation-race.yml",
-      "sha256": "ad01a1cac81ca31803e16ea27f483e73bee8eb0e7179a4fb6c1c691e32a70425"
+      "sha256": "5c21718a9cc8a3322545e45067bb2f1ff82a8fbd6b1e00222cbf888a30fbae35"
     },
     {
       "path": ".github/workflows/resource-governance.yml",
@@ -32,11 +32,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "db09948bcd2c2bf7f1d7af15a00a080bd9e0e1ae53325f7d57b8e4851baa4c76"
+      "sha256": "33278be9e78b793988b0ce42a7f25e0e22bd273ac6d742ea1522d42788b97643"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "cc2ca1095d03ec159485d707c1ac998e7956fd066b2c5c1b9d06fd290451e13b"
+      "sha256": "8ef21162b7510215bd3f877e88bbe1aa32b737edb0bc6acb3f02f39d3831013a"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -336,7 +336,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "6b601f9d11ceb6803eb5ad4c19a266073383603f2bce12e574896b1439acdc68"
+      "sha256": "ca7db737aacd9fadf4c0f6d6b93425b87fbf4c5e889ff7e466f0e2cb2f48d523"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -355,8 +355,12 @@
       "sha256": "cd72b0f847570d459a5f70e20af020e2cce5de98299924ce505a814958698761"
     },
     {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Autonomous.cs",
+      "sha256": "94ef2eb367781accfb2253beaf0caf6f1fa2e1453fd0dc240aa8dbb65c9f3f99"
+    },
+    {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.ProcessRestart.cs",
-      "sha256": "a2282d946c4a442cdf56e1f583beab73a1c90b1cf20c6e1ed755a7d39d7457cb"
+      "sha256": "07ec2e44267836524efc4349c051c29ce8b646aa14552143f3d21a9b207e6796"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Scenarios.cs",
@@ -408,7 +412,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryConfirmationOwnershipTests.cs",
-      "sha256": "16d3362ae7b516126860e54421642e9e197ed7f35dcadf1236d04802fc9f0051"
+      "sha256": "575d3b6cd51eaf811bf8fa7fec1d96bd58a2a634d40f0b35a88a24fdab8c732a"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceConfirmationLiveTests.cs",
@@ -496,7 +500,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ConfirmationOwnership.cs",
-      "sha256": "941ee3e04a27bcb37cda06a9855aed8a72baec4da7b314c5045957864d5f2293"
+      "sha256": "778903b1ad5bf28cccfca1d517b072add787fa2dde1634ef8252c03a69233644"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Disposition.cs",
@@ -564,7 +568,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlConfirmationOwnershipTests.cs",
-      "sha256": "feb46116629b0f49eca91f6c30fde9115f0edbef26a0b4e2c8c5b9b29607eb75"
+      "sha256": "7eebd81a7aead6e933562053d14028438f8d19abce4aa1e037b6426ba1763a2c"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
@@ -608,7 +612,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConfirmationOwnershipTests.cs",
-      "sha256": "7ce4b12d60ad4094efb940aa7f2f3be22635edc67f00df4b3fe400d98adb2928"
+      "sha256": "32f5a2b6a1d43d12b8517213cb10cd0f8eed0b318fc9b1f74b692dd055cddbfb"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerContainerFixture.cs",

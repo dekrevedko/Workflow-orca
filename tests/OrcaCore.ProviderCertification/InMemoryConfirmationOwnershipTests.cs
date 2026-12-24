@@ -8,13 +8,15 @@ namespace OrcaCore.ProviderCertification;
 
 public sealed class InMemoryConfirmationOwnershipTests
 {
-    [Fact]
-    public async Task ConfirmationOwnership_RepairSurvivesCallerLoss()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConfirmationOwnership_RepairSurvivesCallerLoss(bool cancelAfterAcceptance)
     {
         await using var backing = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
         var workflow = backing.GetRequiredService<IWorkflowEventStore>();
         var governance = backing.GetRequiredService<IDurableResourceGovernanceStore>();
         await ResourceSettlementCertification.ConfirmWhileOwnedAsync(() => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider()
-            .AddSingleton(workflow.GetType(), workflow).AddSingleton(governance.GetType(), governance), null);
+            .AddSingleton(workflow.GetType(), workflow).AddSingleton(governance.GetType(), governance), null, cancelAfterAcceptance);
     }
 }

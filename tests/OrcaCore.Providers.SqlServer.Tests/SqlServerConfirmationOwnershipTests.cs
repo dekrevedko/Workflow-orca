@@ -9,11 +9,13 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerConfirmationOwnershipTests(SqlServerContainerFixture container)
 {
-    [Fact]
-    public Task ConfirmationOwnership_RepairSurvivesCallerLoss()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ConfirmationOwnership_RepairSurvivesCallerLoss(bool cancelAfterAcceptance)
     {
         var schema = SqlServerContainerFixture.CreateSchemaName();
         return ResourceSettlementCertification.ConfirmWhileOwnedAsync(() => new ServiceCollection().AddOrcaCoreSqlServerDurableProvider(new(container.ConnectionString, schema)),
-            typeof(SqlServerDurableProviderOptions));
+            typeof(SqlServerDurableProviderOptions), cancelAfterAcceptance);
     }
 }

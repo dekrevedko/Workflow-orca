@@ -10,8 +10,10 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 public sealed class PostgreSqlConfirmationOwnershipTests(PostgreSqlResourceGovernanceCertificationTests.Database database)
     : IClassFixture<PostgreSqlResourceGovernanceCertificationTests.Database>
 {
-    [Fact]
-    public async Task ConfirmationOwnership_RepairSurvivesCallerLoss()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConfirmationOwnership_RepairSurvivesCallerLoss(bool cancelAfterAcceptance)
     {
         var schema = "rc_" + Guid.NewGuid().ToString("N");
         await using var connection = new NpgsqlConnection(database.ConnectionString);
@@ -19,6 +21,6 @@ public sealed class PostgreSqlConfirmationOwnershipTests(PostgreSqlResourceGover
         await using var command = new NpgsqlCommand($"CREATE SCHEMA {schema}", connection);
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         await ResourceSettlementCertification.ConfirmWhileOwnedAsync(() => new ServiceCollection().AddOrcaCorePostgreSqlDurableProvider(new(database.ConnectionString, schema)),
-            typeof(PostgreSqlDurableProviderOptions));
+            typeof(PostgreSqlDurableProviderOptions), cancelAfterAcceptance);
     }
 }
