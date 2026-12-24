@@ -36,6 +36,15 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     }
 
     [Fact]
+    [Trait("AC", "AC-702")]
+    public async Task DisposingOwnerDuringBlockedRenewalReleasesCleanly()
+    {
+        await using var database = new SqlConnection(container.ConnectionString);
+        await InstanceOwnerTests.VerifyCancelledRenewalAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            database, $"[{schema}].", TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     [Trait("AC", "AC-648")]
     public async Task BlockedOwnerRenewalTimesOutAndCannotReviveAfterTakeover()
     {

@@ -33,11 +33,12 @@ public sealed class InMemoryInstanceOwnerTests
     // SqlClient may surface an interrupted command as a DbException rather than
     // OperationCanceledException. Force the callback to finish on either side
     // of the monitor stop, without depending on a particular server's latency.
-    private sealed class ObservationPort(IInstanceAuthorityStore inner) : IInstanceAuthorityStore
+    private sealed class ObservationPort(IInstanceAuthorityStore inner) : IOrdinaryAdmissionStore
     {
         internal readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal readonly TaskCompletionSource Finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal bool Block;
+        internal bool CommitBeforeBlock;
 
         public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => inner.UtcNowAsync(token);
         public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
@@ -47,6 +48,7 @@ public sealed class InMemoryInstanceOwnerTests
             CancellationToken token)
         {
             if (!Block) return await inner.UpdateAuthorityAsync(id, apply, token);
+            if (CommitBeforeBlock) await inner.UpdateAuthorityAsync(id, apply, token);
             Started.TrySetResult();
             await Finish.Task;
             throw new CancelledCommand();
@@ -84,6 +86,33 @@ public sealed class InMemoryInstanceOwnerTests
         Assert.Equal(!completed, scope.OperatorCancellationRequested);
         if (completed) scope.RequireActivity();
         else Assert.IsType<CancelledCommand>(Assert.Throws<InvalidOperationException>(scope.RequireActivity).InnerException);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-702")]
+    public async Task InterruptedRenewalRequiresConfirmedRelease(bool commitBeforeBlock)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        var authority = (IInstanceAuthorityStore)provider.EventStore;
+        var port = new ObservationPort(authority) { CommitBeforeBlock = commitBeforeBlock };
+        var token = TestContext.Current.CancellationToken;
+        var (owner, dispatch) = await InstanceOwnerTests.ReturnedOwnerAsync(provider.EventStore, port, token);
+        var warnings = 0;
+        using var listener = InstanceOwnerTests.ListenForRenewalFailure(() => Interlocked.Increment(ref warnings));
+        port.Block = true;
+        await port.Started.Task.WaitAsync(token);
+        // Delay the failure until the owner has cancelled its renewal. Only
+        // the later release can distinguish a lost reply from a cancelled write.
+        var dispose = owner.DisposeAsync().AsTask();
+        port.Block = false;
+        port.Finish.TrySetResult();
+        await dispose.WaitAsync(token);
+        var actual = await authority.UpdateAuthorityAsync(dispatch.Grant.Instance, (row, _) => row.Current, token);
+        if (commitBeforeBlock) Assert.Equal(dispatch.Grant with { Revision = dispatch.Grant.Revision + 1 }, actual);
+        else Assert.Null(actual);
+        Assert.Equal(commitBeforeBlock ? 1 : 0, warnings);
     }
 
     [Fact]
@@ -1005,6 +1034,82 @@ public static partial class InstanceOwnerTests
             Assert.True(await authority.UpdateAuthorityAsync(id, (row, time) => row.Release(acquired, time, false), token));
         }
         finally { clock.TestUtcNow = original; }
+    }
+
+    internal static async Task<(DurableInstanceOwner Owner, PhysicalDispatch Dispatch)> ReturnedOwnerAsync(
+        IWorkflowEventStore store, IInstanceAuthorityStore authority, CancellationToken token)
+    {
+        var id = InstanceId.Parse(Guid.NewGuid().ToString());
+        var runtime = new DurableCommandRuntime(store) { Partition = "ledger", AuthorityPort = authority };
+        var owner = Assert.IsType<DurableInstanceOwner>(
+            await DurableInstanceOwner.TryTakeAsync(runtime, id, InstanceControl.None, token));
+        var dispatch = new PhysicalDispatch(Guid.NewGuid(), owner.Grant, 0, "write", 1, false);
+        var policy = new OrdinaryPolicy(Guid.NewGuid().ToString("N"), 1, 2, TimeSpan.FromMinutes(1), false, null, null, "v1");
+        var batch = new ProviderCommitBatch
+        {
+            StreamId = new(id), ExpectedVersion = StreamVersion.Empty, Owner = owner.Grant,
+            Events = [new WorkflowStartedEvent
+            {
+                EventId = EventId.Create(Guid.NewGuid().ToString("N")), InstanceId = id,
+                CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = await authority.UtcNowAsync(token),
+                DefinitionId = DefinitionId.New(), DefinitionVersion = DefinitionVersion.Initial
+            }],
+            OwnerCurrentAttempts = new Dictionary<string, AttemptPosition> { ["write"] = new(0, 1, null) },
+            Ordinary = new OrdinaryAdmission(policy, "ledger", "branch/1", "save", dispatch),
+            Checkpoint = new CheckpointWrite(id, new StreamVersion(1), "application/orcacore-certification", [1])
+        };
+        Assert.True((await store.AppendAsync(batch, token)).IsSuccess);
+        Assert.Equal(dispatch, await owner.ConfirmOrdinaryAsync(dispatch, token, token));
+        await owner.ReturnedAsync(dispatch);
+        return (owner, dispatch);
+    }
+
+    internal static MeterListener ListenForRenewalFailure(Action onWarning)
+    {
+        var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, current) =>
+        {
+            if (instrument.Meter.Name == OrcaCoreDiagnostics.DurableSourceName &&
+                instrument.Name == "orca.execution_resource.policy_decisions")
+                current.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, _, tags, _) =>
+        {
+            if (tags[0].Value is "owner_renewal_uncertain") onWarning();
+        });
+        listener.Start();
+        return listener;
+    }
+
+    public static async Task VerifyCancelledRenewalAsync(IWorkflowEventStore store, DbConnection blocker,
+        string prefix, CancellationToken cancellation)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        limit.CancelAfter(TimeSpan.FromSeconds(45));
+        var token = limit.Token;
+        var authority = (IInstanceAuthorityStore)store;
+        var (owner, dispatch) = await ReturnedOwnerAsync(store, authority, token);
+        var id = dispatch.Grant.Instance;
+        var warnings = 0;
+        using var listener = ListenForRenewalFailure(() => Interlocked.Increment(ref warnings));
+        await blocker.OpenAsync(token);
+        await using var transaction = await blocker.BeginTransactionAsync(token);
+        await SqlServerTransactionLocks.ReserveAsync(blocker, transaction, prefix + "orcacore_execution_store",
+            "aggregate", id.ToString("D"), token);
+        await using var check = blocker.CreateCommand();
+        check.Transaction = transaction;
+        check.CommandText = "select count(*) from sys.dm_exec_requests where blocking_session_id=@@spid";
+        while ((int)(await check.ExecuteScalarAsync(token))! == 0)
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, token);
+        // This session holds only the exact aggregate lock. Its waiter is the
+        // owner's real renewal command. Dispose before allowing release to run.
+        var dispose = owner.DisposeAsync().AsTask();
+        await transaction.RollbackAsync(token);
+        await dispose.WaitAsync(token);
+        var final = await authority.UpdateAuthorityAsync(id, (row, _) => row, token);
+        Assert.Null(final.Current);
+        Assert.NotNull(final.Activity[dispatch.Id].Returned);
+        Assert.Equal(0, warnings);
     }
 
     public static async Task VerifyBlockedRenewalAsync(IWorkflowEventStore holder,

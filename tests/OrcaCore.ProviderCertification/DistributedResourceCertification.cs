@@ -217,6 +217,19 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
                     Assert.Null(row.OrdinaryWaits);
                     var expected = job % 9 == 0 ? 2 : 1;
                     var entered = row.Activity.Values.Where(a => a.EntryConfirmed).ToArray();
+                    if (entered.Length != expected)
+                    {
+                        // A committed entry can still lose its result. Keep the body
+                        // observations separate from the durable dispatch history.
+                        var output = TestContext.Current.TestOutputHelper!;
+                        output.WriteLine($"job={job} instance={handle.InstanceId} expected={expected} " +
+                            $"calls={string.Join(", ", entries.Where(e => e.Job == job))} " +
+                            $"observedRollbacks={rollbacks} observedDuplicates={duplicates}");
+                        foreach (var item in row.Activity.Values)
+                            output.WriteLine($"dispatch={item.Dispatch.Id} epoch={item.Dispatch.Grant.Epoch} " +
+                                $"attempt={item.Dispatch.Attempt} operation={item.Dispatch.Operation} " +
+                                $"entered={item.EntryConfirmed} returned={item.Returned:O} expired={item.OrdinaryExpired}");
+                    }
                     Assert.Equal(expected, entered.Length);
                     foreach (var unused in row.Activity.Values.Where(a => !a.EntryConfirmed))
                     {

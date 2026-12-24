@@ -51,7 +51,8 @@ returned bodies, terminal workflows, authoritative waits and the derived wait ta
 SQL Server reported six expired visits, three stale observations and one uncertain
 owner renewal in the suite. The standalone repeat reported four expired visits,
 four stale observations and three unentered authorizations. The renewal uncertainty
-did not recur. Its cause is unresolved. Neither run showed excess entries, incorrect
+did not recur during that repeat. The [renewal investigation](owner-renewal-follow-up.md)
+later reproduced a disposal race and records a separate entry-count failure. Neither run showed excess entries, incorrect
 balances or stranded waits. The timings and variation in charges warrant investigation
 before setting production budgets.
 

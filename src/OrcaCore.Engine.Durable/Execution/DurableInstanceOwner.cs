@@ -17,6 +17,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     private int retired;
     private int responsive = 1;
     private bool ordinary;
+    private bool interruptedRenewal;
     private Driver.DurableContinuationWake? pendingWake;
 
     // Nested commits share the outer grant. Coalesce their hints until the
@@ -167,6 +168,14 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        // SqlClient can report cancellation of a blocked renewal as a database
+        // error. Disposal can resolve that uncertainty only by releasing the
+        // same revision. A renewal that committed without a reply fails that check.
+        catch (System.Data.Common.DbException) when (ordinary && token.IsCancellationRequested)
+        {
+            interruptedRenewal = true;
+            return;
+        }
         catch (Exception)
         {
             if (ordinary) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("owner_renewal_uncertain");
@@ -281,8 +290,17 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         await renewal.ConfigureAwait(false);
         stopped.Dispose();
         if (Interlocked.Exchange(ref retired, 1) != 0) return;
-        var released = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-            (row, now) => row.Release(grant, now, Retry), CancellationToken.None).ConfigureAwait(false);
+        var released = false;
+        try
+        {
+            released = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+                (row, now) => row.Release(grant, now, Retry), CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (interruptedRenewal && !released)
+                Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("owner_renewal_uncertain");
+        }
         if (released) pendingWake?.Signal();
     }
 }

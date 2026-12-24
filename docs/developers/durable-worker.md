@@ -165,6 +165,12 @@ Durable currently accepts built-in distributed policies only. A permit can
 expire while an unreachable worker is still running. Keep protected execution
 for effects that must retain capacity until verified stop or settlement.
 
+If `owner_renewal_uncertain` appears, check store reachability, lock waits
+and ownership transitions. During owner shutdown a database interruption
+can be resolved by a confirmed release of the same grant revision. A lost
+renewal reply can leave a newer revision in place. Let the store arbitrate
+recovery. Never resubmit a business effect solely because this counter rose.
+
 ### Customize batches, leases and segment length
 
 This alternative sets the continuation caller limit to 20, the continuation
