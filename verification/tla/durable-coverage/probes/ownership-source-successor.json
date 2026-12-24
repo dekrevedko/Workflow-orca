@@ -108,11 +108,11 @@
     },
     "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
       "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
-      "current": "a79b8967682fc9fd9a9474f4da489b7ed207fddc30bbe6e118dad6855b0dde26"
+      "current": "381d87ad520361605674280ebc581c1c2157a2550b376fe69546ad0f4104e64c"
     },
     "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
       "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",
-      "current": "690f48b7818b692e7a63917538509473899fca9ad6c28def78370fb688d7c37f"
+      "current": "5a2c0e46ed1c6b74b3fa9ab894ae796212ddf3e71a833ef4b5703d3a4d06603f"
     },
     "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs": {
       "historical": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c",
@@ -124,7 +124,7 @@
     },
     "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableOutputObservationTests.cs": {
       "historical": "d65e02d267caf1f7f76e15b43ccc6c0585ed0727d4c2fe3dc70b3e98a00f2e5d",
-      "current": "f8bd6451201a3dc51c4d721040d81dd6f4a2229f0f0082b90b9a6f5abe9c88d9"
+      "current": "dd758d091dab9890d53dfa3d62156e6b06851216103bad05fa0dec52e82dfee2"
     },
     "tests/OrcaCore.Engine.Durable.Tests/Recovery/DurableRecoveryTests.cs": {
       "historical": "1453fe23098206899e3fcb6d61af90c9b002516f6de708cc9e0e4cae2686b35a",
@@ -156,7 +156,7 @@
     },
     "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableLifecycleFacadeTests.cs": {
       "historical": "d6d36c5749228cf6f537fa6381e68205c7bc734684212995a25ed7a847c3fa25",
-      "current": "9cfa2e7532e5eaca1a6b9a006ed77ab6338eee3a265c5d4a87b3568d7b76e443"
+      "current": "a614efe2987002105e8bc6675864c76cd00ff59ddd7255fe2015d4fce88590cc"
     },
     "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.ProcessRestart.cs": {
       "historical": "12547730e990320cbd4322fd5754b7694ced9c3d3347aa344da31248e1248db9",
