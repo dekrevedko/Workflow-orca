@@ -5,9 +5,9 @@
 
 ## 2. Reproduction and decision rules
 
-- [ ] 2.1 Add deterministic tests holding a live owner past provider acceptance on InMemory, PostgreSQL and SQL Server. Demonstrate the existing exception and capture the token, winning ID, ticket group, versions and pending repair.
-- [ ] 2.2 Define a pure confirmation result and repair decision with typed reasons. Cover the MG-064 matrix, invalid transitions, normal release, stale versions, replay, conflicting IDs, missing authority and partial receipt controls.
-- [ ] 2.3 Carry the typed conflict and verified outcome through fresh and retained paths. Preserve the accepted result on proven owner contention and revalidate on turnover. Verify zero second releases, no owner theft and no contention retry loop.
+- [x] 2.1 Add deterministic tests holding a live owner past provider acceptance on InMemory, PostgreSQL and SQL Server. Demonstrate the existing exception and capture the token, winning ID, ticket group, versions and pending repair.
+- [x] 2.2 Define a pure confirmation result and repair decision with typed reasons. Cover the MG-064 matrix, invalid transitions, normal release, stale versions, replay, conflicting IDs, missing authority and partial receipt controls.
+- [x] 2.3 Carry the typed conflict and verified outcome through fresh and retained paths. Preserve the accepted result on proven owner contention and revalidate on turnover. Verify zero second releases, no owner theft and no contention retry loop.
 
 ## 3. Provider recovery
 

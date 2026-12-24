@@ -1508,6 +1508,14 @@ internal sealed record DurableCommandResult(
     bool Evicted = false)
 {
     internal DurableLifecycleDisposition LifecycleDisposition { get; init; }
+    internal DurableCommandConflict Conflict { get; init; }
+}
+
+internal enum DurableCommandConflict
+{
+    Unspecified,
+    OwnerUnavailable,
+    OwnerRetired
 }
 
 internal enum DurableLifecycleDisposition

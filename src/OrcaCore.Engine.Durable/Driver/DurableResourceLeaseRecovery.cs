@@ -14,6 +14,7 @@ internal sealed class DurableResourceLeaseRecovery(
     TimeProvider? timeProvider = null,
     Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>? batch = null)
 {
+    private const int MaxPublicationAttempts = 8;
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
     public async ValueTask<ProtectedWorkStopConfirmationStatus> ConfirmProtectedWorkStoppedAsync(
@@ -26,7 +27,7 @@ internal sealed class DurableResourceLeaseRecovery(
 
         // Publishing the workflow checkpoint can lose a CAS after our release already committed.
         var releasedByThisCall = false;
-        for (var retry = 0; retry < 8; retry++)
+        for (var retry = 0; retry < MaxPublicationAttempts; retry++)
         {
             var retainedBinding = await processor.GetResourceConfirmationBindingAsync(
                 confirmationId,
@@ -52,73 +53,33 @@ internal sealed class DurableResourceLeaseRecovery(
                     record.Obligation.ProtectionToken,
                     protectionToken.Value,
                     StringComparison.Ordinal));
-            if (retainedRelease.HasValue &&
-                retainedRelease.Value.ConfirmationId is not null)
+            if (retainedRelease.HasValue)
             {
-                // An already released tombstone may carry a losing confirmation ID from an older writer.
-                // Closing a still-detached lease requires evidence for its complete original grant.
-                var correctLegacyId = target is not null &&
-                    target.Obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Released) &&
-                    target.Obligation.AcceptedConfirmationId != retainedRelease.Value.ConfirmationId.Value;
-                var closeQuarantine = target is not null &&
-                    await CanCloseAsync(target, retainedRelease.Value, cancellationToken).ConfigureAwait(false);
-                if (target is not null && (correctLegacyId || closeQuarantine))
-                {
-                    var closed = await CommitReleasedTombstoneAsync(
-                        target,
-                        retainedRelease.Value.ConfirmationId.Value,
-                        cancellationToken,
-                        closeQuarantine ? retainedRelease.Value.ReleasedTickets : null).ConfigureAwait(false);
-                    if (closed == DurableCommandOutcome.Conflict)
-                    {
-                        continue;
-                    }
+                if (retainedRelease.Value.ConfirmationId is null)
+                    return ProtectedWorkStopConfirmationStatus.TokenNotFound;
 
-                    if (closed == DurableCommandOutcome.Committed && closeQuarantine && !releasedByThisCall)
-                        OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
-                            target.Obligation, LeaseReconciliationResult.RecoveredRelease);
-                }
-
-                return releasedByThisCall
-                    ? ProtectedWorkStopConfirmationStatus.Released
-                    : ProtectedWorkStopConfirmationStatus.AlreadyConfirmed;
+                if (await PublishAcceptedAsync(target, retainedRelease.Value, releasedByThisCall, cancellationToken)
+                        .ConfigureAwait(false) == ConfirmationState.Reload)
+                    continue;
+                return LeaseConfirmationTransitions.Accepted(releasedByThisCall);
             }
 
-            if (retainedRelease.HasValue &&
-                retainedRelease.Value.ConfirmationId is null)
-            {
-                return ProtectedWorkStopConfirmationStatus.TokenNotFound;
-            }
+            // Never resubmit an accepted release when its proof cannot be read.
+            if (releasedByThisCall)
+                throw new InvalidOperationException("The accepted stop confirmation receipt is unavailable.");
 
-            if (target is null)
+            if (LeaseConfirmationTransitions.CheckLifecycle(target?.Obligation.LeasePhase,
+                    target?.Obligation.AcceptedConfirmationId is not null) is { } refusal)
             {
-                return ProtectedWorkStopConfirmationStatus.TokenNotFound;
-            }
-
-            if (target.Obligation.AcceptedConfirmationId is not null)
-            {
-                return releasedByThisCall && target.Obligation.AcceptedConfirmationId == confirmationId.Value
-                    ? ProtectedWorkStopConfirmationStatus.Released
-                    : ProtectedWorkStopConfirmationStatus.AlreadyConfirmed;
-            }
-
-            if (target.Obligation.LeasePhase ==
-                nameof(DurableLeaseObligationPhase.Released))
-            {
-                return ProtectedWorkStopConfirmationStatus.TokenNotFound;
-            }
-
-            if (target.Obligation.LeasePhase !=
-                nameof(DurableLeaseObligationPhase.Quarantined))
-            {
-                OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
-                    target.Obligation, LeaseReconciliationResult.NotConfirmable);
-                return ProtectedWorkStopConfirmationStatus.NotConfirmable;
+                if (refusal == ProtectedWorkStopConfirmationStatus.NotConfirmable)
+                    OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                        target!.Obligation, LeaseReconciliationResult.NotConfirmable);
+                return refusal;
             }
 
             var providerResult = await processor.ConfirmAndReleaseResourceHolderAsync(
                 new ResourcePoolStopConfirmationRequest(
-                    target.InstanceId,
+                    target!.InstanceId,
                     target.Obligation.HolderKey ??
                         throw new InvalidOperationException(
                             "A quarantined lease has no holder key."),
@@ -154,38 +115,71 @@ internal sealed class DurableResourceLeaseRecovery(
                 continue;
             }
 
-            // Both provider outcomes describe governance. Only a receipt for the original
-            // grant authorizes closing this workflow's quarantined obligation.
-            if (!await CanCloseAsync(target, winner.Value, cancellationToken).ConfigureAwait(false))
-            {
-                return releasedByThisCall
-                    ? ProtectedWorkStopConfirmationStatus.Released
-                    : ProtectedWorkStopConfirmationStatus.AlreadyConfirmed;
-            }
-
-            var commit = await CommitReleasedTombstoneAsync(
-                target,
-                winner.Value.ConfirmationId.Value,
-                cancellationToken, winner.Value.ReleasedTickets).ConfigureAwait(false);
-            if (commit == DurableCommandOutcome.Committed)
-            {
-                if (!releasedByThisCall)
-                    OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
-                        target.Obligation, LeaseReconciliationResult.RecoveredRelease);
-                return releasedByThisCall
-                    ? ProtectedWorkStopConfirmationStatus.Released
-                    : ProtectedWorkStopConfirmationStatus.AlreadyConfirmed;
-            }
-
-            if (commit != DurableCommandOutcome.Conflict)
-            {
-                return ProtectedWorkStopConfirmationStatus.TokenNotFound;
-            }
+            if (await PublishAcceptedAsync(target, winner.Value, releasedByThisCall, cancellationToken)
+                    .ConfigureAwait(false) != ConfirmationState.Reload)
+                return LeaseConfirmationTransitions.Accepted(releasedByThisCall);
         }
 
         throw new InvalidOperationException(
             "Lease stop confirmation could not serialize after repeated conflicts.");
     }
+
+    private async Task<ConfirmationState> PublishAcceptedAsync(
+        LeaseRecord? target, ResourcePoolReleaseEvidence receipt, bool wonThisCall, CancellationToken token)
+    {
+        // The provider authenticates the accepted binding independently of the
+        // workflow display. Only full grant evidence can close a quarantine.
+        if (target is null) return ConfirmationState.EvidenceOnly;
+        var winner = receipt.ConfirmationId!.Value;
+        var legacy = target.Obligation.LeasePhase == nameof(DurableLeaseObligationPhase.Released);
+        if (legacy && target.Obligation.AcceptedConfirmationId == winner)
+            return ConfirmationState.Published;
+        if (!legacy && !await CanCloseAsync(target, receipt, token).ConfigureAwait(false))
+            return ConfirmationState.EvidenceOnly;
+
+        var result = await CommitReleasedTombstoneAsync(target, winner, token,
+            legacy ? null : receipt.ReleasedTickets).ConfigureAwait(false);
+        var state = legacy ? ConfirmationState.CorrectingLegacyId : ConfirmationState.PendingRepair;
+        var signal = await PublicationSignalAsync(target, result, token).ConfigureAwait(false);
+        if (!LeaseConfirmationTransitions.CanTransition(state, signal, out var next))
+            throw new InvalidOperationException($"Invalid confirmation transition: {state}, {signal}.");
+        if (next == ConfirmationState.Published && !legacy && !wonThisCall)
+            OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
+                target.Obligation, LeaseReconciliationResult.RecoveredRelease);
+        return next;
+    }
+
+    private async Task<ConfirmationSignal> PublicationSignalAsync(
+        LeaseRecord target, DurableCommandResult result, CancellationToken token)
+    {
+        if (result.Outcome == DurableCommandOutcome.Committed) return ConfirmationSignal.Committed;
+        if (result.Outcome != DurableCommandOutcome.Conflict)
+            throw new InvalidOperationException($"Confirmation publication failed: {result.Outcome}.");
+        if (result.Conflict == DurableCommandConflict.OwnerRetired || processor.Runtime.Authority is not { } authority ||
+            target.Obligation.LeasePhase != nameof(DurableLeaseObligationPhase.Quarantined))
+            return ConfirmationSignal.Stale;
+
+        var position = ProtectedPosition.From(target.Checkpoint);
+        var key = target.Obligation.ProtectionToken!;
+        // Inspect the current owner and exact repair duty in one authority turn.
+        // A stale read, expired grant or completed concurrent closure needs a reload.
+        return await authority.UpdateAuthorityAsync(target.InstanceId.Value, (row, now) =>
+        {
+            if (row.Purged || row.ProtectedHead != position || row.EvidenceCheckAt is not null ||
+                row.Partition != processor.Runtime.Partition || !row.PendingConfirmations.Contains(key) ||
+                !row.DispositionReceipts.ContainsKey(key))
+                return ConfirmationSignal.Stale;
+            if (StopPending(row, now))
+                return ConfirmationSignal.StopPending;
+            return result.Conflict == DurableCommandConflict.OwnerUnavailable &&
+                   row.Current is { } owner && row.Owns(owner, now)
+                ? ConfirmationSignal.OwnerBusy : ConfirmationSignal.Stale;
+        }, token).ConfigureAwait(false);
+    }
+
+    private static bool StopPending(InstanceAuthority row, DateTimeOffset now) =>
+        !row.Terminal && (row.PendingFailure || row.ElectedStop is not null ||
+            row.Control != InstanceControl.None || row.WorkflowDeadline <= row.Observe(now));
 
     private async Task<bool> HasForeignWorkflowBindingAsync(
         IReadOnlyList<LeaseRecord> leases,
@@ -215,7 +209,7 @@ internal sealed class DurableResourceLeaseRecovery(
         return false;
     }
 
-    private async Task<DurableCommandOutcome> CommitReleasedTombstoneAsync(
+    private async Task<DurableCommandResult> CommitReleasedTombstoneAsync(
         LeaseRecord target,
         string? confirmationId,
         CancellationToken cancellationToken,
@@ -229,7 +223,7 @@ internal sealed class DurableResourceLeaseRecovery(
             LeaseTickets = releasedTickets is null ? target.Obligation.LeaseTickets : DurableLeaseGrantAuthority.Retain(releasedTickets)
         };
         var updated = target.Envelope with { OwnedObligations = obligations };
-        var commit = await processor.ProcessAsync(
+        return await processor.ProcessAsync(
             new DurableLeaseStopConfirmedCommand(
                 CommandId.New(),
                 target.InstanceId,
@@ -239,10 +233,9 @@ internal sealed class DurableResourceLeaseRecovery(
                         "A retained lease tombstone has no holder key."),
                 updated)
             {
-                ExpectedStreamVersion = target.StreamVersion
+                ExpectedStreamVersion = target.Checkpoint.StreamVersion
             },
             cancellationToken).ConfigureAwait(false);
-        return commit.Outcome;
     }
 
     internal async ValueTask<int> ReconcileReleaseGapsAsync(
@@ -251,7 +244,7 @@ internal sealed class DurableResourceLeaseRecovery(
     {
         ArgumentNullException.ThrowIfNull(instanceId);
         var reconciled = 0;
-        for (var retry = 0; retry < 8; retry++)
+        for (var retry = 0; retry < MaxPublicationAttempts; retry++)
         {
             var conflict = false;
             // A start reconciles only this instance. Confirmation still needs
@@ -269,38 +262,25 @@ internal sealed class DurableResourceLeaseRecovery(
                 var evidence = await processor.GetResourceReleaseEvidenceAsync(
                     token,
                     cancellationToken).ConfigureAwait(false);
-                if (!evidence.HasValue || !await CanCloseAsync(candidate, evidence.Value, cancellationToken).ConfigureAwait(false))
-                {
+                var outcome = evidence.HasValue && evidence.Value.ConfirmationId is not null
+                    ? await PublishAcceptedAsync(candidate, evidence.Value, false, cancellationToken).ConfigureAwait(false)
+                    : ConfirmationState.EvidenceOnly;
+                if (outcome == ConfirmationState.Published)
+                    reconciled++;
+                else if (outcome == ConfirmationState.EvidenceOnly)
                     OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
                         candidate.Obligation, LeaseReconciliationResult.HeldAmbiguous);
-                    continue;
-                }
-
-                var outcome = await CommitReleasedTombstoneAsync(
-                    candidate,
-                    evidence.Value.ConfirmationId?.Value,
-                    cancellationToken, evidence.Value.ReleasedTickets).ConfigureAwait(false);
-                if (outcome == DurableCommandOutcome.Conflict)
+                else if (outcome == ConfirmationState.Deferred)
+                    return reconciled;
+                else if (outcome == ConfirmationState.Reload)
                 {
-                    // A deadline can become due while we read a receipt. The
-                    // caller must still reach its stop election, including on
-                    // StartOrGet before it takes the next execution grant.
+                    // Never delay evidence inspection or an intervening control election.
                     if (processor.Runtime.Authority is { } authority &&
                         await authority.UpdateAuthorityAsync(instanceId.Value, (row, now) =>
-                            row.EvidenceCheckAt is not null || !row.Terminal &&
-                            (row.PendingFailure || row.ElectedStop is not null ||
-                             row.Control != InstanceControl.None || row.WorkflowDeadline <= row.Observe(now)),
-                            cancellationToken).ConfigureAwait(false))
+                            row.EvidenceCheckAt is not null || StopPending(row, now), cancellationToken).ConfigureAwait(false))
                         return reconciled;
                     conflict = true;
                     break;
-                }
-
-                if (outcome == DurableCommandOutcome.Committed)
-                {
-                    OrcaCoreDurableDiagnostics.RecordResourcePoolReconciliation(
-                        candidate.Obligation, LeaseReconciliationResult.RecoveredRelease);
-                    reconciled++;
                 }
             }
 
@@ -346,7 +326,7 @@ internal sealed class DurableResourceLeaseRecovery(
             !target.InstanceId.Equals(receipt.HolderInstanceId) || target.Obligation.HolderKey != receipt.HolderKey ||
             target.Obligation.ProtectionToken != receipt.ProtectionToken?.Value || receipt.ReleasedTickets.Count == 0) return false;
         var original = await DurableLeaseGrantAuthority.ResolveAsync(processor.EventStore, target.InstanceId,
-            target.StreamVersion, target.Envelope, target.Obligation, target.ActiveTickets, token).ConfigureAwait(false);
+            target.Checkpoint.StreamVersion, target.Envelope, target.Obligation, target.Checkpoint.RuntimeState.ActiveResourceTickets, token).ConfigureAwait(false);
         return CanCloseQuarantinedLease(target.InstanceId, target.Obligation, original, receipt);
     }
 
@@ -370,16 +350,14 @@ internal sealed class DurableResourceLeaseRecovery(
         {
             var obligation = envelope.OwnedObligations[index];
             if (obligation.Kind == DurableOwnedObligationKind.Resource && obligation.ProtectionToken is not null)
-                yield return new LeaseRecord(instanceId, checkpoint.StreamVersion, envelope, obligation,
-                    checkpoint.RuntimeState.ActiveResourceTickets, index);
+                yield return new LeaseRecord(instanceId, checkpoint, envelope, obligation, index);
         }
     }
 
     private sealed record LeaseRecord(
         InstanceId InstanceId,
-        StreamVersion StreamVersion,
+        CheckpointWrite Checkpoint,
         DurableExecutionEnvelopeV2 Envelope,
         DurableOwnedObligationState Obligation,
-        IReadOnlyList<ResourcePoolTicket> ActiveTickets,
         int ObligationIndex);
 }

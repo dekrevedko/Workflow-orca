@@ -92,7 +92,10 @@ internal sealed class DurableCommandRuntime
             var owner = captured ?? acquired;
             if (owner is null || owner.Retired)
                 return new DurableCommandResult(DurableCommandOutcome.Conflict,
-                    "Another activation owns this workflow.", StreamVersion.Empty);
+                    "Another activation owns this workflow.", StreamVersion.Empty)
+                {
+                    Conflict = owner is null ? DurableCommandConflict.OwnerUnavailable : DurableCommandConflict.OwnerRetired
+                };
             owner.Pulse();
             return await DurableInstanceOwner.WithinAsync(owner, () => operation(token)).ConfigureAwait(false);
         }, cancellationToken, control: control != InstanceControl.None).ConfigureAwait(false);
