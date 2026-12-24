@@ -114,7 +114,8 @@ public sealed partial class LeaseConfirmationRaceTests
         private readonly string phase;
         private bool killed;
 
-        public ConfirmationWorker(string phase, string provider, string connection, string directory, bool stale, bool keepWinnerAlive)
+        public ConfirmationWorker(string phase, string provider, string connection, string directory, bool stale, bool keepWinnerAlive,
+            string method = nameof(DatabaseWorker))
         {
             this.directory = directory;
             this.phase = phase;
@@ -126,7 +127,7 @@ public sealed partial class LeaseConfirmationRaceTests
                 RedirectStandardError = true
             };
             foreach (var argument in new[] { typeof(LeaseConfirmationRaceTests).Assembly.Location,
-                "-explicit", "only", "-method", $"{typeof(LeaseConfirmationRaceTests).FullName}.{nameof(DatabaseWorker)}" })
+                "-explicit", "only", "-method", $"{typeof(LeaseConfirmationRaceTests).FullName}.{method}" })
                 start.ArgumentList.Add(argument);
             start.ArgumentList.Add("-xml");
             start.ArgumentList.Add(Path.Combine(directory, phase + ".xml"));

@@ -5,6 +5,7 @@ using OrcaCore.Abstractions.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Examples;
+using OrcaCore.TestSupport;
 using static OrcaCore.Examples.ExampleHost;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
@@ -88,7 +89,10 @@ public sealed class WorkflowExamplesTests
             var pending = shipment.WaitForOutputAsync(client.Token);
             client.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await pending);
-            Assert.NotNull(Assert.Single((await shipment.GetSnapshotAsync(ct)).ActiveWaits).Deadline);
+            var registration = await DurableObservation.ReadUntilAsync(shipment,
+                snapshot => snapshot.ActiveWaits.Count > 0, ct);
+            Assert.Equal(WorkflowInstanceStatus.Waiting, registration.Status);
+            Assert.NotNull(Assert.Single(registration.ActiveWaits).Deadline);
 
             var proof = WorkflowInboundEvent<DeliveryProof.Signature>.Create(DeliveryProof.Signed, EventId.Create("sig-42"),
                 CorrelationId.Create("pkg-42"), null, DateTimeOffset.UtcNow,

@@ -127,8 +127,24 @@ public sealed class LeaseCancellationTests
         var pools = peer.Services.GetRequiredService<IDurableResourcePoolManagement>();
         var leases = peer.Services.GetRequiredService<IDurableResourceLeaseDiagnostics>();
         var rows = new List<DurableResourceLeaseObligationSnapshot>();
-        await foreach (var row in leases.EnumerateOutstandingAsync(ct)) rows.Add(row);
+        // Start can hand off before the obligation appears. Its checkpoint can
+        // also become visible before both pools record the queued request.
+        while (true)
+        {
+            rows.Clear();
+            await foreach (var row in leases.EnumerateOutstandingAsync(ct)) rows.Add(row);
+            if (rows.Any(row => row.Status == DurableResourceLeaseObligationStatus.Queued) &&
+                (await pools.GetAsync(press, ct)).QueuedRequestCount > 0 &&
+                (await pools.GetAsync(crane, ct)).QueuedRequestCount > 0)
+                break;
+
+            var snapshot = await observer.GetSnapshotAsync(ct);
+            Assert.Null(snapshot.CompletedAt);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, ct);
+        }
         var queued = Assert.Single(rows);
+        Assert.Equal(observer.InstanceId, queued.InstanceId);
+        Assert.Equal(DurableResourceLeaseObligationStatus.Queued, queued.Status);
         Assert.Empty(queued.Tickets);
         async Task CheckPools(int count)
         {

@@ -1178,6 +1178,8 @@
         "OrcaCore.Engine.Durable.Tests.Driver.DurableWorkerControlTests.V1OnlyWorker_ExpiresCrashedV2InitWithoutCheckpointOrTimer(release: False, seconds: 6)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableWorkerControlTests.V1OnlyWorker_ExpiresCrashedV2InitWithoutCheckpointOrTimer(release: False, seconds: 60)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableWorkerControlTests.V1OnlyWorker_ExpiresCrashedV2InitWithoutCheckpointOrTimer(release: True, seconds: 6)",
+        "OrcaCore.Engine.Durable.Tests.Driver.LeaseConfirmationTransitionTests.OnlyPendingRepairCanDeferAndCompletedAttemptsHaveNoOutgoingEdges",
+        "OrcaCore.Engine.Durable.Tests.Driver.LeaseConfirmationTransitionTests.OnlyQuarantineCanRequestReleaseAndSeeingTheWinnerDoesNotWinAgain",
         "OrcaCore.Engine.Durable.Tests.Driver.ProtectedSettlementAuthorityTests.DiagnosticReadRechecksAConcurrentSiblingCommitAndRejectsPersistentSubstitution(pointLookup: False, corrupt: False)",
         "OrcaCore.Engine.Durable.Tests.Driver.ProtectedSettlementAuthorityTests.DiagnosticReadRechecksAConcurrentSiblingCommitAndRejectsPersistentSubstitution(pointLookup: False, corrupt: True)",
         "OrcaCore.Engine.Durable.Tests.Driver.ProtectedSettlementAuthorityTests.DiagnosticReadRechecksAConcurrentSiblingCommitAndRejectsPersistentSubstitution(pointLookup: True, corrupt: False)",

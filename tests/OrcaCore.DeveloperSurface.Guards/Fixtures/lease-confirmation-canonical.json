@@ -1,0 +1,79 @@
+{
+  "docs/specs/09-requirements-management-operations.md": {
+    "Current": "938e7a616e3336be8f565dbb36aed9fde0b4ddc70f8c59fd47a8e3c3e590581c",
+    "Original": "e2c794c43f4070d8e427dbcdea1553bfbe1eaf360342314b4d1da35116832f12",
+    "Edits": [
+      {
+        "Start": 64343,
+        "Length": 766,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/06-requirements-durable-execution.md": {
+    "Current": "da0b6fd20e8068e8eb1c3cac0e21b30c309a6d32c5ab884683ad76bfcd63de1c",
+    "Original": "da23af2727c688f49a4b4db59cc8f78a54f4312589f4484d029f8655ec526fde",
+    "Edits": [
+      {
+        "Start": 33223,
+        "Length": 703,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "9bea34b2fe18b8a5643d237f1e7ad5c6f9db1a966f2b7369936f98c097393814",
+    "Original": "e447ac4145aaba22a6dd9f2c4248666e4a71b1c8e6582ed9ada749128df6adbb",
+    "Edits": [
+      {
+        "Start": 53569,
+        "Length": 677,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "90da393e67761722b72c6cffc860d2740d2d413152fde4f75964d63af4049bc9",
+    "Original": "f2466c277ebf400e93a67043b75faead9c2916f25543880a3e16908ef1be9a6d",
+    "Edits": [
+      {
+        "Start": 99383,
+        "Length": 1095,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "3e0beee850fcaafd5eec714ebbf72726fdb4bea7562129f9aca995fd9b162df6",
+    "Original": "46c272c16d679a174550d7f662e07a2ab66dfd7005f7cff951bc51495cad55fd",
+    "Edits": [
+      {
+        "Start": 73059,
+        "Length": 2959,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/management-and-querying/spec.md": {
+    "Current": "8b0ee9979cbed210ea5502098114ab10636149729acc0f763a490ab5a48d8a24",
+    "Original": "7adb436fb9d79b82aab5e363068622ca81a830af276104a910449c83e91d669f",
+    "Edits": [
+      {
+        "Start": 88452,
+        "Length": 2365,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/normative-source-map.md": {
+    "Current": "01c760434ea4a24159d94503a87d97f6d90b4f38419cb1e79ef28439ec85d89f",
+    "Original": "c1a2d3b6f9018a56b98365263f560e68fa82bbe18b077b3ea000174845f00532",
+    "Edits": [
+      {
+        "Start": 21746,
+        "Length": 698,
+        "Previous": ""
+      }
+    ]
+  }
+}

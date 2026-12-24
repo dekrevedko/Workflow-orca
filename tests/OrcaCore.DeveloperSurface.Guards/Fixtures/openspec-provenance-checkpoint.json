@@ -1,9 +1,9 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 369,
-  "recordBytes": 97919,
-  "recordSha256": "77be59a7b70393babea9fdab4043dfa1288fabdfb0a27a95529342ec018de813",
+  "recordCount": 371,
+  "recordBytes": 98517,
+  "recordSha256": "726d92572159d886a2163052414917936938fda49f49f7b0ea04d73773f3bfcf",
   "semanticApprovalEligible": true,
   "pendingCanonicalOperations": [],
   "activeNewCapabilitiesOutsideCanonical": [
@@ -242,11 +242,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 115,
-  "capabilityDirectoryBytes": 9358,
-  "capabilityDirectorySha256": "dacfb55db3e836228ca6ae4fb2d6f234f267312f193dd3e9a56f513fe3902bf8",
-  "artifactPath": "openspec/changes/observe-durable-workflow-state/artifacts/sync-openspec-provenance-2026-12-23.md",
-  "artifactNormalizedSha256": "bda54bd4251e36493db2dcd85cbfa95c5aa27007904f16dbdeb246b0d7a8e659",
+  "capabilityDirectoryCount": 117,
+  "capabilityDirectoryBytes": 9537,
+  "capabilityDirectorySha256": "269febea4120e6606ce28ee75a500b87d39551b26b37a63b8ca9a34ccf06008f",
+  "artifactPath": "openspec/changes/serialize-lease-confirmation-outcomes/artifacts/sync-openspec-provenance-2026-12-24.md",
+  "artifactNormalizedSha256": "92a0068fd6d37aa157edf0bc79802b42cebfcf68fe430f05820e08e71e60a68e",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

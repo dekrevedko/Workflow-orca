@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.TestSupport;
 using Projection = OrcaCore.Abstractions.Providers.WorkflowProjectionSnapshot;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
@@ -101,7 +102,10 @@ public sealed class SnapshotInterleavingTests(JobDatabase database) : IClassFixt
         var observer = await observerCluster.AddAsync(ct);
         var worker = await workerCluster.AddAsync(ct);
         var handle = await observerCluster.StartAsync(observer, 0, "transfer-2026", ct);
-        var before = Assert.Single((await handle.GetSnapshotAsync(ct)).ActiveWaits);
+        var registration = await DurableObservation.ReadUntilAsync(handle,
+            snapshot => snapshot.ActiveWaits.Count > 0, ct);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, registration.Status);
+        var before = Assert.Single(registration.ActiveWaits);
         Assert.Equal(Transfer, before.EventContract);
         Assert.NotNull(before.Deadline);
 

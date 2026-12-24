@@ -1,0 +1,70 @@
+{
+  "change": "serialize-lease-confirmation-outcomes",
+  "stage": "Complete",
+  "approvedProposal": "a4667ec72c83f3bca307a712934dd32b4162e706",
+  "reviewedProposalTree": "89cd1d03732a40c70e99671043a8706736ed8214",
+  "approval": "Owner authorized adoption after independent approval of the proposal and amendments.",
+  "contracts": "artifacts/contracts.md",
+  "contractSha256": "5290b39d8226fd7e9a09a06da12c23dd778253579b0f5739ed3e092d4343af8e",
+  "numbered": [
+    "MG-086",
+    "DU-089",
+    "PR-092",
+    "AC-707",
+    "AC-708"
+  ],
+  "requirements": [
+    {
+      "capability": "durable-persistence-and-outbox",
+      "operation": "ADDED",
+      "requirement": "Pending confirmation repair survives owner contention and transfer",
+      "blockSha256": "bc5d6b82fb6b8674d61066dab8121dccf963be72224eb8a5dd95c5eb0d2c08aa"
+    },
+    {
+      "capability": "management-and-querying",
+      "operation": "ADDED",
+      "requirement": "Trusted confirmation reports the committed provider outcome during owner contention",
+      "blockSha256": "ff3344f0394ec38fd224368366737b57d37f55e9f04625f220feddd718e5b40e"
+    }
+  ],
+  "canonicalEdits": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/lease-confirmation-canonical.json",
+  "canonicalTasks": [
+    "1.1",
+    "1.2"
+  ],
+  "implementationTasks": [
+    "2.1",
+    "2.2",
+    "2.3",
+    "3.1",
+    "3.2",
+    "3.3",
+    "3.4"
+  ],
+  "verificationTasks": [
+    "4.1",
+    "4.2",
+    "4.3"
+  ],
+  "provenanceSha256": "726d92572159d886a2163052414917936938fda49f49f7b0ea04d73773f3bfcf",
+  "formattingRevision": "PR 145 moves three existing sentences into scenarios for strict OpenSpec 2.4 validation. The current requirement and provenance hashes include that relocation. Named review checkpoints identify their original trees.",
+  "canonicalCheckpoint": "64a8786589fb542a4b4f2d8195d9bf07724c8d76",
+  "canonicalReviewedTree": "53354897ba3248f09810dda3caf32cbb74aca769",
+  "implementationCheckpoint": "ad994d96b4eb909e0f2e06f3ccaa09a3e1bf8358",
+  "implementationReviewedTree": "a29624030b2ba013f40640ac005d902953b6e254",
+  "providerCheckpoint": "0b918f5c8c3a4f18b32c05e74c8a48e9ed0ffc79",
+  "providerReviewedTree": "811f3143638f5873ffbeb72b2b0a8232edaed2fe",
+  "independentReview": "One independent reviewer approved each named tree after corrections.",
+  "implementationTaskCount": 7,
+  "qualificationPath": "openspec/changes/serialize-lease-confirmation-outcomes/artifacts/qualification.md",
+  "qualificationSha256": "e5eef4403754f09f9ae5317bf68baa8332eea93011e0b5c81d828e00058fbad7",
+  "executableEvidence": [
+    "tests/OrcaCore.Engine.Durable.Tests/Driver/LeaseConfirmationTransitionTests.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ConfirmationOwnership.cs",
+    "tests/OrcaCore.ProviderCertification/InMemoryConfirmationOwnershipTests.cs",
+    "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlConfirmationOwnershipTests.cs",
+    "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConfirmationOwnershipTests.cs",
+    "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Autonomous.cs",
+    ".github/workflows/lease-confirmation-race.yml"
+  ]
+}

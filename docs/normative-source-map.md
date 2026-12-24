@@ -305,3 +305,14 @@ The [observation amendment](../openspec/changes/observe-durable-workflow-state/a
 |---|---|---|---|
 | Workflow handles expose durable terminal snapshots independently of output | developer-facing-surface | PR-091, both document 17 declarations | AC-699, AC-700 |
 | Durable workflow termination is passively observable | management-and-querying | MG-085 | AC-699, AC-700 |
+
+## Durable lease confirmation
+
+The [confirmation amendment](../openspec/changes/serialize-lease-confirmation-outcomes/artifacts/contracts.md) distinguishes provider acceptance and owner-fenced workflow publication.
+
+| Requirement | Capability | Numbered owners | Acceptance |
+|---|---|---|---|
+| Pending confirmation repair survives owner contention and transfer | durable-persistence-and-outbox | DU-089, PR-092 | AC-707, AC-708 |
+| Trusted confirmation reports the committed provider outcome during owner contention | management-and-querying | MG-086 | AC-707, AC-708 |
+
+Document 15 retains its existing reconciliation diagnostics. No new telemetry dimension or management result is introduced.
