@@ -17,6 +17,7 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<Result<AppendEventsResult>> AppendWorkflowAsync(ProviderCommitBatch batch,
         CancellationToken cancellationToken)
     {
+        var original = batch;
         WorkflowCatalogKey? waitKey = null;
         InstanceAuthority? authority = null;
         DateTimeOffset observed = default;
@@ -25,7 +26,7 @@ internal sealed partial class SqlServerWorkflowStore
         CancellationToken writeToken = default;
         try
         {
-            return await ChangeAsync(
+            var outcome = await ChangeAsync(
                 engine =>
                 {
                     engine.ClaimTime = observed;
@@ -47,7 +48,7 @@ internal sealed partial class SqlServerWorkflowStore
                             await Authority.TimeAsync(connection, transaction, writeToken).ConfigureAwait(false));
                     authority = row;
                     observed = now;
-                    admitted = row.Allows(batch, now) && (ordinary is null || ordinary.Prepare(batch, now));
+                    admitted = row.Allows(batch, now) && (ordinary is null || ordinary.Prepare(ref batch, now));
                 },
                 beforeLock: async (connection, transaction) =>
                 {
@@ -57,8 +58,9 @@ internal sealed partial class SqlServerWorkflowStore
                 },
                 exclusive: false,
                 shouldSave: result => result.IsSuccess,
-                load: (records, ct) => records.LoadAppendAsync(batch, async (connection, transaction, witnesses) =>
+                load: (records, ct) => records.LoadAppendAsync(original, async (connection, transaction, witnesses) =>
                 {
+                    batch = original;
                     writeToken = ct;
                     if (batch.Ordinary is { } request)
                     {
@@ -82,6 +84,10 @@ internal sealed partial class SqlServerWorkflowStore
                     }
                     await Authority.SaveAsync(connection, transaction, authority!, writeToken).ConfigureAwait(false);
                 }).ConfigureAwait(false);
+            return outcome.IsSuccess ? Result<AppendEventsResult>.Success(outcome.Value with
+            {
+                Parked = batch.Parked, ResourceWake = authority!.ReleasedResources is not null
+            }) : outcome;
         }
         catch (WaitContractMismatchException)
         {

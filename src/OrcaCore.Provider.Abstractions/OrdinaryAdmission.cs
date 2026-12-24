@@ -11,6 +11,11 @@ internal interface IOrdinaryAdmissionStore : IInstanceAuthorityStore;
 internal sealed record OrdinaryPolicy(string Name, int? Ceiling, int? Starts, TimeSpan Window,
     bool PerLane, string? Class, int? ClassLimit, string Revision)
 {
+    // Finite class domain, pinned with the profile. One indexed seek per
+    // configured class avoids a scan of every request on a hot resource.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? QueueClasses { get; init; }
+
     internal void Validate()
     {
         if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Revision) ||
@@ -72,8 +77,9 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
         Active.Select(x => x.Dispatch.Grant.Instance).Append(candidate).Distinct().Order().ToArray();
 
     internal OrdinaryBudget? Prepare(ProviderCommitBatch batch, IReadOnlyDictionary<Guid, InstanceAuthority> owners,
-        DateTimeOffset sampled)
+        DateTimeOffset sampled, IEnumerable<OrdinaryHead> heads, out OrdinaryWait? parked)
     {
+        parked = null;
         var request = batch.Ordinary!;
         var policy = request.Policy;
         var owner = owners[batch.StreamId.InstanceId.Value];
@@ -98,8 +104,11 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
             if (evidence.Returned is null && evidence.OrdinaryUntil > now) live.Add(permit);
         }
 
-        if (live.Count >= policy.Ceiling || live.Count(x => x.Class == policy.Class) >= policy.ClassLimit)
-            return null;
+        var waiting = batch.Parking is { } option ? owner.OrdinaryWaits?.GetValueOrDefault(option.Id) : null;
+        if (waiting is not null && !waiting.Matches(request)) return null;
+        var first = heads.Where(h => h.Limit is null ||
+            live.Count(x => OrdinaryWait.ClassKey(x.Class).AsSpan().SequenceEqual(h.ClassKey)) < h.Limit)
+            .MinBy(h => h.Sequence);
         var charges = Charges.Where(x => now - x.At < policy.Window).ToList();
         var lane = 0;
         if (policy.PerLane)
@@ -109,9 +118,26 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
             var spent = charges.GroupBy(x => x.Lane).ToDictionary(group => group.Key, group => group.Count());
             lane = Enumerable.Range(0, count).Select(i => (int)(((long)NextLane + i) % count) + 1)
                 .FirstOrDefault(index => !occupied.Contains(index) && spent.GetValueOrDefault(index) < policy.Starts);
-            if (lane == 0) return null;
         }
-        else if (charges.Count >= policy.Starts) return null;
+        var blocked = live.Count >= policy.Ceiling ? OrdinaryBlock.Capacity :
+            live.Count(x => x.Class == policy.Class) >= policy.ClassLimit ? OrdinaryBlock.Class :
+            (policy.PerLane ? lane == 0 : charges.Count >= policy.Starts) ? OrdinaryBlock.Window :
+            first is not null && (waiting is null || first.Sequence < waiting.Sequence) ? OrdinaryBlock.Predecessor : (OrdinaryBlock?)null;
+        if (blocked is { } reason)
+        {
+            if (batch.Parking is not { } alternative || policy.QueueClasses is null) return null;
+            // A return can advance this estimate. Keep an independent recovery time
+            // for a lost signal, expired holder or removed queue index entry.
+            var due = reason == OrdinaryBlock.Predecessor ? now.AddSeconds(30) :
+                live.Where(x => reason != OrdinaryBlock.Class || x.Class == policy.Class)
+                    .Select(x => owners[x.Dispatch.Grant.Instance].Activity[x.Dispatch.Id].OrdinaryUntil)
+                    .Concat(charges.Select(x => x.At.Add(policy.Window))).Min();
+            if (owner.Attempts?.GetValueOrDefault(request.Dispatch.Operation)?.Deadline is { } deadline && deadline < due)
+                due = deadline;
+            var sequence = checked(Revision + 1);
+            parked = new(alternative.Id, request, waiting?.Sequence ?? sequence, now, due, reason);
+            return this with { Revision = sequence, Floor = now, Active = live.ToArray(), Charges = charges.ToArray() };
+        }
         if (policy.Starts.HasValue) charges.Add(new(now, lane));
         if (policy.Ceiling.HasValue) live.Add(new(request.Dispatch, policy.Class, lane));
         return this with
@@ -135,6 +161,7 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
             if (evidence.Returned is null)
                 row.Activity[dispatch.Id] = evidence with { OrdinaryExpired = true, Residual = true };
         }
+        if (batch.Parked is not null) return;
         var request = batch.Ordinary!;
         var owner = owners[request.Dispatch.Grant.Instance];
         if (!owner.Admit(request.Dispatch, Floor))

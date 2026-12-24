@@ -72,7 +72,8 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
             from {SqlServerSchema.QuoteSchema(documents.Schema)}.[orcacore_instance_authority] a with (readpast, readcommittedlock)
             {Coordinates}
             where s.store_id = @store and s.instance_id = a.instance_id
-              and a.recover_at <= @now and a.instance_id > @after and {SamePartition} and (
+              and (a.recover_at <= @now or exists (select 1 from {SqlServerSchema.QuoteSchema(documents.Schema)}.orcacore_ordinary_waits w
+                  where w.instance_id=a.instance_id and w.due_at<=@now)) and a.instance_id > @after and {SamePartition} and (
                 s.activation is null or s.[control] <> 0 or s.cleanup_pending = 1
                 or exists (select 1 from openjson(a.payload, '$.PendingConfirmations'))
                 or (exists (select 1 from openjson(@settlements) e

@@ -85,3 +85,5 @@ Prefix.cs uses ordinary read committed isolation. Its complete locking probe is 
 ## Ordinary distributed admission
 
 Append with an ordinary dispatch extends the existing reservation sequence with one exact ordinary budget before affected aggregate keys. Read the budget under exclusion before locking the distinct authority witnesses in stable order. Authority-only physical observations, fences and returns never acquire a budget. The budget table is separate from protected governance. Its primary key locates one partition and name. Unbound appends omit this work. See the [transaction contract](../../add-shared-execution-resource-limits/artifacts/stage-24-transaction.md).
+
+An ordinary denial writes one derived wait row after taking the budget and authority locks. The ordered (resource, class, sequence) index serves one head per configured class. The instance and due indexes serve recovery. Physical return and withdrawal update class heads after authority without reversing into a budget lock. A wake grants no execution right. See the [durable wait contract](../../add-shared-execution-resource-limits/artifacts/stage-25-parking.md).

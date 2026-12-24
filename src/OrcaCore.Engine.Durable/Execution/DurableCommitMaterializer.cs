@@ -58,6 +58,27 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
         ArgumentNullException.ThrowIfNull(decision);
         ArgumentNullException.ThrowIfNull(aggregate);
 
+        Dictionary<string, AttemptPosition> Attempts(DurableExecutionEnvelopeV2 position) =>
+            position.Fibers
+                .Where(fiber => (fiber.AttemptInFlight || fiber.RetryAttempt > 1) && fiber.LogicalOperationKey is not null)
+                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => fiber.AttemptInFlight
+                    ? new AttemptPosition(position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline)
+                    {
+                        DispatchAdmitted = DurableInstanceOwner.For(instanceId)?.ProtectedAdmission == fiber.LogicalOperationKey
+                            ? false : null
+                    }
+                    // Retain the exact preceding admission through timer wakeups and
+                    // capacity waits. Eligibility alone grants no dispatch authority.
+                    : new AttemptPosition(position.ContinueAsNewGeneration, fiber.RetryAttempt - 1, null)
+                        { AwaitingRetry = true }, StringComparer.Ordinal);
+
+        OrdinaryParking? parking = null;
+        if (decision.Parking is { } wait)
+        {
+            var alternative = DurableExecutionEnvelopeV2.Deserialize(wait.Checkpoint.Payload);
+            parking = new(wait.Id, wait.Checkpoint, Attempts(alternative),
+                alternative.Fibers.Any(f => f.Phase == DurableFiberPhase.Runnable));
+        }
         var projectionOperations = aggregate.CreateProjectionWrites(decision.Events, decision.Checkpoint);
         var position = decision.Checkpoint is { ContentType: DurableExecutionEnvelopeV2.ContentType } checkpoint
             ? DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload) : null;
@@ -71,6 +92,8 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
         {
             Activation = activation,
             Ordinary = decision.Ordinary,
+            Parking = parking,
+            WaitIds = position?.Fibers.Select(f => OrdinaryWait.Parse(f.Blocked?.ObligationId)).OfType<Guid>().ToArray(),
             Subscriptions = position is { ActivatingSubscriptions: true } ? position.Subscriptions : null,
             Owner = decision.Ordinary?.Dispatch.Grant ?? DurableInstanceOwner.For(instanceId)?.Grant,
             StreamId = new WorkflowStreamId(instanceId),
@@ -96,18 +119,7 @@ internal sealed class DurableCommitMaterializer(Func<bool>? workerSelection = nu
             OwnerAwaitingRelease = decision.Checkpoint is { } current && !DurableScopedReservationRecovery.IsTerminal(current) &&
                 position?.Fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Predecessor) == true,
             OwnerFailureElected = position is not null && HasPendingFailure(position),
-            OwnerCurrentAttempts = position?.Fibers
-                .Where(fiber => (fiber.AttemptInFlight || fiber.RetryAttempt > 1) && fiber.LogicalOperationKey is not null)
-                .ToDictionary(fiber => fiber.LogicalOperationKey!, fiber => fiber.AttemptInFlight
-                    ? new AttemptPosition(position.ContinueAsNewGeneration, Math.Max(1, fiber.RetryAttempt), fiber.TimeoutDeadline)
-                    {
-                        DispatchAdmitted = DurableInstanceOwner.For(instanceId)?.ProtectedAdmission == fiber.LogicalOperationKey
-                            ? false : null
-                    }
-                    // Retain the exact preceding admission through timer wakeups and
-                    // capacity waits. Eligibility alone grants no dispatch authority.
-                    : new AttemptPosition(position.ContinueAsNewGeneration, fiber.RetryAttempt - 1, null)
-                        { AwaitingRetry = true }, StringComparer.Ordinal),
+            OwnerCurrentAttempts = position is null ? null : Attempts(position),
             InboxOperations = CreateInboxOperations(inboxDelivery, decision),
             InboxRouteMutations = inboxDelivery?.Match?.RouteRevisions
                 .Select(revision => new InboxRouteMutation(revision.Route, revision.Revision))

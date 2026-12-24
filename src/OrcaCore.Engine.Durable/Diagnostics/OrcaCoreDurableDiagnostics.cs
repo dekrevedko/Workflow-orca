@@ -35,6 +35,19 @@ internal static class OrcaCoreDurableDiagnostics
 
     internal static Meter Meter { get; } = new(SourceName);
 
+    private static readonly Counter<long> ResourceDecisions =
+        Meter.CreateCounter<long>("orca.execution_resource.policy_decisions");
+    private static readonly Histogram<double> ResourceDue =
+        Meter.CreateHistogram<double>("orca.execution_resource.next_check", "s");
+
+    // Only fixed engine outcomes are dimensions. No instance, class, partition,
+    // resource, dispatch or application-provided strings reach a listener.
+    internal static void RecordResource(string outcome, TimeSpan? delay = null)
+    {
+        ResourceDecisions.Add(1, new KeyValuePair<string, object?>("outcome", outcome));
+        if (delay.HasValue) ResourceDue.Record(Math.Max(0, delay.Value.TotalSeconds));
+    }
+
     private static readonly Counter<long> CommandsProcessed =
         Meter.CreateCounter<long>(OrcaCoreMetrics.CommandsProcessed);
     private static readonly Counter<long> EventsApplied =

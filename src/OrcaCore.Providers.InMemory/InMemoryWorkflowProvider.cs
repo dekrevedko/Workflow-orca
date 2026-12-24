@@ -207,13 +207,15 @@ internal sealed partial class InMemoryWorkflowProvider :
                 var key = Convert.ToHexString(request.Key);
                 var previous = ordinaryBudgets.GetValueOrDefault(key) ?? OrdinaryBudget.Empty(request);
                 var owners = previous.Owners(batch.StreamId.InstanceId.Value).ToDictionary(id => id, id => authorities[id]);
-                var next = previous.Prepare(batch, owners, ClaimNow());
+                var next = previous.Prepare(batch, owners, ClaimNow(), Heads(request.Key).Select(x => x.Head), out var wait);
+                if (wait is not null) batch = wait.Apply(batch);
                 if (next is null) return Task.FromResult(InstanceAuthority.Conflict());
                 authority!.Committed(batch);
                 next.Commit(batch, previous, owners);
                 ordinaryBudgets[key] = next;
             }
             else authority?.Committed(batch);
+            var resourceWake = WakeHeads(authority);
             var stream = existingStream ?? GetStream(batch.StreamId);
             stream.AddRange(batch.Events);
             ApplyInboxOperations(batch.StreamId.InstanceId, batch.InboxOperations);
@@ -244,7 +246,7 @@ internal sealed partial class InMemoryWorkflowProvider :
 
             if (batch.WaitContract is { } binding) contracts.TryAdd(binding.Key, binding.Canonical);
             return Task.FromResult(Result<AppendEventsResult>.Success(
-                new AppendEventsResult(new StreamVersion(stream.Count))));
+                new AppendEventsResult(new StreamVersion(stream.Count)) { Parked = batch.Parked, ResourceWake = resourceWake }));
         }
     }
 

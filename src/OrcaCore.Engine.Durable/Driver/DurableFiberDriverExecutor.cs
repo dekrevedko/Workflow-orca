@@ -147,6 +147,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
         currentVersion = recovery.StreamVersion;
         commands = recovery.Commands;
         var immediateDispatchPending = false;
+        HashSet<Guid> triedWaits = [];
         var quantumBudget = new FiberQuantumBudget(
             plan.CompilerOptions.MaxInternalInstructionsPerQuantum);
 
@@ -176,6 +177,27 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
             }
             immediateDispatchPending = false;
             var selected = FiberScheduler.SelectNext(execution.Scheduler);
+            Guid? resuming = null;
+            if (selected is null && !execution.Scopes.Values.Any(scope =>
+                scope.Phase is ExecutionScopePhase.Failed or ExecutionScopePhase.Joinable))
+            {
+                // Recheck each blocked occurrence at most once per visit. Keep all
+                // other markers intact through sibling checkpoints and failures.
+                foreach (var candidate in execution.Fibers.Values)
+                {
+                    if (candidate.Blocked?.Reason != FiberBlockedReason.Resource ||
+                        OrdinaryWait.Parse(candidate.Blocked.ObligationId) is not { } id || triedWaits.Contains(id)) continue;
+                    selected = candidate.Id;
+                    resuming = id;
+                    execution = execution with
+                    {
+                        Fibers = new Dictionary<FiberId, FiberRecord>(execution.Fibers)
+                            { [candidate.Id] = FiberReducer.Resume(candidate) },
+                        Scheduler = FiberScheduler.EnqueueResumed(execution.Scheduler, [candidate.Id])
+                    };
+                    break;
+                }
+            }
             if (selected is null)
             {
                 var resolution = await ResolveNoRunnableFiberAsync(
@@ -848,6 +870,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             if (fiber.RetryNotBefore > now)
                                 return new DurableSegmentResult(DurableSegmentOutcome.BudgetExhausted,
                                     "Retry eligibility is still pending.", CommittedProgress: commands != 0);
+                            var beforeAdmission = execution;
                             var admittedFiber = fiber with
                             {
                                 RetryAttempt = fiber.RetryAttempt > 0 ? fiber.RetryAttempt : 1,
@@ -889,6 +912,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 : null;
                             if ((admissionLease?.LeasePhase is "Held" or "ReviewMarked") && freshAdmission is null) return LocalAdmissionBusy();
                             OrdinaryAdmission? ordinary = null;
+                            StructuredExecutionState? parking = null;
+                            var waitId = Guid.Empty;
                             if (distributed is not null)
                             {
                                 if (admissionLease is not null || context.Processor.EventStore is not IOrdinaryAdmissionStore ||
@@ -901,6 +926,16 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     admittedFiber.RetryAttempt, false, admittedFiber.TimeoutDeadline);
                                 ordinary = new(definitions.DistributedPolicy(distributed), partition, fiber.Id.Value,
                                     instruction.Path, authorized);
+                                waitId = resuming ?? authorized.Id;
+                                parking = ReconcileAdmission(beforeAdmission with
+                                {
+                                    Fibers = new Dictionary<FiberId, FiberRecord>(beforeAdmission.Fibers)
+                                    {
+                                        [fiber.Id] = FiberReducer.Block(fiber, FiberBlockedReason.Resource,
+                                            OrdinaryWait.Prefix + waitId.ToString("N"))
+                                    },
+                                    Scheduler = FiberScheduler.CompleteTurn(beforeAdmission.Scheduler, fiber.Id, false)
+                                });
                             }
                             using var protectedAdmission = admissionOwner?.AdmittingProtected(admittedFiber.LogicalOperationKey!);
                             var admitted = await context.ObserveCommitAsync(context.Processor.ProcessAsync(
@@ -912,6 +947,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     BuildEnvelope(context, execution, state, ownedObligations))
                                 {
                                     Ordinary = ordinary,
+                                    Parking = parking is null ? null :
+                                        (waitId, BuildEnvelope(context, parking, state, ownedObligations)),
                                     ExpectedStreamVersion = currentVersion
                                 },
                                 cancellationToken)).ConfigureAwait(false);
@@ -920,6 +957,18 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 return Conflict(admitted);
                             }
 
+                            if (admitted.Parked is not null)
+                            {
+                                triedWaits.Add(waitId);
+                                execution = parking!;
+                                currentVersion = admitted.StreamVersion;
+                                commands++;
+                                if (FiberScheduler.SelectNext(execution.Scheduler) is null &&
+                                    execution.Fibers.Values.All(f => OrdinaryWait.Parse(f.Blocked?.ObligationId) is not { } id ||
+                                        triedWaits.Contains(id)))
+                                    return DurableSegmentResult.Suspended;
+                                continue;
+                            }
                             freshAdmission?.Acknowledge(admitted.StreamVersion);
                             immediateDispatchPending = freshAdmission is not null;
                             if (ordinary is null && (context.SingleCommand || (instruction.Policy.Timeout is not null &&

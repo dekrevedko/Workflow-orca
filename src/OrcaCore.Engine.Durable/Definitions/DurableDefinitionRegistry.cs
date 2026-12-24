@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Core.Compilation;
@@ -20,7 +21,7 @@ internal sealed class DurableDefinitionRegistry
     // Internal activation only until the public host can recover parked occurrences.
     internal ExecutionResourceCatalog DistributedResources { get; init; } = ExecutionResourceCatalog.Empty;
 
-    internal global::OrcaCore.Abstractions.Providers.OrdinaryPolicy DistributedPolicy(ExecutionResourceBinding binding)
+    internal OrdinaryPolicy DistributedPolicy(ExecutionResourceBinding binding)
     {
         if (!DistributedResources.Profiles.TryGetValue(binding.Resource, out var profile) ||
             !profile.Distributed || profile.Custom is not null ||
@@ -32,7 +33,11 @@ internal sealed class DurableDefinitionRegistry
             .Select(pair => FormattableString.Invariant($"{pair.Key.Length}:{pair.Key}={pair.Value};")));
         return new(profile.Name.Value, profile.Ceiling, profile.Rate?.Count, profile.Rate?.Interval ?? default,
             profile.Rate?.PerLane ?? false, binding.WorkloadClass,
-            binding.WorkloadClass is null ? null : profile.Classes[binding.WorkloadClass], "ordinary-v1/" + classes);
+            binding.WorkloadClass is null ? null : profile.Classes[binding.WorkloadClass], "ordinary-v1/" + classes)
+        {
+            QueueClasses = string.Join(",", profile.Classes.Keys.Order(StringComparer.Ordinal).Cast<string?>()
+                .Prepend(null).Select(key => Convert.ToHexString(OrdinaryWait.ClassKey(key))))
+        };
     }
     internal string? WorkflowEventDestination { get; init; }
     internal int WorkflowEventFailureLimit { get; init; } = Outbox.DurableWorkflowOutboundEventCodec.DefaultFailureLimit;

@@ -9,6 +9,7 @@ namespace OrcaCore.Engine.Durable.Aggregates;
 internal sealed record DurableDecision
 {
     internal OrdinaryAdmission? Ordinary { get; init; }
+    internal (Guid Id, CheckpointWrite Checkpoint)? Parking { get; init; }
     internal DurableDecision(
         IReadOnlyList<DurableWorkflowEvent> events,
         CheckpointWrite? checkpoint = null,
@@ -286,6 +287,8 @@ internal sealed record DurableYieldCommand(
     string StepPath,
     DurableCheckpointPayload Envelope)
 {
+    internal (Guid Id, DurableCheckpointPayload Envelope)? Parking { get; init; }
+
     /// <summary>
     /// Gets the stream version the driver observed when deciding this command.
     /// </summary>

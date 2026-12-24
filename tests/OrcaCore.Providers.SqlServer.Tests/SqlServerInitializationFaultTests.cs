@@ -14,7 +14,7 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerInitializationFaultTests(SqlServerContainerFixture database)
 {
-    private const string ReviewedDigest = "950cb0e8e1975e4342e784ba9d8261070bcba5b9a3443740a2496ae5b7b53f28";
+    private const string ReviewedDigest = "78efc52b109cf43765f8c191d599fe6c54faf07801e165b0616d2fd361a141fc";
     [Fact]
     public async Task AlteredMigrationDigest_PreventsReadinessAndPreservesAdmittedWork()
     {

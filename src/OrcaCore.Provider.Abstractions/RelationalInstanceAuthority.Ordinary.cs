@@ -25,12 +25,16 @@ internal sealed partial class RelationalInstanceAuthority
         ?? throw new InvalidDataException("Missing ordinary budget payload.");
 
     internal sealed record OrdinaryLocks(OrdinaryBudget Before, Dictionary<Guid, InstanceAuthority> Owners,
-        bool Insert, byte[] Key)
+        bool Insert, byte[] Key, List<OrdinaryHead> Heads)
     {
         internal OrdinaryBudget? After { get; private set; }
 
-        internal bool Prepare(ProviderCommitBatch batch, DateTimeOffset now) =>
-            (After = Before.Prepare(batch, Owners, now)) is not null;
+        internal bool Prepare(ref ProviderCommitBatch batch, DateTimeOffset now)
+        {
+            After = Before.Prepare(batch, Owners, now, Heads, out var wait);
+            if (wait is not null) batch = wait.Apply(batch);
+            return After is not null;
+        }
     }
 
     internal async Task<OrdinaryLocks?> LockOrdinaryAsync(DbConnection connection, DbTransaction transaction,
@@ -62,7 +66,8 @@ internal sealed partial class RelationalInstanceAuthority
             var (row, _) = await LockAsync(connection, transaction, id, token, requireExisting: true).ConfigureAwait(false);
             owners.Add(id, row);
         }
-        return new(budget, owners, raw is null, key);
+        return new(budget, owners, raw is null, key,
+            await ReadHeadsAsync(connection, transaction, request, token).ConfigureAwait(false));
     }
 
     internal async Task DiscardColdBudgetAsync(DbConnection connection, DbTransaction transaction,
@@ -81,6 +86,8 @@ internal sealed partial class RelationalInstanceAuthority
     {
         var next = locked.After ?? throw new InvalidOperationException("No confirmed ordinary admission.");
         next.Commit(batch, locked.Before, locked.Owners);
+        if (batch.Parked is { } wait)
+            await SaveWaitAsync(connection, transaction, batch.StreamId.InstanceId.Value, wait, token).ConfigureAwait(false);
         foreach (var (id, witness) in locked.Owners)
         {
             if (id == batch.StreamId.InstanceId.Value) continue;

@@ -51,14 +51,16 @@ internal sealed class DurableCommitPipeline(
             // Resolve only after taking the same authority lock as the original writer.
             // Even a proven commit cannot authorize entry from the lost-reply path.
             if (eventStore is not IOrdinaryAdmissionStore store ||
-                !await store.UpdateAuthorityAsync(instanceId.Value, (row, _) => row.ResolveOrdinary(batch),
+                !await store.UpdateAuthorityAsync(instanceId.Value, (row, _) => row.ResolveOrdinary(batch) ||
+                    batch.Parking is { } option && row.OrdinaryWaits?.GetValueOrDefault(option.Id)?.Request == batch.Ordinary,
                     cancellationToken).ConfigureAwait(false)) throw;
             return new DurableCommandResult(DurableCommandOutcome.Conflict,
-                "Ordinary dispatch committed without acknowledgement. Reload its checkpoint.", batch.Checkpoint!.StreamVersion);
+                "Ordinary decision committed without acknowledgement. Reload its checkpoint.", batch.Checkpoint!.StreamVersion);
         }
 
         if (appendResult.IsFailure)
         {
+            if (batch.Ordinary is not null) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("stale");
             // A scoped reservation belongs to the durable occurrence. Another worker may
             // already have committed this very ticket, or may recover it after host loss.
             if (!decision.HasScopedReservation)
@@ -72,6 +74,18 @@ internal sealed class DurableCommitPipeline(
                 appendResult.Error.Message,
                 aggregate.StreamVersion);
         }
+
+        var parked = appendResult.Value.Parked;
+        if (appendResult.Value.ResourceWake) wake?.SignalResource();
+        if (parked is not null)
+        {
+            Diagnostics.OrcaCoreDurableDiagnostics.RecordResource(parked.Reason.ToString(), parked.Due - parked.CheckedAt);
+            wake?.ScheduleResource(parked.Due - parked.CheckedAt);
+            return new DurableCommandResult(DurableCommandOutcome.Committed, null, appendResult.Value.NewVersion)
+                { Parked = parked };
+        }
+
+        if (batch.Ordinary is not null) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("admitted");
 
         // Notify only after the provider committed an actual runnable obligation.
         // A deferred timer, duplicate delivery or elected workflow timeout cannot wake

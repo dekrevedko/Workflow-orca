@@ -60,6 +60,7 @@ public sealed class DurableOperationalTelemetryTests
 
     private static readonly string[] RequiredCounters =
     [
+        "orca.execution_resource.policy_decisions",
         OrcaCoreMetrics.CommandsProcessed,
         OrcaCoreMetrics.EventsApplied,
         OrcaCoreMetrics.StepsCompleted,
@@ -74,6 +75,7 @@ public sealed class DurableOperationalTelemetryTests
 
     private static readonly string[] RequiredHistograms =
     [
+        "orca.execution_resource.next_check",
         OrcaCoreMetrics.CommandsDuration,
         OrcaCoreMetrics.StepsDuration,
         OrcaCoreMetrics.ProviderCommitDuration,

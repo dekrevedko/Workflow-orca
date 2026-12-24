@@ -331,7 +331,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 ? await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false)
                 : (ordinary.Owners[batch.StreamId.InstanceId.Value],
                     await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
-            if (!authority.Allows(batch, electionTime) || ordinary is not null && !ordinary.Prepare(batch, electionTime))
+            if (!authority.Allows(batch, electionTime) || ordinary is not null && !ordinary.Prepare(ref batch, electionTime))
             {
                 if (ordinary is not null)
                     await Authority.DiscardColdBudgetAsync(connection, transaction, ordinary, cancellationToken).ConfigureAwait(false);
@@ -452,7 +452,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 .InvokeBeforeCommitAsync(CreateAppendContext(batch, new StreamVersion(nextVersion)), cancellationToken)
                 .ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
+            return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion))
+            { Parked = batch.Parked, ResourceWake = authority.ReleasedResources is not null });
         }
         catch (WaitContractMismatchException)
         {

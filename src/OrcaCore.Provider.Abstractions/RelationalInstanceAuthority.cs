@@ -73,11 +73,12 @@ internal sealed partial class RelationalInstanceAuthority(
             await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
         if (transaction is not null) await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
         var now = await TimeAsync(connection, transaction, token).ConfigureAwait(false);
+        var due = $"(a.recover_at <= @now or exists (select 1 from {waits} w where w.instance_id=a.instance_id and w.due_at<=@now))";
         var query = postgres
-            ? $"select instance_id from {table} where recover_at <= @now and instance_id > @after " +
+            ? $"select instance_id from {table} a where {due} and instance_id > @after " +
               "order by instance_id limit @limit for update skip locked"
-            : $"select top (@limit) instance_id from {table} with (readpast,readcommittedlock) " +
-              "where recover_at <= @now and instance_id > @after order by instance_id";
+            : $"select top (@limit) instance_id from {table} a with (readpast,readcommittedlock) " +
+              $"where {due} and instance_id > @after order by instance_id";
         await using var command = Command(connection, transaction, query, ("now", now), ("limit", limit),
             ("after", after ?? Guid.Empty));
         await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
@@ -166,5 +167,7 @@ internal sealed partial class RelationalInstanceAuthority(
             ("wake", row.NextRecoveryAt?.ToUniversalTime()), ("id", row.Instance));
         if (await save.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
             throw new InvalidOperationException("Execution authority changed during the transaction.");
+        if (row.ReleasedResources is not null)
+            await WakeHeadsAsync(connection, transaction, row, token).ConfigureAwait(false);
     }
 }

@@ -32,11 +32,11 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
-      "sha256": "e07bab323d72197c5de38beb704d7427c50d86a949f477d82e456e1b8ce00cc7"
+      "sha256": "11ba5943239140c223e61ae5a8b73fff568f98f8cf483d269308b80e1e46ccf4"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
-      "sha256": "0b6aeefd3a2fbc09034eb405c9094062538cf455b27616c5d3a51b44c2d026dc"
+      "sha256": "3257b46976127caa9f32dc2cf69bab4e1671b12811b29d2c43ae8d9c03de7207"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/DurableResourceLeaseCommitBarriers.cs",
@@ -136,11 +136,11 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/InstanceAuthority.cs",
-      "sha256": "e69a66947383ab4fa2c0f62a24493f0ec5678070fe96b984a969257a170d841b"
+      "sha256": "2798e373fa00d17c9db4815147c4fd1d69617f97704f5e49f296f6dd4c75ac7d"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "2dd8809daf00f6ac067bf18087da39dec0b5fa41dba4d1612b0bb8bc055f3e4f"
+      "sha256": "8ae86d0871ff4bcc922768160835d44c86d17595bd75df60fc0138b39bff026d"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",
@@ -148,7 +148,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Diagnostics/OrcaCoreDurableDiagnostics.cs",
-      "sha256": "ca10d05a9599f79f3ab03d2b96702414b6bf6b13bdebd2d651b42dbc961e23c9"
+      "sha256": "12611e773e0bd4e6f48fef7cf6f71d5d2b69f84fe489a9e69fece076b4a1c9f0"
     }
   ],
   "providers": [

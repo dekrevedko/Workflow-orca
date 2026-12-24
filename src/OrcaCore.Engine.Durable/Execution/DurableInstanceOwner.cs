@@ -16,6 +16,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     private volatile ExecutionGrant grant;
     private int retired;
     private int responsive = 1;
+    private bool ordinary;
     private Driver.DurableContinuationWake? pendingWake;
 
     // Nested commits share the outer grant. Coalesce their hints until the
@@ -79,6 +80,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         ProtectedPosition? position = null;
         var inspecting = false;
         var pendingConfirmations = false;
+        var wake = false;
         var taken = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
             // Definition-less callbacks can adopt an existing partition only for the
             // matched inbox command. They cannot create a binding or run a definition.
@@ -92,9 +94,12 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
                     row.ElectedStop is null && row.EvidenceCheckAt is null;
                 position = row.ProtectedHead;
                 inspecting = row.EvidenceCheckAt is not null;
-                return (runtime.Partition ?? row.Partition) is { } partition
+                var grant = (runtime.Partition ?? row.Partition) is { } partition
                     ? row.Take(runtime.Boot, partition, now, control, driving) : null;
+                wake = row.ReleasedResources is not null;
+                return grant;
             }, token).ConfigureAwait(false);
+        if (wake) runtime.ContinuationWake?.SignalResource();
         return taken is null ? null : new DurableInstanceOwner(runtime, instance, taken)
             { HasPendingConfirmations = pendingConfirmations, inheritedPosition = position, inspectingEvidence = inspecting };
     }
@@ -162,7 +167,10 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-        catch (Exception) { /* Uncertain renewal permanently retires this owner. */ }
+        catch (Exception)
+        {
+            if (ordinary) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("owner_renewal_uncertain");
+        }
         if (token.IsCancellationRequested) return;
         Interlocked.Exchange(ref retired, 1);
         runtime.RequestStepCancellation(instance, epoch: grant.Epoch);
@@ -172,6 +180,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         CancellationToken token, CancellationToken admissionToken)
     {
         if (Retired || runtime.Authority is not IOrdinaryAdmissionStore store) return null;
+        ordinary = true;
         // This is an entry check, never a second authorization or charge.
         var current = await store.UpdateAuthorityAsync(instance.Value, (row, now) =>
             !admissionToken.IsCancellationRequested && row.ConfirmOrdinary(dispatch, now), token).ConfigureAwait(false);
@@ -223,7 +232,11 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception error) { step.SignalActivity(error); }
+        catch (Exception error)
+        {
+            if (ordinary) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("activity_uncertain");
+            step.SignalActivity(error);
+        }
     }
 
     internal async Task ReturnedAsync(PhysicalDispatch entry)
@@ -233,8 +246,12 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             try
             {
                 var recorded = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-                    (row, now) => row.RecordReturn(entry, now), CancellationToken.None).ConfigureAwait(false);
-                if (!recorded) throw new InvalidOperationException("Physical dispatch identity mismatch.");
+                    (row, now) => (Ok: row.RecordReturn(entry, now), Wake: row.ReleasedResources is not null,
+                        Overlap: row.Activity.GetValueOrDefault(entry.Id)?.OrdinaryExpired == true),
+                    CancellationToken.None).ConfigureAwait(false);
+                if (!recorded.Ok) throw new InvalidOperationException("Physical dispatch identity mismatch.");
+                if (recorded.Wake) runtime.ContinuationWake?.SignalResource();
+                if (recorded.Overlap) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("possible_overlap");
                 return;
             }
             catch (Exception) when (i < 2)

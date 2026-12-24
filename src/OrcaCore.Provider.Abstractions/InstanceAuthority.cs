@@ -107,6 +107,8 @@ internal sealed partial class InstanceAuthority
             {
                 if (PendingConfirmations.Count != 0) Include(Floor.AddSeconds(1));
                 Include(AwaitingReleaseAt);
+                if (OrdinaryWaits is not null)
+                    foreach (var wait in OrdinaryWaits.Values) Include(wait.Due);
                 foreach (var check in Settlements.Values) Include(check.Due);
             }
             return wake;
@@ -160,6 +162,7 @@ internal sealed partial class InstanceAuthority
         {
             ControlRevision = checked(ControlRevision + 1);
             Control = request;
+            RemoveOrdinaryWaits(null);
         }
         // Only a driver taking responsibility for a fresh read may consume this wake.
         // A cold promotion may race its last empty read. A callback or maintenance
@@ -306,6 +309,7 @@ internal sealed partial class InstanceAuthority
             row.Dispatch != dispatch) return false;
         if (row.Returned is not null) return true;
         var returned = Observe(now);
+        if (row.Ordinary is { } receipt) WakeOrdinary(receipt.Admission);
         Activity[dispatch.Id] = row with { Returned = returned,
             OrdinaryExpired = row.OrdinaryExpired || row.Ordinary is not null && returned >= row.OrdinaryUntil };
         if (!Terminal && Control != InstanceControl.None) RecoverAt = Floor;
@@ -465,6 +469,16 @@ internal sealed partial class InstanceAuthority
             DrivePending = false;
             Control = InstanceControl.None;
             RecoverAt = CleanupPending ? Floor : null;
+        }
+        if (Terminal || PendingFailure || Control != InstanceControl.None) RemoveOrdinaryWaits(null);
+        else if (batch.WaitIds is { } retained)
+        {
+            RemoveOrdinaryWaits(retained);
+            if (batch.Parked is { } wait)
+            {
+                (OrdinaryWaits ??= [])[wait.Id] = wait;
+                if (!batch.OutboxRecords.Any(x => x.Kind == OutboxKinds.Continue)) DrivePending = false;
+            }
         }
     }
 

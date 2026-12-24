@@ -31,11 +31,13 @@ The [Stage 2.4 transaction and evidence](artifacts/stage-24-transaction.md) cove
 
 ## 5. Durable waiting and wake-up
 
-- [ ] 5.1 Commit per-occurrence queue state with continuation disposition. Release the visit, path and owner before waiting. Test the caller-visible owner loss from the raw prototype.
+- [x] 5.1 Commit per-occurrence queue state with continuation disposition. Release the visit, path and owner before waiting. Test the caller-visible owner loss from the raw prototype.
 - [ ] 5.2 Add bounded oldest-eligible selection with class and lane fairness. Verify cursor progress, non-barging, compatible replacement and inactive partitions under sustained arrivals.
 - [ ] 5.3 Atomically mark eligible work due, signal the existing scheduler after commit and support timed discovery after loss of every local signal. Test duplicate claims, rate-only eligibility and host loss around the commit.
 - [ ] 5.4 Reconcile cancellation, branch loss, generation retirement, workflow deadline, terminal cleanup, index repair and shutdown. Prove no ghost grant, missed successor or stale re-entry.
 - [ ] 5.5 Publish bounded counters, wait reasons, due time, pressure, stale outcomes, renewal uncertainty and possible physical overlap. Verify operational redaction and cardinality.
+
+The [Stage 2.5 wait protocol and evidence](artifacts/stage-25-parking.md) covers the distributed implementation. Remaining checks include sustained mixed arrivals for 5.2, forced process failure around the parking transaction for 5.3, branch, generation, shutdown and damaged-index cases for 5.4, and pressure and cardinality under load for 5.5. The provider tests exercise order, inactive partition exclusion, cancellation, lost replies, multiple waiting branches, index reconstruction, post-commit signals and replacement scheduler recovery. Public Durable activation remains gated by 2.2.
 
 ## 6. Documentation and runnable examples
 

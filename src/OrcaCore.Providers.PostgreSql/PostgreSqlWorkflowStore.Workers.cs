@@ -124,7 +124,8 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         await using var command = new NpgsqlCommand(
             $"""
             select a.instance_id from orcacore_instance_authority a
-            where a.recover_at <= @now and a.instance_id > @after
+            where (a.recover_at <= @now or exists (select 1 from orcacore_ordinary_waits w
+                  where w.instance_id=a.instance_id and w.due_at<=@now)) and a.instance_id > @after
               and (@partition is null or a.worker_partition is null or a.worker_partition = @partition)
               and (a.worker_execution is null
                 or a.payload::jsonb ->> 'Control' <> '0'
