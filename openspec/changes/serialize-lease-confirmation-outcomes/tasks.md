@@ -18,6 +18,6 @@
 
 ## 4. Integration and verification
 
-- [ ] 4.1 Document call results, retry with the same identity, delayed diagnostics and restart guarantees. Keep existing API and operational defaults.
-- [ ] 4.2 Run resource, lifecycle, composition, posting and provider suites. Retain separate pre-commit and post-commit evidence and requalify both on the combined Stage 2 tree. Regenerate affected inputs and pins from that tree, including #77 controls.
-- [ ] 4.3 Run strict OpenSpec and repository checks, record scope and outstanding qualification, independently review the implementation and verify the exact committed tree.
+- [x] 4.1 Document call results, retry with the same identity, delayed diagnostics and restart guarantees. Keep existing API and operational defaults.
+- [x] 4.2 Run resource, lifecycle, composition, posting and provider suites. Retain separate pre-commit and post-commit evidence and requalify both on the combined Stage 2 tree. Regenerate affected inputs and pins from that tree, including #77 controls.
+- [x] 4.3 Run strict OpenSpec and repository checks, record scope and outstanding qualification, independently review the implementation and verify the exact committed tree.

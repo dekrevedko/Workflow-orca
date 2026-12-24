@@ -1,6 +1,6 @@
 {
   "change": "serialize-lease-confirmation-outcomes",
-  "stage": "ApprovedPending",
+  "stage": "Complete",
   "approvedProposal": "a4667ec72c83f3bca307a712934dd32b4162e706",
   "reviewedProposalTree": "89cd1d03732a40c70e99671043a8706736ed8214",
   "approval": "Owner authorized adoption after independent approval of the proposal and amendments.",
@@ -46,5 +46,24 @@
     "4.2",
     "4.3"
   ],
-  "provenanceSha256": "7b8682589ee71c03f794ee52f531545baec9f56c585982ad42b977e23577b73c"
+  "provenanceSha256": "7b8682589ee71c03f794ee52f531545baec9f56c585982ad42b977e23577b73c",
+  "canonicalCheckpoint": "64a8786589fb542a4b4f2d8195d9bf07724c8d76",
+  "canonicalReviewedTree": "53354897ba3248f09810dda3caf32cbb74aca769",
+  "implementationCheckpoint": "ad994d96b4eb909e0f2e06f3ccaa09a3e1bf8358",
+  "implementationReviewedTree": "a29624030b2ba013f40640ac005d902953b6e254",
+  "providerCheckpoint": "0b918f5c8c3a4f18b32c05e74c8a48e9ed0ffc79",
+  "providerReviewedTree": "811f3143638f5873ffbeb72b2b0a8232edaed2fe",
+  "independentReview": "One independent reviewer approved each named tree after corrections.",
+  "implementationTaskCount": 7,
+  "qualificationPath": "openspec/changes/serialize-lease-confirmation-outcomes/artifacts/qualification.md",
+  "qualificationSha256": "e5eef4403754f09f9ae5317bf68baa8332eea93011e0b5c81d828e00058fbad7",
+  "executableEvidence": [
+    "tests/OrcaCore.Engine.Durable.Tests/Driver/LeaseConfirmationTransitionTests.cs",
+    "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.ConfirmationOwnership.cs",
+    "tests/OrcaCore.ProviderCertification/InMemoryConfirmationOwnershipTests.cs",
+    "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlConfirmationOwnershipTests.cs",
+    "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConfirmationOwnershipTests.cs",
+    "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Autonomous.cs",
+    ".github/workflows/lease-confirmation-race.yml"
+  ]
 }

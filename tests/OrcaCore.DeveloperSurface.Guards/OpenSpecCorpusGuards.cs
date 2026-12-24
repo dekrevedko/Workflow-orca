@@ -1596,11 +1596,13 @@ public sealed partial class OpenSpecCorpusGuards
         OpenSpec24History.VerifyLeaseConfirmation();
         var confirmation = ResolveChangeRecord(root, "serialize-lease-confirmation-outcomes");
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(confirmation, "artifacts", "post-gate-amendment.json"))))
-            .Should().Be("d62f1331d5b72c5886f4146f6619588b05dde81a68efcb537f28fbf456c6039e");
+            .Should().Be("498b2633089194b2a9dc92607681b04bc3725beb522f5eeb2dcc1b563f30ddb7");
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(confirmation, "artifacts", "contracts.md"))))
             .Should().Be("5290b39d8226fd7e9a09a06da12c23dd778253579b0f5739ed3e092d4343af8e");
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(confirmation, "artifacts", "qualification.md"))))
+            .Should().Be("e5eef4403754f09f9ae5317bf68baa8332eea93011e0b5c81d828e00058fbad7");
         var confirmationTasks = File.ReadAllLines(Path.Combine(confirmation, "tasks.md"));
-        foreach (var task in new[] { "1.1", "1.2" })
+        foreach (var task in new[] { "1.1", "1.2", "2.1", "2.2", "2.3", "3.1", "3.2", "3.3", "3.4", "4.1", "4.2", "4.3" })
             confirmationTasks.Should().ContainSingle(line => line.StartsWith($"- [x] {task} ", StringComparison.Ordinal));
         OpenSpec24History.VerifyDurableTerminal();
         var terminalAmendment = ResolveChangeRecord(root, "observe-durable-workflow-state");
