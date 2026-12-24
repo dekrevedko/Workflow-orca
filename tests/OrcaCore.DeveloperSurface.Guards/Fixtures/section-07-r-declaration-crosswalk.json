@@ -3,9 +3,9 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 801,
+    "physicalFiles": 802,
     "physicalDeclarations": 2754,
-    "activeFiles": 637,
+    "activeFiles": 638,
     "activeDeclarations": 2025,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
@@ -4797,6 +4797,12 @@
     },
     {
       "source": "tests/OrcaCore.TestSupport/DagFacadeWire.cs",
+      "ownerProject": "tests/OrcaCore.TestSupport/OrcaCore.TestSupport.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.TestSupport/DurableObservation.cs",
       "ownerProject": "tests/OrcaCore.TestSupport/OrcaCore.TestSupport.csproj",
       "status": "active",
       "declarations": 0

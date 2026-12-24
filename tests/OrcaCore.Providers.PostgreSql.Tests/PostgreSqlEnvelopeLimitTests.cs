@@ -104,8 +104,12 @@ public sealed class PostgreSqlEnvelopeLimitTests
                     Assert.IsType<WorkflowStartResult<WorkflowInstanceHandle<string>>.Conflict>(
                         await typed.StartOrGetAsync(1, key, ct));
                 await Assert.ThrowsAsync<NotSupportedException>(() => instance.WaitForSettlementAsync(ct).AsTask());
-                await instance.RequestCancellationAsync(ct);
-                Assert.Equal(WorkflowInstanceStatus.Cancelled, (await instance.GetSnapshotAsync(ct)).Status);
+                Assert.Equal(WorkflowCancellationRequestStatus.Requested, await instance.RequestCancellationAsync(ct));
+                var terminal = await DurableObservation.ReadTerminalAsync(instance, ct);
+                Assert.Equal(WorkflowInstanceStatus.Cancelled, terminal.Status);
+                var final = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, ct);
+                Assert.Single(final.OfType<WorkflowCancellationRequestedEvent>());
+                Assert.Equal(WorkflowInstanceStatus.Cancelled, Assert.Single(final.OfType<WorkflowTerminalEvent>()).Status);
             }
             if (restart) await worker.StopAsync(ct);
             Assert.Equal(2, grow.Calls);

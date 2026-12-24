@@ -7,6 +7,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Providers.PostgreSql;
+using OrcaCore.TestSupport;
 using Testcontainers.PostgreSql;
 
 namespace OrcaCore.Integration.Tests.CurrentSurface;
@@ -99,19 +100,21 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
             StartIdempotencyKey.Create("postgres-before-wait"),
             TestContext.Current.CancellationToken);
 
-        (await started.GetHandleOrThrow().GetSnapshotAsync(TestContext.Current.CancellationToken))
-            .Status.Should().Be(WorkflowInstanceStatus.Completed);
+        var instance = started.GetHandleOrThrow();
+        var token = TestContext.Current.CancellationToken;
+        var terminal = await DurableObservation.ReadTerminalAsync(instance, token);
+        terminal.Status.Should().Be(WorkflowInstanceStatus.Completed);
+        terminal.Outcome.Should().Be(WorkflowOutcomeName.Create("finished"));
         var inbox = await host.Services.GetRequiredService<IWorkflowInboxStore>()
-            .GetByEventIdAsync(eventId, TestContext.Current.CancellationToken);
+            .GetByEventIdAsync(eventId, token);
         inbox.Value.State.Should().Be(InboxRecordState.Applied);
-        inbox.Value.InstanceId.Should().Be(started.GetHandleOrThrow().InstanceId);
+        inbox.Value.InstanceId.Should().Be(instance.InstanceId);
         inbox.Value.AcceptanceSequence.Should().BePositive();
 
-        var token = TestContext.Current.CancellationToken;
         var store = host.Services.GetRequiredService<IWorkflowEventStore>();
         var batch = host.Services.GetRequiredService<Func<InstanceId[], CancellationToken, Task<CheckpointWrite[]>>>();
         batch.Target.Should().BeSameAs(store);
-        var id = started.GetHandleOrThrow().InstanceId;
+        var id = instance.InstanceId;
         var expected = (await store.LoadCheckpointAsync(id, token)).Value;
         var read = await batch([InstanceId.Parse(Guid.NewGuid().ToString()), id], token);
         read.Should().ContainSingle().Which.Should().BeEquivalentTo(expected);
