@@ -460,7 +460,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Autonomous.cs",
-      "sha256": "94ef2eb367781accfb2253beaf0caf6f1fa2e1453fd0dc240aa8dbb65c9f3f99"
+      "sha256": "c46933d22924f661118e8ea1d12ea9c0e8172c408c750d63309d6abe50ca6e78"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.ProcessRestart.cs",

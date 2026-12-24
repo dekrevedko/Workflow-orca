@@ -356,7 +356,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Autonomous.cs",
-      "sha256": "94ef2eb367781accfb2253beaf0caf6f1fa2e1453fd0dc240aa8dbb65c9f3f99"
+      "sha256": "c46933d22924f661118e8ea1d12ea9c0e8172c408c750d63309d6abe50ca6e78"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.ProcessRestart.cs",
@@ -412,7 +412,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryConfirmationOwnershipTests.cs",
-      "sha256": "575d3b6cd51eaf811bf8fa7fec1d96bd58a2a634d40f0b35a88a24fdab8c732a"
+      "sha256": "89ed9d610d545e8c921cb72b3840cfa6bbc9c4de1328d5f64f582bac65847860"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceConfirmationLiveTests.cs",
@@ -568,7 +568,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlConfirmationOwnershipTests.cs",
-      "sha256": "7eebd81a7aead6e933562053d14028438f8d19abce4aa1e037b6426ba1763a2c"
+      "sha256": "54bd8b5c33830ed3330671f1673eeee5a962876147c9f068d035e8f63f9c3601"
     },
     {
       "path": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlProviderCertificationTests.cs",
@@ -612,7 +612,7 @@
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerConfirmationOwnershipTests.cs",
-      "sha256": "32f5a2b6a1d43d12b8517213cb10cd0f8eed0b318fc9b1f74b692dd055cddbfb"
+      "sha256": "ba190f694bd6ba205f8e0a67305d91c36bef18f01222d4087093e77c7a7cd5b2"
     },
     {
       "path": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerContainerFixture.cs",
