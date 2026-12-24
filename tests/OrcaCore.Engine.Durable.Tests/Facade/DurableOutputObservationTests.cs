@@ -18,6 +18,7 @@ public sealed class DurableOutputObservationTests : IDisposable
     // Only used to bound a deadlock. All workflow and observation time advances explicitly.
     private static readonly TimeSpan Watchdog = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
+    private readonly CancellationTokenSource stopping = new();
     private readonly ObservationClock clock;
     private readonly ServiceProvider storage = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider().BuildServiceProvider();
     private readonly WorkflowEventContract approval = WorkflowEventContract.Create(EventName.Create("approval"), EventContractVersion.Initial);
@@ -272,6 +273,9 @@ public sealed class DurableOutputObservationTests : IDisposable
                 () => local.GetStateAsync<int>(token).AsTask());
             Assert.Equal(local.InstanceId, stateError.InstanceId);
             Assert.Equal("WF-INSTANCE-NOT-FOUND", stateError.Code);
+            var missing = await Assert.ThrowsAsync<WorkflowInstanceNotFoundException>(
+                () => local.WaitForTerminalAsync(token).AsTask());
+            Assert.Equal(local.InstanceId, missing.InstanceId);
         }
         else
         {
@@ -371,9 +375,226 @@ public sealed class DurableOutputObservationTests : IDisposable
         Assert.Equal(42, await local.WaitForOutputAsync(token));
     }
 
+    [Fact]
+    [Trait("AC", "AC-699")]
+    public async Task TerminalMemberIsInheritedAndBoundAcrossResultlessStartReplayAndReopen()
+    {
+        var member = typeof(WorkflowInstanceHandle<int>).GetMethod(nameof(WorkflowInstanceHandle.WaitForTerminalAsync))!;
+        Assert.Equal(typeof(WorkflowInstanceHandle), member.DeclaringType);
+        Assert.False(member.IsVirtual);
+        Assert.True(Assert.Single(member.GetParameters()).IsOptional);
+        Assert.Equal(typeof(ValueTask<WorkflowInstanceSnapshot>), member.ReturnType);
+
+        var flow = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(value => value).End(WorkflowOutcomeName.Create("accepted")).Build();
+        var definition = writer.GetRequiredService<IWorkflowDefinitionRegistry>().Register(flow).GetHandleOrThrow();
+        var key = StartIdempotencyKey.Create("resultless");
+        var start = (await definition.StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        var replay = (await definition.StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        var reopened = await observer.GetRequiredService<IWorkflowDefinitionRegistry>()
+            .Register(flow).GetHandleOrThrow().GetInstanceAsync(start.InstanceId, token);
+        var expected = await start.GetSnapshotAsync(token);
+        Assert.Equal(WorkflowInstanceStatus.Completed, expected.Status);
+        Assert.Equal(WorkflowOutcomeName.Create("accepted"), expected.Outcome);
+        foreach (var handle in new[] { start, replay, reopened })
+            Assert.Equivalent(expected, await handle.WaitForTerminalAsync(token).AsTask().WaitAsync(Watchdog, token), strict: true);
+
+        var before = reads.Count;
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await reopened.WaitForTerminalAsync(cancelled.Token));
+        Assert.Equal(cancelled.Token, error.CancellationToken);
+        Assert.Equal(before, reads.Count);
+    }
+
+    [Theory]
+    [Trait("AC", "AC-699")]
+    [InlineData(WorkflowInstanceStatus.Pending, WorkflowInstanceStatus.Completed)]
+    [InlineData(WorkflowInstanceStatus.Running, WorkflowInstanceStatus.Failed)]
+    [InlineData(WorkflowInstanceStatus.Waiting, WorkflowInstanceStatus.TimedOut)]
+    [InlineData(WorkflowInstanceStatus.CancellationRequested, WorkflowInstanceStatus.Cancelled)]
+    [InlineData(WorkflowInstanceStatus.Waiting, WorkflowInstanceStatus.Terminated)]
+    public async Task OnlyTerminalProjectionsCompleteObservation(WorkflowInstanceStatus pending, WorkflowInstanceStatus final)
+    {
+        var (local, _) = await StartWaitingAsync();
+        reads.Project = row => row with { Status = pending, ActiveWaits = [] };
+        var waiting = local.WaitForTerminalAsync(token).AsTask();
+        await clock.ExpectArmAsync(token);
+        Assert.False(waiting.IsCompleted);
+        reads.Project = row => row with
+        {
+            Status = final, ActiveWaits = [], StreamVersion = null,
+            ErrorSummary = final == WorkflowInstanceStatus.Failed ? "TEST: projected failure" : null
+        };
+        clock.Advance(Interval);
+        var result = await waiting.WaitAsync(Watchdog, token);
+        Assert.Equal(final, result.Status);
+        Assert.Equal(local.InstanceId, result.InstanceId);
+        Assert.NotNull(result.CompletedAt);
+        if (final == WorkflowInstanceStatus.Failed) Assert.Equal("TEST", result.Failure?.Code);
+        Assert.Equivalent(await local.GetSnapshotAsync(token), result, strict: true);
+    }
+
+    [Theory]
+    [Trait("AC", "AC-700")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BothObserversCoalesceMatchingHintsAndRecheckSilentRemoteCommits(bool terminal)
+    {
+        var (local, remote) = await StartWaitingAsync();
+        var hub = observer.GetRequiredService<DurableFacadeNotificationHub>();
+        var before = Subscribers(hub);
+        var start = reads.Count;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        reads.OnNextRead = ct =>
+        {
+            Assert.NotEqual(before, Subscribers(hub));
+            return release.Task.WaitAsync(ct);
+        };
+        Task waiting = terminal ? local.WaitForTerminalAsync(token).AsTask() : local.WaitForOutputAsync(token).AsTask();
+        try
+        {
+            Assert.Null(reads.OnNextRead);
+            var notify = Subscribers(hub)!;
+            Assert.Equal(1 + (before?.GetInvocationList().Length ?? 0), notify.GetInvocationList().Length);
+            for (var i = 0; i < 100; i++) notify(local.InstanceId);
+            clock.Advance(Interval * 10);
+            Assert.Equal(start + 1, reads.Count);
+            Assert.Equal(0, clock.Fired);
+            release.SetResult();
+            await clock.ExpectArmAsync(token, afterReads: start + 2);
+            Assert.Equal(start + 2, reads.Count);
+            notify(InstanceId.Parse(Guid.NewGuid().ToString()));
+            Assert.False(clock.Current!.Signal.Task.IsCompleted);
+            await ApproveAsync(writer, remote.InstanceId);
+            clock.Advance(Interval - TimeSpan.FromMilliseconds(1));
+            Assert.False(waiting.IsCompleted);
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+            await waiting.WaitAsync(Watchdog, token);
+            Assert.Equal(start + 3, reads.Count);
+            Assert.Equal(1, clock.Fired);
+            Assert.True(clock.Current.Disposed);
+            Assert.Equal(before, Subscribers(hub));
+        }
+        finally { release.TrySetResult(); }
+    }
+
+    [Theory]
+    [Trait("AC", "AC-700")]
+    [InlineData("caller")]
+    [InlineData("stop")]
+    [InlineData("dispose")]
+    public async Task CancellationDuringSlowTerminalReadCleansUpWhenTheProviderReturns(string reason)
+    {
+        var (local, remote) = await StartWaitingAsync();
+        var hub = observer.GetRequiredService<DurableFacadeNotificationHub>();
+        var before = Subscribers(hub);
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var waiting = local.WaitForTerminalAsync(caller.Token).AsTask();
+        await clock.ExpectArmAsync(token);
+        await ApproveAsync(writer, remote.InstanceId);
+        var captured = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        reads.OnNextRead = ct => { captured.SetResult(ct); return release.Task; };
+        clock.Advance(Interval);
+        try
+        {
+            var linked = await captured.Task.WaitAsync(Watchdog, token);
+            if (reason == "caller") await caller.CancelAsync();
+            else if (reason == "stop") await stopping.CancelAsync();
+            else await observer.DisposeAsync();
+            Assert.True(linked.IsCancellationRequested);
+            Assert.False(waiting.IsCompleted);
+        }
+        finally { release.TrySetResult(); }
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Watchdog, token));
+        if (reason == "caller") Assert.Equal(caller.Token, error.CancellationToken);
+        Assert.Equal(before, Subscribers(hub));
+        Assert.True(clock.Current!.Disposed);
+        var end = reads.Count;
+        clock.Advance(Interval * 3);
+        Assert.Equal(end, reads.Count);
+        Assert.Equal(42, await remote.WaitForOutputAsync(token));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-700")]
+    public async Task TerminalWaitersAreIndependentAndQueryFailuresDoNotLeakSubscriptions()
+    {
+        var (local, remote) = await StartWaitingAsync();
+        var hub = observer.GetRequiredService<DurableFacadeNotificationHub>();
+        var before = Subscribers(hub);
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var first = local.WaitForTerminalAsync(caller.Token).AsTask();
+        var second = local.WaitForTerminalAsync(token).AsTask();
+        await clock.ExpectArmsAsync(2, token);
+        await caller.CancelAsync();
+        var cancelled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first.WaitAsync(Watchdog, token));
+        Assert.Equal(caller.Token, cancelled.CancellationToken);
+        Assert.False(second.IsCompleted);
+        var failure = new IOException("failed query");
+        reads.OnNextRead = _ => Task.FromException(failure);
+        clock.Advance(Interval);
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => second.WaitAsync(Watchdog, token)));
+        Assert.Equal(before, Subscribers(hub));
+        Assert.True(clock.Current!.Disposed);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, (await remote.GetSnapshotAsync(token)).Status);
+
+        var retry = local.WaitForTerminalAsync(token).AsTask();
+        await clock.ExpectArmAsync(token);
+        await ApproveAsync(observer, local.InstanceId);
+        var snapshot = await retry.WaitAsync(Watchdog, token);
+        Assert.Equal(WorkflowInstanceStatus.Completed, snapshot.Status);
+        Assert.Equal(before, Subscribers(hub));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-700")]
+    public async Task MissingProjectionDuringRecheckIsNotRetried()
+    {
+        var (local, _) = await StartWaitingAsync();
+        var hub = observer.GetRequiredService<DurableFacadeNotificationHub>();
+        var baseline = Subscribers(hub);
+        var wait = local.WaitForTerminalAsync(token).AsTask();
+        await clock.ExpectArmAsync(token);
+        reads.Hide = true;
+        clock.Advance(Interval);
+        var missing = await Assert.ThrowsAsync<WorkflowInstanceNotFoundException>(() => wait.WaitAsync(Watchdog, token));
+        Assert.Equal(local.InstanceId, missing.InstanceId);
+        Assert.Equal(baseline, Subscribers(hub));
+        var final = reads.Count;
+        clock.Advance(Interval * 3);
+        Assert.Equal(final, reads.Count);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-700")]
+    public async Task TokenlessProviderCancellationRetainsCallerIdentity()
+    {
+        var (local, _) = await StartWaitingAsync();
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        reads.OnNextRead = async ct =>
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = ct.Register(() => completion.TrySetCanceled());
+            await completion.Task;
+        };
+        var waiting = local.WaitForTerminalAsync(caller.Token).AsTask();
+        Assert.Null(reads.OnNextRead);
+        await caller.CancelAsync();
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Watchdog, token));
+        Assert.Equal(caller.Token, error.CancellationToken);
+    }
+
+    private static Action<InstanceId>? Subscribers(DurableFacadeNotificationHub hub) =>
+        (Action<InstanceId>?)typeof(DurableFacadeNotificationHub).GetField(
+            nameof(DurableFacadeNotificationHub.InstanceCommitted), BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(hub);
+
     public void Dispose()
     {
         observer.Dispose();
+        stopping.Dispose();
         writer.Dispose();
         storage.Dispose();
     }
@@ -407,6 +628,8 @@ public sealed class DurableOutputObservationTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        if (ReferenceEquals(projections, reads))
+            services.AddSingleton(_ => new DurableFacadeNotificationHub(stopping.Token));
         services.AddSingleton<TimeProvider>(clock);
         services.AddOrcaCoreInMemoryDurableProvider();
         var shared = storage.GetRequiredService<IWorkflowEventStore>();
@@ -505,6 +728,8 @@ public sealed class DurableOutputObservationTests : IDisposable
         private int count;
         private Func<CancellationToken, Task>? onNextRead;
         internal int Count => Volatile.Read(ref count);
+        internal bool Hide { get; set; }
+        internal Func<WorkflowProjectionSnapshot, WorkflowProjectionSnapshot>? Project { get; set; }
         internal WorkflowInstanceStatus? LastStatus { get; private set; }
         internal Func<CancellationToken, Task>? OnNextRead
         {
@@ -515,6 +740,8 @@ public sealed class DurableOutputObservationTests : IDisposable
         public async Task<Option<WorkflowProjectionSnapshot>> GetAsync(InstanceId id, CancellationToken token)
         {
             var result = await store.GetAsync(id, token);
+            if (Hide) result = Option<WorkflowProjectionSnapshot>.None;
+            if (result.HasValue && Project is not null) result = Option<WorkflowProjectionSnapshot>.Some(Project(result.Value));
             Interlocked.Increment(ref count);
             LastStatus = result.HasValue ? result.Value.Status : null;
             if (Interlocked.Exchange(ref onNextRead, null) is { } hook)

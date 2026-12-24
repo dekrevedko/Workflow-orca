@@ -6,10 +6,10 @@
 
 ## 2. Observation implementation
 
-- [ ] 2.1 Add failing contract and behavioral tests for both handle shapes, pre-cancellation, unsupported modes, all statuses and initial, replayed and reopened handles. Preserve the independent four regression tests on existing APIs.
-- [ ] 2.2 Add the inherited member and bind both Durable handle factories to the existing instance. Keep Ephemeral settlement, typed output and DAG behavior intact. Verify public surface baselines and compile the authoring contract.
-- [ ] 2.3 Implement passive observation using the local hint source, authoritative reads and a controlled one-second recheck. Reuse output observation machinery where safe. Preserve failure details without decoding output. Verify zero execution claims or writes.
-- [ ] 2.4 Prove subscription ordering, coalescing, missing and incorrect hints, no overlap, cancellation selection, stopping, disposal, delayed reads, query errors, disappearance and cleanup with deterministic tests. Independently review and commit this checkpoint.
+- [x] 2.1 Add failing contract and behavioral tests for both handle shapes, pre-cancellation, unsupported modes, all statuses and initial, replayed and reopened handles. Preserve the independent four regression tests on existing APIs.
+- [x] 2.2 Add the inherited member and bind both Durable handle factories to the existing instance. Keep Ephemeral settlement, typed output and DAG behavior intact. Verify public surface baselines and compile the authoring contract.
+- [x] 2.3 Implement passive observation using the local hint source, authoritative reads and a controlled one-second recheck. Reuse output observation machinery where safe. Preserve failure details without decoding output. Verify zero execution claims or writes.
+- [x] 2.4 Prove subscription ordering, coalescing, missing and incorrect hints, no overlap, cancellation selection, stopping, disposal, delayed reads, query errors, disappearance and cleanup with deterministic tests. Independently review and commit this checkpoint.
 
 ## 3. Verification and guidance
 

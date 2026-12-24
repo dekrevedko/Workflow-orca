@@ -1530,6 +1530,7 @@ type public class OrcaCore.WorkflowInstanceHandle attributes [[System.Private.Co
   method public RequestCancellationAsync([System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore]OrcaCore.WorkflowCancellationRequestStatus]
   method public TerminateAsync([System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore]OrcaCore.WorkflowTerminationStatus]
   method public WaitForSettlementAsync([System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask
+  method public WaitForTerminalAsync([System.Private.CoreLib]System.Threading.CancellationToken cancellationToken = null) -> [System.Private.CoreLib]System.Threading.Tasks.ValueTask`1[[OrcaCore]OrcaCore.WorkflowInstanceSnapshot!] return-attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute([0, 1])]
   property [OrcaCore]OrcaCore.InstanceId! InstanceId { get:public }
 type public sealed class OrcaCore.WorkflowInstanceHandle`1 : [OrcaCore]OrcaCore.WorkflowInstanceHandle~
   generic TOutput : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]

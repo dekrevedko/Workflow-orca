@@ -234,6 +234,15 @@ public sealed class OriginalStepFailureTests
         await runtime!.Lifetime.WhenSettled.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await Assert.ThrowsAsync<WorkflowInstanceNotFoundException>(async () => await instance.GetSnapshotAsync(TestContext.Current.CancellationToken));
         await instance.WaitForSettlementAsync(TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<NotSupportedException>(async () =>
+            await instance.WaitForTerminalAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<NotSupportedException>(async () =>
+            await next.WaitForTerminalAsync(TestContext.Current.CancellationToken));
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await instance.WaitForTerminalAsync(cancelled.Token));
+        Assert.Equal(cancelled.Token, error.CancellationToken);
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         weak.IsAlive.Should().BeFalse();
         GC.KeepAlive(instance);

@@ -91,6 +91,12 @@ public sealed partial class OpenSpecCorpusGuards
 
     private static string BeforeEventContractApi(string assembly, string current)
     {
+        // Remove only the inherited Durable terminal wait before verifying earlier API checkpoints.
+        if (assembly == "OrcaCore")
+            current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(
+                "d7a3d0f1c3ff516723ceb3d31bf2dea794c47a5cad3e6ef678468b3e780c5a23",
+                "47068afb981f01085c4ac1df6330b070d57e5524b20b17559fb1884409e1e6b2",
+                [new ApiLineEdit(1533, 1, [])]));
         // Restore the exact predecessor of the operating policy declarations before checking earlier snapshots.
         if (assembly == "OrcaCore.Durable.Hosting")
             current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(
