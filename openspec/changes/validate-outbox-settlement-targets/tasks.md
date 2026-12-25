@@ -7,8 +7,8 @@
 
 ## 2. Regression evidence
 
-- [ ] 2.1 Convert the probe into independent assertions for all defined and undefined targets on ordinary, continuation, DAG and typed and untyped event claims. Capture failing cases against unmodified providers. Include target rejection followed by a legal mark and a duplicate mark.
-- [ ] 2.2 Prove direct generation-zero settlement without a grant and supplied-incarnation fencing. For redrive test matching, missing and mismatched grants for each writer, destination and incarnation plus stale earlier-generation handles. Cover zero, expired and replaced attempts, entry and destination proof, retry-limit poison, materialization failure, conditional release and cancellation. Record state, retry and claim evidence, attempts, poison details and wake effects.
+- [x] 2.1 Convert the probe into independent assertions for all defined and undefined targets on ordinary, continuation, DAG and typed and untyped event claims. Capture failing cases against unmodified providers. Include target rejection followed by a legal mark and a duplicate mark.
+- [x] 2.2 Prove direct generation-zero settlement without a grant and supplied-incarnation fencing. For redrive test matching, missing and mismatched grants for each writer, destination and incarnation plus stale earlier-generation handles. Cover zero, expired and replaced attempts, entry and destination proof, retry-limit poison, materialization failure, conditional release and cancellation. Record state, retry and claim evidence, attempts, poison details and wake effects.
 
 ## 3. Settlement enforcement
 
