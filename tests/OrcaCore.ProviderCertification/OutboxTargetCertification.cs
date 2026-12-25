@@ -6,6 +6,8 @@ using Xunit;
 
 namespace OrcaCore.ProviderCertification;
 
+public sealed record OutboxFinding(string RecordKey, string Kind, int Attempt, string RawState, long Generation, string Finding);
+
 /// <summary>One initialized store per provider class. Evidence is the raw retained form, never a port result.</summary>
 public abstract class OutboxTargetStore : IAsyncLifetime
 {
@@ -29,6 +31,31 @@ public abstract class OutboxTargetStore : IAsyncLifetime
 
     /// <summary>The same raw form of every outbox row except one.</summary>
     public abstract Task<string> OtherRowsAsync(Guid outboxRecordId, CancellationToken token);
+
+    /// <summary>One retained outbox row in the same raw form.</summary>
+    public abstract Task<string> RawAsync(Guid outboxRecordId, CancellationToken token);
+
+    /// <summary>
+    /// Writes a raw state past every provider rule, as an earlier version could have stored it. A value of 1 stands for
+    /// an operator's reviewed repair to Dispatched.
+    /// </summary>
+    public abstract Task PlantAsync(Guid outboxRecordId, int state, CancellationToken token);
+
+    /// <summary>The documented operator inventory for this provider.</summary>
+    public abstract Task<IReadOnlyList<OutboxFinding>> InventoryAsync(CancellationToken token);
+
+    /// <summary>The query printed in the operator guide, so the guide cannot drift from what is tested.</summary>
+    protected static string DocumentedQuery(string heading)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "OrcaCore.slnx")))
+            root = root.Parent ?? throw new DirectoryNotFoundException("The repository root was not found.");
+        var section = File.ReadAllText(Path.Combine(root.FullName, "docs", "developers", "outbox-inventory.md")).ReplaceLineEndings("\n").Split("\n## ").Single(s => s.StartsWith(heading + "\n", StringComparison.Ordinal));
+        return Assert.Single(section.Split("```sql\n").Skip(1)).Split("\n```")[0];
+    }
+
+    /// <summary>The provider's scan order for expired subscriptions.</summary>
+    public virtual int ComparePruneOrder(Guid left, Guid right) => left.CompareTo(right);
 
     protected virtual Task StartAsync(CancellationToken token) => Task.CompletedTask;
 

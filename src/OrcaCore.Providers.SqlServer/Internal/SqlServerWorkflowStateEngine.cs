@@ -34,8 +34,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
     {
         var records = outbox.Values.Where(row => row.Write.DagRunOwner == runId && row.Write.DagRunSubscriptionId == subscriptionId &&
             row.Write.RecipientHostId == recipientId && row.Write.Kind == "dag-run-ready-v1").ToArray();
-        if (records.Any(row => row.State == OutboxRecordState.Poisoned ||
-            row.State == OutboxRecordState.Claimed && row.ClaimedUntil > now)) return false;
+        if (!records.All(row => OutboxStoreRules.CanPruneNotice(row.State, row.ClaimedUntil, now))) return false;
         foreach (var row in records) outbox.Remove(row.Write.OutboxRecordId);
         return true;
     }
@@ -1563,7 +1562,8 @@ internal sealed partial class SqlServerWorkflowStateEngine :
             return WorkflowProviderMaintenanceBlocker.ClaimedOutboxDispatch;
         }
 
-        if (states.Contains(OutboxRecordState.Pending) || states.Contains(OutboxRecordState.Retryable))
+        // Only Dispatched and Poisoned are closed. An unrecognized state is unresolved delivery evidence.
+        if (states.Any(state => state is not (OutboxRecordState.Dispatched or OutboxRecordState.Poisoned)))
         {
             return WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch;
         }

@@ -945,15 +945,17 @@ internal sealed partial class DagRunSqlStore(
             {
                 // Lock every notice, not just notices that were already claimed at query
                 // start. A claimant cannot slip between the eligibility test and delete.
+                // Poison and unrecognized names are evidence and keep the whole group.
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
-                    if (reader.GetString(0) == "Poisoned" || (reader.GetString(0) == "Claimed" &&
-                                                              (reader.IsDBNull(1) || Timestamp(reader, 1) > now)))
+                    if (reader.GetString(0) is not ("Pending" or "Retryable" or "Dispatched") &&
+                        (reader.GetString(0) != "Claimed" || reader.IsDBNull(1) || Timestamp(reader, 1) > now))
                         return false;
             }
 
             await ExecuteAsync(connection, transaction,
                 "delete from orcacore_outbox where dag_run_owner=@runId and dag_run_subscription_id=@subscriptionId " +
-                "and recipient_host_id=@recipientId and kind='dag-run-ready-v1' and state<>'Poisoned' and (state<>'Claimed' or claimed_until<=@expiresAt)",
+                "and recipient_host_id=@recipientId and kind='dag-run-ready-v1' " +
+                "and (state in ('Pending','Retryable','Dispatched') or (state='Claimed' and claimed_until<=@expiresAt))",
                 cancellationToken, args).ConfigureAwait(false);
             return true;
         }

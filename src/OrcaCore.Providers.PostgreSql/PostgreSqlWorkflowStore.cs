@@ -1501,7 +1501,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         var state = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         return state is null
             ? Option<OutboxRecordState>.None
-            : Option<OutboxRecordState>.Some(Enum.Parse<OutboxRecordState>((string)state));
+            : Option<OutboxRecordState>.Some(StoredOutboxState((string)state));
     }
 
     /// <inheritdoc />
@@ -1526,7 +1526,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         }
 
         return Option<OutboxDispatchSnapshot>.Some(
-            new OutboxDispatchSnapshot(Enum.Parse<OutboxRecordState>(reader.GetString(0)))
+            new OutboxDispatchSnapshot(StoredOutboxState(reader.GetString(0)))
             {
                 PoisonCode = reader.IsDBNull(1) ? null : reader.GetString(1),
                 PoisonDetail = reader.IsDBNull(2) ? null : reader.GetString(2)

@@ -18,7 +18,7 @@
 
 ## 4. Historical data and qualification
 
-- [ ] 4.1 Guard instance inspection, archive and purge and all addressed DAG unsubscribe and expiry cleanup paths on every provider. Preserve unrelated progress and current blocker precedence. Test inspection-to-purge changes, retained groups, admission capacity, page wrap and resumed pruning.
-- [ ] 4.2 Seed isolated legacy fixtures and verify read-only identification, evidence retention, unrelated progress and absence of implicit resend or cleanup. Document provider-specific inventory and operator recovery steps, compatibility and rollback.
-- [ ] 4.3 Run independent provider, hosting, dead-letter, continuation and DAG suites. Demonstrate negative controls for each affected path. Verify no public signature, schema, enum value or dispatch behavior drift on valid inputs.
-- [ ] 4.4 Recheck strict OpenSpec with the CI-pinned CLI, canonical and package evidence, inventories and relevant CI jobs. Document exclusions and independently review the closing checkpoint.
+- [x] 4.1 Guard instance inspection, archive and purge and all addressed DAG unsubscribe and expiry cleanup paths on every provider. Preserve unrelated progress and current blocker precedence. Test inspection-to-purge changes, retained groups, admission capacity, page wrap and resumed pruning.
+- [x] 4.2 Seed isolated legacy fixtures and verify read-only identification, evidence retention, unrelated progress and absence of implicit resend or cleanup. Document provider-specific inventory and operator recovery steps, compatibility and rollback.
+- [x] 4.3 Run independent provider, hosting, dead-letter, continuation and DAG suites. Demonstrate negative controls for each affected path. Verify no public signature, schema, enum value or dispatch behavior drift on valid inputs.
+- [x] 4.4 Recheck strict OpenSpec with the CI-pinned CLI, canonical and package evidence, inventories and relevant CI jobs. Document exclusions and independently review the closing checkpoint.

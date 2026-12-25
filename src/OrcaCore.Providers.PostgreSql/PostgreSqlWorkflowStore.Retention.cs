@@ -246,17 +246,18 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
 
         var states = await LoadOutboxStatesAsync(connection, transaction, instanceId, cancellationToken)
             .ConfigureAwait(false);
-        if (states.Contains(OutboxRecordState.Claimed))
+        if (states.Contains("Claimed"))
         {
             return WorkflowProviderMaintenanceBlocker.ClaimedOutboxDispatch;
         }
 
-        if (states.Contains(OutboxRecordState.Pending) || states.Contains(OutboxRecordState.Retryable))
+        // Only these exact names are closed. Enum parsing would also accept numbers and hide unresolved evidence.
+        if (states.Any(state => state is not ("Dispatched" or "Poisoned")))
         {
             return WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch;
         }
 
-        return states.Contains(OutboxRecordState.Poisoned)
+        return states.Contains("Poisoned")
             ? WorkflowProviderMaintenanceBlocker.PoisonedOutboxDispatch
             : null;
     }
@@ -313,7 +314,7 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
         return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? false);
     }
 
-    private static async Task<HashSet<OutboxRecordState>> LoadOutboxStatesAsync(
+    private static async Task<HashSet<string>> LoadOutboxStatesAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         InstanceId instanceId,
@@ -330,11 +331,11 @@ internal sealed class PostgreSqlWorkflowRetentionStore(NpgsqlDataSource dataSour
             connection,
             transaction);
         command.Parameters.AddWithValue("instance_id", instanceId.Value);
-        var states = new HashSet<OutboxRecordState>();
+        var states = new HashSet<string>(StringComparer.Ordinal);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            states.Add(Enum.Parse<OutboxRecordState>(reader.GetString(0)));
+            states.Add(reader.GetString(0));
         }
 
         return states;

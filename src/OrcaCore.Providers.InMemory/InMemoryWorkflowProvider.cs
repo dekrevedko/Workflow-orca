@@ -1430,7 +1430,8 @@ internal sealed partial class InMemoryWorkflowProvider :
             return WorkflowProviderMaintenanceBlocker.ClaimedOutboxDispatch;
         }
 
-        if (states.Contains(OutboxRecordState.Pending) || states.Contains(OutboxRecordState.Retryable))
+        // Only Dispatched and Poisoned are closed. An unrecognized state is unresolved delivery evidence.
+        if (states.Any(state => state is not (OutboxRecordState.Dispatched or OutboxRecordState.Poisoned)))
         {
             return WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch;
         }

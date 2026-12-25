@@ -400,7 +400,7 @@ public static class OperationalMaintenanceCertification
         };
     }
 
-    private static ProjectionWrite Projection(
+    internal static ProjectionWrite Projection(
         global::OrcaCore.InstanceId instanceId,
         global::OrcaCore.DefinitionId definitionId,
         global::OrcaCore.DefinitionVersion definitionVersion,

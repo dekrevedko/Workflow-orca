@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,31 +30,64 @@ public sealed class InMemoryOutboxTargetStore : OutboxTargetStore
 
     private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 
-    // The provider compiles its own copy of the row type, so read its properties by name.
-    private IEnumerable<string> Rows(Guid? except = null)
+    private IDictionary Rows()
     {
         var provider = Host.GetRequiredService<IWorkflowOutboxStore>();
-        var rows = (IDictionary)provider.GetType().GetField("outbox", Fields)!.GetValue(provider)!;
-        return rows.Keys.Cast<OutboxRecordId>().Where(key => key.Value != except).Select(key => rows[key]!)
-            .Select(row => string.Join('|', row.GetType().GetProperties().OrderBy(p => p.Name, StringComparer.Ordinal)
-                .Select(p => p.Name + "=" + JsonSerializer.Serialize(p.GetValue(row), p.PropertyType)))).Order(StringComparer.Ordinal);
+        return (IDictionary)provider.GetType().GetField("outbox", Fields)!.GetValue(provider)!;
     }
 
-    public override Task<string> OtherRowsAsync(Guid outboxRecordId, CancellationToken token) =>
-        Task.FromResult(string.Join('\n', Rows(outboxRecordId)));
+    // The provider compiles its own copy of the row type, so read its properties by name.
+    private static string Describe(object row) =>
+        string.Join('|', row.GetType().GetProperties().OrderBy(p => p.Name, StringComparer.Ordinal)
+            .Select(p => p.Name + "=" + JsonSerializer.Serialize(p.GetValue(row), p.PropertyType)));
+
+    public override Task<string> RawAsync(Guid outboxRecordId, CancellationToken token) =>
+        Task.FromResult(Describe(Rows()[new OutboxRecordId(outboxRecordId)]!));
+
+    // The expression from the operator guide, read by name for the same reason.
+    public override Task<IReadOnlyList<OutboxFinding>> InventoryAsync(CancellationToken token) =>
+        Task.FromResult<IReadOnlyList<OutboxFinding>>([.. Rows().Values.Cast<object>().Select(row =>
+        {
+            var state = (OutboxRecordState)row.GetType().GetProperty("State")!.GetValue(row)!;
+            var write = (OutboxWrite)row.GetType().GetProperty("Write")!.GetValue(row)!;
+            return (State: state, Write: write);
+        }).Where(row => !Enum.IsDefined(row.State)).Select(row => new OutboxFinding(row.Write.OutboxRecordId.Value.ToString("D"),
+            row.Write.Kind, row.Write.DispatchAttempt, ((int)row.State).ToString(CultureInfo.InvariantCulture), row.Write.Generation, "unknown-state"))]);
+
+    public override Task PlantAsync(Guid outboxRecordId, int state, CancellationToken token)
+    {
+        var rows = Rows();
+        var key = new OutboxRecordId(outboxRecordId);
+        var row = rows[key]!;
+        var copy = row.GetType().GetMethod("<Clone>$")!.Invoke(row, null)!;
+        row.GetType().GetProperty("State")!.SetValue(copy, (OutboxRecordState)state);
+        rows[key] = copy;
+        return Task.CompletedTask;
+    }
+
+    public override Task<string> OtherRowsAsync(Guid outboxRecordId, CancellationToken token)
+    {
+        var rows = Rows();
+        return Task.FromResult(string.Join('\n', rows.Keys.Cast<OutboxRecordId>().Where(key => key.Value != outboxRecordId)
+            .Select(key => Describe(rows[key]!)).Order(StringComparer.Ordinal)));
+    }
 
     public override Task<string> EvidenceAsync(CancellationToken token)
     {
         var provider = Host.GetRequiredService<IWorkflowOutboxStore>();
+        var rows = Rows().Values.Cast<object>().Select(Describe).Order(StringComparer.Ordinal);
         var ledger = provider.GetType().GetField("recovery", Fields)!.GetValue(provider)!;
         var history = ledger.GetType().GetFields(Fields).Where(f => typeof(IEnumerable).IsAssignableFrom(f.FieldType))
             .Select(f => f.Name + "=" + string.Join('\n', ((IEnumerable)f.GetValue(ledger)!).Cast<object>().Select(o => JsonSerializer.Serialize(o, o.GetType()))));
-        return Task.FromResult(string.Join('\n', Rows().Concat(history)));
+        return Task.FromResult(string.Join('\n', rows.Concat(history)));
     }
 }
 
 public sealed class InMemoryOutboxTargetTests(InMemoryOutboxTargetStore store)
     : OutboxTargetCertification(store), IClassFixture<InMemoryOutboxTargetStore>;
+
+public sealed class InMemoryOutboxLegacyTests(InMemoryOutboxTargetStore store)
+    : OutboxLegacyCertification(store), IClassFixture<InMemoryOutboxTargetStore>;
 
 /// <summary>The reusable store backs engine tests, so it must refuse the same requests as the providers.</summary>
 public sealed class TestStoreOutboxTargetTests

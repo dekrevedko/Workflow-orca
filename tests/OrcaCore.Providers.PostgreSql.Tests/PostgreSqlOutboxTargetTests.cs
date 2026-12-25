@@ -53,6 +53,44 @@ public sealed class PostgreSqlOutboxTargetStore : DatabaseOutboxTargetStore
         return Assert.IsType<string>(await command.ExecuteScalarAsync(token));
     }
 
+    public override async Task<string> RawAsync(Guid outboxRecordId, CancellationToken token)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync(token);
+        await using var command = new NpgsqlCommand("select to_jsonb(o)::text from orcacore_outbox o where outbox_record_id = $1", connection);
+        command.Parameters.Add(new() { Value = outboxRecordId });
+        return Assert.IsType<string>(await command.ExecuteScalarAsync(token));
+    }
+
+    public override async Task<IReadOnlyList<OutboxFinding>> InventoryAsync(CancellationToken token)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync(token);
+        // The database itself refuses any write from the documented query.
+        await using (var begin = new NpgsqlCommand("begin transaction read only", connection)) await begin.ExecuteNonQueryAsync(token);
+        await using var command = new NpgsqlCommand(DocumentedQuery("PostgreSQL"), connection);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        Assert.DoesNotContain("payload", (await reader.GetColumnSchemaAsync(token)).Select(c => c.ColumnName));
+        var found = new List<OutboxFinding>();
+        while (await reader.ReadAsync(token))
+            found.Add(new(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetString(3), reader.GetInt64(4), reader.GetString(5)));
+        return found;
+    }
+
+    // Enum.ToString is what the earlier provider stored, so an undefined value became its number.
+    public override Task PlantAsync(Guid outboxRecordId, int state, CancellationToken token) =>
+        PlantAsync(outboxRecordId, ((OutboxRecordState)state).ToString(), token);
+
+    public async Task PlantAsync(Guid outboxRecordId, string state, CancellationToken token)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync(token);
+        await using var command = new NpgsqlCommand("update orcacore_outbox set state = $1 where outbox_record_id = $2", connection);
+        command.Parameters.Add(new() { Value = state });
+        command.Parameters.Add(new() { Value = outboxRecordId });
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(token));
+    }
+
     public override async Task<string> ValuesAsync(CancellationToken token) =>
         Regex.Replace(await EvidenceAsync(token), @" version=\d+$", "", RegexOptions.Multiline);
 
@@ -134,5 +172,55 @@ public sealed class PostgreSqlOutboxTargetTests(PostgreSqlOutboxTargetStore stor
         var refused = await CommandsAsync((OutboxRecordState)999, false);
         Assert.Equal(2, refused.Length);
         Assert.Equal(refused, await CommandsAsync(OutboxRecordState.Dispatched, true));
+    }
+
+    // Enum parsing accepts all but the last of these as Claimed.
+    public static TheoryData<string, string, string> ClaimedAliases()
+    {
+        var cases = new TheoryData<string, string, string>();
+        foreach (var shape in new[] { "custom", "untyped", "waiting", "entered" })
+            foreach (var raw in new[] { "2", "+2", " Claimed", "Claimed ", "claimed" })
+                foreach (var claim in new[] { "live", "expired" }) cases.Add(shape, claim, raw);
+        return cases;
+    }
+
+    [Theory]
+    [Trait("AC", "AC-712")]
+    [MemberData(nameof(ClaimedAliases))]
+    public Task OnlyTheExactNameIsAClaim(string shape, string claim, string raw) =>
+        AssertInertAsync(shape, claim, id => store.PlantAsync(id, raw, TestContext.Current.CancellationToken), -1);
+
+    [Theory]
+    [Trait("AC", "AC-712")]
+    [InlineData("4")]
+    [InlineData("+4")]
+    [InlineData(" Poisoned")]
+    [InlineData("Unreadable")]
+    public Task OnlyTheExactNameIsPoison(string raw) =>
+        AssertNotRedrivenAsync(id => store.PlantAsync(id, raw, TestContext.Current.CancellationToken));
+}
+
+[Trait(Traits.Container, "PostgreSql")]
+public sealed class PostgreSqlOutboxLegacyTests(PostgreSqlOutboxTargetStore store)
+    : OutboxLegacyCertification(store), IClassFixture<PostgreSqlOutboxTargetStore>
+{
+    // Enum parsing accepts the first four as valid states. None is an exact stored name.
+    [Theory]
+    [InlineData("1")]
+    [InlineData(" Dispatched")]
+    [InlineData("Dispatched ")]
+    [InlineData("+1")]
+    [InlineData("dispatched")]
+    [InlineData("Unreadable")]
+    [InlineData("")]
+    public async Task RawTokenIsNeverProofOfDelivery(string raw)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var row = new OutboxWrite(OutboxRecordId.New(), "invoice-notice", [7]);
+        var id = await SeedAsync(WorkflowInstanceStatus.Completed, row);
+        await store.PlantAsync(row.OutboxRecordId.Value, raw, token);
+        Assert.Equal(raw, Assert.Single(await store.InventoryAsync(token), f => f.RecordKey == row.OutboxRecordId.Value.ToString("D")).RawState);
+        await AssertBlockedAsync(id, WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch);
+        await DagRunCertification.UnknownNoticeKeepsGroupAsync(store, (id, t) => store.PlantAsync(id, raw, t), true, token);
     }
 }

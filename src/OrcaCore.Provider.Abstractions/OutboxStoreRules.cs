@@ -21,4 +21,9 @@ internal static class OutboxStoreRules
     // Pending and Claimed are stored states, not outcomes. A new state stays refused until its settlement is defined.
     internal static bool IsDispatchOutcome(OutboxRecordState state) =>
         state is OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned;
+
+    // Poison and unrecognized states are evidence. One such notice keeps its whole group and subscription.
+    internal static bool CanPruneNotice(OutboxRecordState state, DateTimeOffset? claimedUntil, DateTimeOffset now) =>
+        state is OutboxRecordState.Pending or OutboxRecordState.Retryable or OutboxRecordState.Dispatched ||
+        (state == OutboxRecordState.Claimed && !(claimedUntil > now));
 }
