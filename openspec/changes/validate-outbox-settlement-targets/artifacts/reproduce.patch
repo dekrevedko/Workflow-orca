@@ -1,0 +1,40 @@
+--- a/tests/OrcaCore.ProviderCertification/DeadLetterCertification.cs
++++ b/tests/OrcaCore.ProviderCertification/DeadLetterCertification.cs
+@@ -392,9 +392,35 @@
+             StreamId = new WorkflowStreamId(InstanceId.Parse(Guid.NewGuid().ToString())),
+             ExpectedVersion = StreamVersion.Empty, OutboxRecords = [publication]
+         };
++        var request = new OutboxClaimRequest(64, now, TimeSpan.FromMinutes(5)) { Capabilities = scope };
++        using var authority = new WorkerSettlement(scope);
++        if (Environment.GetEnvironmentVariable("OUTBOX_PROBE") is string output)
++        {
++            var path = Path.Combine(output, (providerType?.Name ?? "InMemory") + ".tsv");
++            File.WriteAllText(path, "kind\ttarget\tapplied\tstate\tsecondDispatchMark\tnextClaim\n");
++            foreach (var kind in new[] { "other", "untyped", "entered", "unentered" })
++            foreach (var desired in new[] { OutboxRecordState.Claimed, OutboxRecordState.Pending,
++                (OutboxRecordState)999, (OutboxRecordState)(-1), OutboxRecordState.Dispatched,
++                OutboxRecordState.Retryable, OutboxRecordState.Poisoned })
++            {
++                var typed = kind == "entered" || kind == "unentered";
++                var probe = typed ? publication with { OutboxRecordId = OutboxRecordId.New(), EventIdentity = Guid.NewGuid().ToString() }
++                    : new OutboxWrite(OutboxRecordId.New(), kind == "other" ? "probe" : OutboxKinds.WorkflowEvent, [7]);
++                var add = batch with { StreamId = new WorkflowStreamId(InstanceId.Parse(Guid.NewGuid().ToString())), OutboxRecords = [probe] };
++                Assert.True((await events.AppendAsync(add, ct)).IsSuccess);
++                var id = probe.OutboxRecordId;
++                var row = Assert.Single(await outbox.ClaimAsync(request, ct), r => r.OutboxRecordId == id);
++                if (kind == "entered") Assert.True(await guard.BeginSendAsync(row, destination, ct));
++                var applied = await outbox.MarkAsync(id, row.DispatchAttempt, desired, ct);
++                var state = (await outbox.GetStateAsync(id, ct)).Value;
++                var secondApplied = await outbox.MarkAsync(id, row.DispatchAttempt, OutboxRecordState.Dispatched, ct);
++                var next = (await outbox.ClaimAsync(request, ct)).Where(r => r.OutboxRecordId == id)
++                    .Select(r => r.DispatchAttempt.ToString()).SingleOrDefault() ?? "-";
++                File.AppendAllText(path, $"{kind}\t{desired}\t{applied}\t{state}\t{secondApplied}\t{next}\n");
++            }
++            return;
++        }
+         Assert.True((await events.AppendAsync(batch, ct)).IsSuccess);
+-        var request = new OutboxClaimRequest(1, now, TimeSpan.FromMinutes(1)) { Capabilities = scope };
+-        using var authority = new WorkerSettlement(scope);
+         var attempt = Assert.Single(await outbox.ClaimAsync(request, ct));
+         Assert.True(await guard.BeginSendAsync(attempt, destination, ct));
+         Assert.False(await guard.BeginSendAsync(attempt, destination, ct));
