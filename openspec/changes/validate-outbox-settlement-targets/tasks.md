@@ -2,8 +2,8 @@
 
 ## 1. Contract and integration baseline
 
-- [ ] 1.1 Reconcile the proposed IDs, caller inventory, provider paths and Stage 2 changes against the integration base. Independently review the [design](design.md), [amendments](artifacts/contracts.md) and [evidence](artifacts/investigation.md).
-- [ ] 1.2 Adopt the reviewed provider and acceptance contracts, update the source map and synchronize `durable-persistence-and-outbox` (2) and `quality-and-verification` (1) verbatim. Regenerate the applicable guard inventories and provenance, verify current and historical records, and review before source changes.
+- [x] 1.1 Reconcile the proposed IDs, caller inventory, provider paths and Stage 2 changes against the integration base. Independently review the [design](design.md), [amendments](artifacts/contracts.md) and [evidence](artifacts/investigation.md).
+- [x] 1.2 Adopt the reviewed provider and acceptance contracts, update the source map and synchronize `durable-persistence-and-outbox` (2) and `quality-and-verification` (1) verbatim. Regenerate the applicable guard inventories and provenance, verify current and historical records, and review before source changes.
 
 ## 2. Regression evidence
 

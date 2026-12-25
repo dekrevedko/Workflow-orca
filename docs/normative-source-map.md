@@ -316,3 +316,12 @@ The [confirmation amendment](../openspec/changes/serialize-lease-confirmation-ou
 | Trusted confirmation reports the committed provider outcome during owner contention | management-and-querying | MG-086 | AC-707, AC-708 |
 
 Document 15 retains its existing reconciliation diagnostics. No new telemetry dimension or management result is introduced.
+
+## Outbox settlement destinations
+
+[Amendment record](../openspec/changes/validate-outbox-settlement-targets/artifacts/post-gate-amendment.json) and [verification tasks](../openspec/changes/validate-outbox-settlement-targets/tasks.md).
+
+| Owner | OpenSpec delta | Acceptance evidence |
+|---|---|---|
+| PR-093 | [Outcomes and historical rows](../openspec/changes/validate-outbox-settlement-targets/specs/durable-persistence-and-outbox/spec.md) | Port contract, settlement and cleanup guards, operator inventory |
+| AC-712 | [Cross-provider qualification](../openspec/changes/validate-outbox-settlement-targets/specs/quality-and-verification/spec.md) | Record matrix, interruption schedules and fault controls |

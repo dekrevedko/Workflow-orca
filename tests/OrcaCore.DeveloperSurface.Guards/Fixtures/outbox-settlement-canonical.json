@@ -1,0 +1,57 @@
+{
+  "docs/specs/10-provider-model-and-extensibility.md": {
+    "Current": "7f5842b63670078cd8d5087fbcc0a62b3ed1c4a3c6f9531037ab4f9a93828d27",
+    "Original": "9bea34b2fe18b8a5643d237f1e7ad5c6f9db1a966f2b7369936f98c097393814",
+    "Edits": [
+      {
+        "Start": 54246,
+        "Length": 2025,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "448db2c39e641763a37995d4e150f283a1bb75bd82366b08af9ba0b3efeac0ba",
+    "Original": "90da393e67761722b72c6cffc860d2740d2d413152fde4f75964d63af4049bc9",
+    "Edits": [
+      {
+        "Start": 100478,
+        "Length": 1108,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/normative-source-map.md": {
+    "Current": "6424c3f7cd334d31725cc715e7114bbaf2915048b18ecc333dd79bee6ffbe8d0",
+    "Original": "01c760434ea4a24159d94503a87d97f6d90b4f38419cb1e79ef28439ec85d89f",
+    "Edits": [
+      {
+        "Start": 22444,
+        "Length": 711,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/durable-persistence-and-outbox/spec.md": {
+    "Current": "67014169f1e304b3dc4e9cbcb0fb95aaa25712b9a9dac138b5266a243ed32e20",
+    "Original": "3e0beee850fcaafd5eec714ebbf72726fdb4bea7562129f9aca995fd9b162df6",
+    "Edits": [
+      {
+        "Start": 76018,
+        "Length": 4540,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/quality-and-verification/spec.md": {
+    "Current": "301aa3bb8d08c410714e03c95f73e38c9007da36a4b64f997b5932ef16fa9794",
+    "Original": "b73be8583c83d19708e40f8347a5ce2917c098c12ff1e9f370612abe70c8de3b",
+    "Edits": [
+      {
+        "Start": 93859,
+        "Length": 3168,
+        "Previous": ""
+      }
+    ]
+  }
+}
