@@ -66,14 +66,14 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
         command.Transaction = transaction;
         command.CommandTimeout = 5;
         // Mirror WorkerCapabilities.CanRecover on metadata only. Use the existing
-        // recovery index, skip locked rows and never fetch workflow payload bytes.
+        // recovery index, skip locked rows, including waits, and never fetch workflow payload bytes.
         // Binary comparison plus length preserves ordinal keys even with trailing spaces.
         command.CommandText = $"""
             select top (@limit) a.instance_id, case when s.activation is null then 1 else 0 end
             from {SqlServerSchema.QuoteSchema(documents.Schema)}.[orcacore_instance_authority] a with (readpast, readcommittedlock)
             {Coordinates}
             where s.store_id = @store and s.instance_id = a.instance_id
-              and (a.recover_at <= @now or exists (select 1 from {SqlServerSchema.QuoteSchema(documents.Schema)}.orcacore_ordinary_waits w
+              and (a.recover_at <= @now or exists (select 1 from {SqlServerSchema.QuoteSchema(documents.Schema)}.orcacore_ordinary_waits w with (readpast, readcommittedlock)
                   where w.instance_id=a.instance_id and w.due_at<=@now)) and a.instance_id > @after and {SamePartition} and (
                 s.activation is null or s.[control] <> 0 or s.cleanup_pending = 1
                 or exists (select 1 from openjson(a.payload, '$.PendingConfirmations'))

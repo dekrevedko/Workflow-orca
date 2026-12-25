@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using OrcaCore.Durable.Hosting;
@@ -288,5 +289,237 @@ public static partial class InstanceOwnerTests
         {
             for (var n = 0; n < clocks.Length; n++) clocks[n].TestUtcNow = saved[n];
         }
+    }
+
+    // Cancellation, return and rechecks change waits of several instances at once.
+    // No interleaving may deadlock or leave the next wait asleep.
+    private static async Task VerifyWaitWritersAsync(IWorkflowEventStore left, IWorkflowEventStore right,
+        DbConnection database, string prefix, CancellationToken token)
+    {
+        const int rounds = 4;
+        const string partition = "ledger";
+        IWorkflowEventStore[] stores = [left, right];
+        var turn = 0;
+        var started = new System.Collections.Concurrent.ConcurrentBag<Member>();
+        IWorkflowEventStore Next() => stores[Interlocked.Increment(ref turn) % stores.Length];
+
+        OrdinaryPolicy Policy(string name, string[] classes, string? @class) =>
+            new(name, 1, null, TimeSpan.Zero, false, @class, null, "v1")
+            {
+                QueueClasses = string.Join(',', classes.Select(x => Convert.ToHexString(OrdinaryWait.ClassKey(x))))
+            };
+
+        async Task<Member> StartAsync()
+        {
+            var id = InstanceId.Parse(Guid.NewGuid().ToString());
+            var member = new Member(id, Assert.IsType<ExecutionGrant>(await ((IInstanceAuthorityStore)Next()).UpdateAuthorityAsync(id.Value,
+                (row, time) => row.Take(Guid.NewGuid(), partition, time, InstanceControl.None), token)));
+            started.Add(member);
+            return member;
+        }
+
+        // The occurrence and the wait stay the same on a recheck, as they do in the driver.
+        async Task<Guid?> RequestAsync(Member member, OrdinaryPolicy policy, Guid? resumed = null)
+        {
+            var version = member.Version;
+            var dispatch = new PhysicalDispatch(Guid.NewGuid(), member.Grant, 0, policy.Name, 1, false);
+            var checkpoint = new CheckpointWrite(member.Id, new StreamVersion(version + 1),
+                "application/orcacore-certification", [1]);
+            var wait = resumed ?? dispatch.Id;
+            var appended = await Next().AppendAsync(new ProviderCommitBatch
+            {
+                StreamId = new(member.Id), ExpectedVersion = new StreamVersion(version), Owner = member.Grant,
+                Events = [new WorkflowStartedEvent
+                {
+                    EventId = EventId.Create(Guid.NewGuid().ToString("N")), InstanceId = member.Id,
+                    CommandId = CommandId.New(), CausationId = CausationId.New(), OccurredAt = DateTimeOffset.UnixEpoch,
+                    DefinitionId = DefinitionId.New(), DefinitionVersion = DefinitionVersion.Initial
+                }],
+                OwnerCurrentAttempts = new Dictionary<string, AttemptPosition> { [policy.Name] = new(0, 1, null) },
+                Ordinary = new OrdinaryAdmission(policy, partition, "branch/" + policy.Name, "save", dispatch),
+                Parking = new OrdinaryParking(wait, checkpoint, new Dictionary<string, AttemptPosition>(), false),
+                WaitIds = member.Waits.Where(x => x != wait).ToArray(),
+                Checkpoint = checkpoint
+            }, token);
+            Assert.True(appended.IsSuccess, appended.IsSuccess ? null : appended.Error.ToString());
+            member.Version++;
+            if (appended.Value.Parked is not { } parked)
+            {
+                member.Dispatch = dispatch;
+                return null;
+            }
+            if (resumed is null) member.Waits.Add(parked.Id);
+            return parked.Id;
+        }
+
+        async Task<Guid> ParkAsync(Member member, OrdinaryPolicy policy) =>
+            Assert.IsType<Guid>(await RequestAsync(member, policy));
+
+        async Task<Member> HoldAsync(OrdinaryPolicy policy)
+        {
+            var holder = await StartAsync();
+            Assert.Null(await RequestAsync(holder, policy));
+            return holder;
+        }
+
+        async Task CancelAsync(Member member) =>
+            Assert.NotNull(await ((IInstanceAuthorityStore)Next()).UpdateAuthorityAsync(member.Id.Value,
+                (row, time) => row.Take(Guid.NewGuid(), partition, time, InstanceControl.Cancellation), token));
+
+        async Task ReturnAsync(Member member) =>
+            Assert.True(await ((IInstanceAuthorityStore)Next()).UpdateAuthorityAsync(member.Id.Value,
+                (row, time) => row.RecordReturn(member.Dispatch!, time), token));
+
+        async Task ScanAsync()
+        {
+            for (var n = 0; n < 4; n++)
+                await ((IInstanceAuthorityStore)Next()).DiscoverExpiredAsync(50, token);
+        }
+
+        async Task RunAsync(string scenario, IEnumerable<Func<Task>> writers)
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var running = writers.Append(ScanAsync).Append(ScanAsync).Select(async write =>
+            {
+                await gate.Task;
+                try { await write(); return null; }
+                catch (DbException error) { return error.Message; }
+            }).ToArray();
+            gate.SetResult();
+            var errors = (await Task.WhenAll(running)).OfType<string>().ToArray();
+            Assert.True(errors.Length == 0, $"{scenario}: {string.Join(" | ", errors)}");
+        }
+
+        async Task<bool> DueAsync(Guid wait)
+        {
+            await using var query = database.CreateCommand();
+            query.CommandText = $"select due_at from {prefix}orcacore_ordinary_waits where wait_id='{wait:D}'";
+            var due = await query.ExecuteScalarAsync(token);
+            Assert.NotNull(due);
+            var at = due is DateTime utc ? new DateTimeOffset(utc, TimeSpan.Zero) : (DateTimeOffset)due;
+            return at <= await ((IInstanceAuthorityStore)left).UtcNowAsync(token);
+        }
+
+        for (var round = 0; round < rounds; round++)
+        {
+            string Name(string scenario) => string.Create(CultureInfo.InvariantCulture, $"{scenario}-{round}-{Guid.NewGuid():N}");
+
+            // One class: every removed wait is the head another writer wants to wake.
+            var one = Policy(Name("one"), [""], "");
+            var holder = await HoldAsync(one);
+            var members = new List<Member>();
+            for (var n = 0; n < 6; n++) members.Add(await StartAsync());
+            foreach (var member in members) await ParkAsync(member, one);
+            var survivor = await ParkAsync(await StartAsync(), one);
+            Assert.False(await DueAsync(survivor), "The survivor was due before any writer ran.");
+            await RunAsync("one class with a return",
+                members.Select(member => (Func<Task>)(() => CancelAsync(member))).Append(() => ReturnAsync(holder)));
+            Assert.True(await DueAsync(survivor), "one class with a return: lost wake");
+
+            // Several classes: writers wake a set of heads, not only their own.
+            string[] classes = ["a", "b", "c"];
+            var name = Name("many");
+            var many = classes.ToDictionary(x => x, x => Policy(name, classes, x));
+            await HoldAsync(many["a"]);
+            members.Clear();
+            var survivors = new List<Guid>();
+            foreach (var key in classes)
+            {
+                for (var n = 0; n < 2; n++)
+                {
+                    var member = await StartAsync();
+                    await ParkAsync(member, many[key]);
+                    members.Add(member);
+                }
+                survivors.Add(await ParkAsync(await StartAsync(), many[key]));
+            }
+            await RunAsync("several classes", members.Select(member => (Func<Task>)(() => CancelAsync(member))));
+            foreach (var wait in survivors) Assert.True(await DueAsync(wait), "several classes: lost wake");
+
+            // Two resources taken in opposite order by instances waiting on both.
+            OrdinaryPolicy first = Policy(Name("first"), [""], ""), second = Policy(Name("second"), [""], "");
+            await HoldAsync(first);
+            await HoldAsync(second);
+            members.Clear();
+            for (var n = 0; n < 6; n++)
+            {
+                var member = await StartAsync();
+                await ParkAsync(member, n % 2 == 0 ? first : second);
+                await ParkAsync(member, n % 2 == 0 ? second : first);
+                members.Add(member);
+            }
+            survivors = [await ParkAsync(await StartAsync(), first), await ParkAsync(await StartAsync(), second)];
+            await RunAsync("two resources", members.Select(member => (Func<Task>)(() => CancelAsync(member))));
+            foreach (var wait in survivors) Assert.True(await DueAsync(wait), "two resources: lost wake");
+
+            // Unrelated resources share a table, never a decision.
+            members.Clear();
+            survivors.Clear();
+            for (var n = 0; n < 6; n++)
+            {
+                var own = Policy(Name("own"), [""], "");
+                await HoldAsync(own);
+                var member = await StartAsync();
+                await ParkAsync(member, own);
+                members.Add(member);
+                survivors.Add(await ParkAsync(await StartAsync(), own));
+            }
+            await RunAsync("unrelated resources", members.Select(member => (Func<Task>)(() => CancelAsync(member))));
+            foreach (var wait in survivors) Assert.True(await DueAsync(wait), "unrelated resources: lost wake");
+
+            // A recheck can commit its own later due time after reading a removed
+            // predecessor. Its bounded recovery time covers that, so only progress is
+            // required here.
+            var again = Policy(Name("again"), [""], "");
+            await HoldAsync(again);
+            members.Clear();
+            for (var n = 0; n < 6; n++)
+            {
+                var member = await StartAsync();
+                await ParkAsync(member, again);
+                members.Add(member);
+            }
+            await RunAsync("cancel with recheck", members.Select((member, n) => (Func<Task>)(() =>
+                n % 2 == 0 ? CancelAsync(member) : RequestAsync(member, again, member.Waits[0]))));
+        }
+
+        // Leave no due wait behind. It would take a place in the pages later cases read.
+        foreach (var member in started)
+            await ((IInstanceAuthorityStore)left).UpdateAuthorityAsync(member.Id.Value,
+                (row, time) => row.Take(Guid.NewGuid(), partition, time, InstanceControl.Cancellation), token);
+        await using var remaining = database.CreateCommand();
+        remaining.CommandText = $"select count(*) from {prefix}orcacore_ordinary_waits w where w.instance_id in " +
+            $"({string.Join(',', started.Select(x => $"'{x.Id.Value:D}'"))})";
+        Assert.Equal(0, Convert.ToInt32(await remaining.ExecuteScalarAsync(token), CultureInfo.InvariantCulture));
+    }
+
+    private sealed class Member(InstanceId id, ExecutionGrant grant)
+    {
+        internal InstanceId Id { get; } = id;
+        internal ExecutionGrant Grant { get; } = grant;
+        internal long Version { get; set; }
+        internal List<Guid> Waits { get; } = [];
+        internal PhysicalDispatch? Dispatch { get; set; }
+    }
+}
+
+
+// The two recovery scans a worker runs, over one executable instance.
+public static class RecoveryScanProbe
+{
+    public static async Task<IReadOnlyList<Func<Task<IReadOnlyList<Guid>>>>> PrepareAsync(IServiceProvider services,
+        Guid instance, CancellationToken token)
+    {
+        var store = services.GetRequiredService<IWorkflowEventStore>();
+        var worker = GroupedContinuationProbe.Request(services, "plan", 1, 0, 1, 1).Capabilities!;
+        var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(store);
+        var selection = Assert.IsAssignableFrom<IWorkerRecoverySelection>(store);
+        Assert.NotNull(await authority.UpdateAuthorityAsync(instance,
+            (row, _) => row.Activation = new WorkerActivation("plan", "plan", []), token));
+        return
+        [
+            async () => await authority.DiscoverExpiredAsync(10, token),
+            async () => await selection.DiscoverEligibleAsync(worker, 10, token)
+        ];
     }
 }

@@ -73,7 +73,10 @@ internal sealed partial class RelationalInstanceAuthority(
         await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
         var now = await TimeAsync(connection, transaction, token).ConfigureAwait(false);
         await ReconcileDueAsync(connection, transaction, now, after, limit, token).ConfigureAwait(false);
-        var due = $"(a.recover_at <= @now or exists (select 1 from {waits} w where w.instance_id=a.instance_id and w.due_at<=@now))";
+        // A writer holding one of these waits also holds its authority or will change
+        // it next. Waiting for it here while the authority is read can deadlock.
+        var skip = postgres ? "" : " with (readpast,readcommittedlock)";
+        var due = $"(a.recover_at <= @now or exists (select 1 from {waits} w{skip} where w.instance_id=a.instance_id and w.due_at<=@now))";
         var query = postgres
             ? $"select instance_id from {table} a where {due} and instance_id > @after " +
               "order by instance_id limit @limit for update skip locked"

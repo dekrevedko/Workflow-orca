@@ -123,7 +123,13 @@ internal sealed partial class RelationalInstanceAuthority
         var next = locked.After ?? throw new InvalidOperationException("No confirmed ordinary admission.");
         next.Commit(batch, locked.Before, locked.Owners);
         if (batch.Parked is { } wait)
+        {
+            // The owner can also release other resources when it is saved below.
+            var owner = locked.Owners[batch.StreamId.InstanceId.Value];
+            await LockQueuesAsync(connection, transaction,
+                (owner.ReleasedResources ?? []).Append(wait.Request), token).ConfigureAwait(false);
             await SaveWaitAsync(connection, transaction, batch.StreamId.InstanceId.Value, wait, token).ConfigureAwait(false);
+        }
         foreach (var (id, witness) in locked.Owners)
         {
             if (id == batch.StreamId.InstanceId.Value) continue;

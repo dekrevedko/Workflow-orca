@@ -7,7 +7,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 PREFIX = HERE.relative_to(ROOT)
-SUCCESSOR_SHA256 = "4f123b22882ba69f6ac79ff55190e65a772452895bdeb862cfb0fbb56bd79012"
+SUCCESSOR_SHA256 = "a98bef226d6286d9ae97fc9f08a368002c0c8793fb38b8a88efc628c9597e051"
 
 
 def checked(path, expected):

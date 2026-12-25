@@ -40,7 +40,7 @@
     {
       "id": "OrcaCore.Provider.Abstractions",
       "project": "src/OrcaCore.Provider.Abstractions/OrcaCore.Provider.Abstractions.csproj",
-      "sourceSha256": "245c3a17c8ca01758f5a47076a2e45f352f9daadcf481619894cd6156d320e97"
+      "sourceSha256": "e1f7a37f84ed03cd74fb387ba01c47dd88b19d977bc912d280b8a8fc4f2bc8e9"
     },
     {
       "id": "OrcaCore.Providers.InMemory",
@@ -55,7 +55,7 @@
     {
       "id": "OrcaCore.Providers.SqlServer",
       "project": "src/OrcaCore.Providers.SqlServer/OrcaCore.Providers.SqlServer.csproj",
-      "sourceSha256": "71736e8dd489750663f50b73813f7889e1912ef8336fc789f64bd6f1269c5ae3"
+      "sourceSha256": "664f6b56b2eaa61e84b9e703896be2d8c076f734460441d2c08dbbbe23a7a3ac"
     },
     {
       "id": "OrcaCore.Runtime.Protocol",

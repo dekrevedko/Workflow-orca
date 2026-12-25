@@ -611,6 +611,7 @@ public static partial class InstanceOwnerTests
         if (database is not null) await database.OpenAsync(token);
         await VerifyRateWaitAsync(left, right, token);
         await VerifyParkingAsync(left, right, database, prefix, token);
+        if (database is not null) await VerifyWaitWritersAsync(left, right, database, prefix, token);
         var now = DateTimeOffset.UnixEpoch.AddYears(55);
         var clocks = new[] { left, right }.Distinct().Select(x => ((IFencedTimerScheduler)x).InstanceAuthorityClock).ToArray();
         var saved = clocks.Select(c => c.TestUtcNow).ToArray();
