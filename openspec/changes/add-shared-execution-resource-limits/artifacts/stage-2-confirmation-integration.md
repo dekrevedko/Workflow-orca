@@ -35,6 +35,30 @@ It cannot identify the historical interleaving. The protected business
 workloads use PostgreSQL. Provider confirmation checks on SQL Server do
 not provide SQL Server business workload qualification.
 
+## Verification of the integration
+
+The Release build passed without warnings. OpenSpec 2.4.0 passed all 67
+items in strict mode. All 330 infrastructure checks passed on the rerun
+with the twelve-package feed. The acceptance ledger passed 21 tests, the
+local resource suite passed ten and all three #126 isolation cases passed.
+
+The six ordinary provider checks covered atomic dispatch, bank replay and
+contention on both stores. Each contention run completed 64 postings with
+72 entries, eight rollbacks, peak four, no duplicate submissions and no
+remaining waits. PostgreSQL charged 72 starts. SQL Server charged 73 with
+one authorization withdrawn before entry. These runs do not establish the
+cause of the [earlier second entry](second-entry-investigation.md).
+
+The clean R06 runtime run targets merge `3f261aaf` (tree
+`88ebbb6d19564e540fb1deb127e5d6f10e9eaa76`). It passed ten cases per
+provider and six database process schedules. Each database had two actual winner
+process kills and one run where the winner remained alive. The nine protocol cases per
+provider overlap the earlier results. The two owner contention cases per
+provider were run separately. A targeted mutation of both accepted receipt
+paths to publish the losing caller ID failed at
+`R06.WinnerReceiptOwnsTombstone`. The original and restored InMemory
+`PartialConfirmerRace` both passed. This was a single mutation control.
+
 ## Reproduction
 
 Use .NET 10, Docker and OpenSpec 2.4.0. Run the R06 command from a clean
