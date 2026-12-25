@@ -50,6 +50,8 @@ public sealed class DurableLifecycleFacadeTests
             TestContext.Current.CancellationToken);
 
         var observed = await instance.GetSnapshotAsync(TestContext.Current.CancellationToken);
+        var terminal = instance.WaitForTerminalAsync(TestContext.Current.CancellationToken).AsTask();
+        var stillPending = !terminal.IsCompleted;
         var repeated = await instance.RequestCancellationAsync(TestContext.Current.CancellationToken)
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
@@ -67,6 +69,10 @@ public sealed class DurableLifecycleFacadeTests
 
         observed.Status.Should().Be(WorkflowInstanceStatus.CancellationRequested);
         repeated.Should().Be(WorkflowCancellationRequestStatus.AlreadyRequested);
+        Assert.True(stillPending);
+        var cancelled = await terminal.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(WorkflowInstanceStatus.Cancelled, cancelled.Status);
+        Assert.Equivalent(await instance.GetSnapshotAsync(TestContext.Current.CancellationToken), cancelled, strict: true);
         (await instance.GetSnapshotAsync(TestContext.Current.CancellationToken))
             .Status.Should().Be(WorkflowInstanceStatus.Cancelled);
         (await instance.RequestCancellationAsync(TestContext.Current.CancellationToken))

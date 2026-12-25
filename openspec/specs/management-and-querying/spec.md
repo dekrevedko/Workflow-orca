@@ -997,3 +997,68 @@ The Durable host SHALL use `OperationalSweepInterval` for its periodic operation
 #### Scenario: An explicit statistics request supplies a different threshold
 - **WHEN** an operator provides a valid threshold in a direct statistics request
 - **THEN** the explicit value SHALL govern that request without changing later hosted sweeps
+
+### Requirement: Durable workflow termination is passively observable
+
+A Durable terminal wait SHALL return the detached committed snapshot of the bound instance only at Completed, Failed, TimedOut, Cancelled or Terminated. It SHALL observe without acquiring execution authority, driving work, sending commands, acknowledging deliveries, extending retention or waiting for physical cleanup.
+
+#### Scenario: A worker wins the first activation
+
+- **WHEN** a start returns a handle while another activation owns execution or a control call acknowledges CancellationRequested
+- **THEN** Pending, Running, Waiting and CancellationRequested remain nonterminal and the observer waits for a committed terminal snapshot even when no output is defined
+
+#### Scenario: Terminal publication races the first read
+
+- **WHEN** the instance finishes before subscription, during the first read or between that read and suspension
+- **THEN** the wait subscribes before the first authoritative read, covers the race by rechecking and returns the terminal snapshot including its original binding, outcome and failure details as applicable
+
+#### Scenario: No local hint is available
+
+- **WHEN** a remote worker commits or a hint is missed, duplicated or stale
+- **THEN** each pending authoritative read schedules the next read within one second of completion subject to provider and scheduler availability, with earlier reads permitted for matching hints
+- **AND** each wait serializes reads, coalesces signals and never treats a hint as proof or performs catch-up bursts
+
+#### Scenario: A caller cancels while another remains
+
+- **WHEN** one caller cancels, the observing host stops or the owning service provider is disposed
+- **THEN** each affected wait signals cancellation to its outstanding read, schedules no more reads and releases its subscription and timers when that read returns, even if the provider delays cancellation
+- **AND** caller cancellation affects only that caller and preserves the caller token, with no effect on workflow execution or other observers
+
+#### Scenario: A terminal read races cancellation
+
+- **WHEN** the wait checks cancellation after an authoritative read and before choosing its result
+- **THEN** cancellation already observed wins over that snapshot, and a selected terminal result survives later caller cancellation
+
+#### Scenario: Observation cannot read its instance
+
+- **WHEN** the projection is missing on any read or another query fails
+- **THEN** the wait releases its resources, reports WorkflowInstanceNotFoundException for the missing projection and propagates other query failures without manufacturing terminal state or silently retrying
+
+### Requirement: Trusted confirmation reports the committed provider outcome during owner contention
+
+For InMemory, PostgreSQL and SQL Server, the Durable recovery service SHALL preserve the existing stop confirmation result precedence and at-most-once capacity release. A call that wins a verified release SHALL return `Released` when only workflow publication is blocked by an execution owner and durable recovery is established. An eligible replay SHALL return `AlreadyConfirmed` even before publication. Confirmation SHALL confer no execution authority.
+
+#### Scenario: A live worker holds the grant after suspension
+
+- **WHEN** the worker has committed quarantine and still holds the execution grant while a trusted caller releases the original complete ticket group
+- **THEN** the winning call returns `Released` before the worker yields and the pool reflects exactly one release
+- **AND** the workflow checkpoint may still report quarantine while repair is pending
+- **AND** Owner contention alone SHALL NOT exhaust the workflow version retry budget, trigger a second release or require the owner to yield before either call returns.
+
+#### Scenario: Two callers observe the same accepted confirmation
+
+- **WHEN** another eligible request uses the same or a fresh unused ID for that token while publication is pending
+- **THEN** it returns `AlreadyConfirmed` without rebinding the winning ID, releasing another ticket or advancing dependent work
+- **AND** an ID already accepted for another token instead returns `ConfirmationConflict`
+
+#### Scenario: Uncertain acknowledgement followed by replay
+
+- **WHEN** cancellation, timeout or connection loss interrupts the reply after the provider commits
+- **THEN** the committed release and repair duty survive and retrying the same ID and token returns `AlreadyConfirmed` from accepted evidence
+- **AND** a caller lacking proof of acceptance cannot infer success from elapsed time, an idle pool, a busy owner or a failed read
+
+#### Scenario: Confirmation has no qualifying commit
+
+- **WHEN** an unused ID targets a live lexical obligation, a normally released token or a missing token
+- **THEN** live ownership returns `NotConfirmable` and normal release or absence returns `TokenNotFound` under the existing precedence
+- **AND** an unaccepted request never creates a confirmation receipt or an owner repair duty

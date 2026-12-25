@@ -51,6 +51,22 @@ An item awaiting a close retains its own slot. Other runnable items can finish. 
 
 The existing resource sweep updates `orca.resource_pool.settlement.pending` and `.oldest`. Inspect `.checks`, `.duration` and `.age` for outcomes, check latency and duty age. The shared prefix is `orca.resource_pool.settlement`. A physical invocation and an unresolved effect can coexist. Do not sum those categories to estimate reserved units. Keep instance identifiers out of metric dimensions.
 
+## Confirm a stop and observe repair
+
+Save the protection token and confirmation ID together before the first call. After establishing that every operation under that token has stopped or is fenced, call the trusted recovery service. A timeout, cancellation or lost connection can interrupt the reply after the database has committed. Retry with the same pair to learn the outcome.
+
+| Result | Meaning and action |
+|---|---|
+| `Released` | This call released the original reservation. A waiter may already hold the replacement tickets. |
+| `AlreadyConfirmed` | An earlier call won. Keep its recorded ID. Replaying with another unused ID does not bind that ID. |
+| `ConfirmationConflict` | The ID belongs to another token. Check the original request record before proceeding. |
+| `NotConfirmable` | A live lexical scope still owns the grant. Wait for a valid lifecycle transition. |
+| `TokenNotFound` | No eligible token was found. Check identity, ordinary release and retention before drawing conclusions about capacity. |
+
+The provider records the accepted confirmation, releases the ticket group, promotes eligible waiters and records pending repair in one transaction. The workflow owner updates the checkpoint separately. During that interval a successful caller may still see `Quarantined` in diagnostics. A later owner can finish the update without replaying the release, changing the workflow's terminal outcome or touching the successor's tickets.
+
+If a host dies before acceptance, recovery retains the quarantine and capacity until a trusted caller confirms. After acceptance, an eligible PostgreSQL or SQL Server worker can recover from the shared store without another call. InMemory needs the same surviving backing store. A process restart that loses that store also loses its evidence.
+
 ## Cut over to writer protocol 2
 
 This change requires **a fresh, compatible store**. Drain the previous cohort, reconcile outstanding effects and capacity, isolate every old writer including callback and maintenance hosts, and keep a tested backup. Start one compatible cohort on the new store. PostgreSQL is the production storage target. SQL Server remains experimental. InMemory covers one shared development store.

@@ -6,6 +6,7 @@ using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Providers.PostgreSql;
+using OrcaCore.TestSupport;
 using Testcontainers.PostgreSql;
 
 namespace OrcaCore.Integration.Tests.CurrentSurface;
@@ -149,11 +150,17 @@ public sealed class ColdRecoveryTests
         await first.StartAsync(ct);
         var started = (await Handle(first, flow).StartOrGetAsync(40, StartIdempotencyKey.Create("shared"), ct)).GetHandleOrThrow();
         var id = started.InstanceId;
+        // A worker can own the first visit. Observe the intended wait before stopping or racing hosts.
+        var snapshot = await DurableObservation.ReadUntilAsync(started,
+            s => s.Status == WorkflowInstanceStatus.Waiting &&
+                 s.ActiveWaits.Any(w => signal.Equals(w.EventContract) && key.Equals(w.CorrelationId)), ct);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, snapshot.Status);
+        var active = Assert.Single(snapshot.ActiveWaits);
         var original = first.Services.GetRequiredService<IWorkflowEventStore>();
         var history = await original.LoadTailAsync(new(id), StreamVersion.Empty, ct);
         var registration = Assert.Single(history.OfType<WorkflowWaitRegisteredEvent>());
         Assert.Equal(WaitMode.Cold, registration.Mode);
-        Assert.Single((await started.GetSnapshotAsync(ct)).ActiveWaits);
+        Assert.Equal(registration.WaitId, active.WaitId);
         if (replace) await first.StopAsync(ct);
         using var second = Worker(db, flow);
         await second.StartAsync(ct);

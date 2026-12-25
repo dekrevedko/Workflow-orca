@@ -105,17 +105,9 @@ public sealed class PostgreSqlEnvelopeLimitTests
                         await typed.StartOrGetAsync(1, key, ct));
                 await Assert.ThrowsAsync<NotSupportedException>(() => instance.WaitForSettlementAsync(ct).AsTask());
                 Assert.Equal(WorkflowCancellationRequestStatus.Requested, await instance.RequestCancellationAsync(ct));
-                // The replacement pump can own the turn that publishes the terminal event.
-                snapshot = await instance.GetSnapshotAsync(ct);
-                var observed = snapshot.Status;
-                while (snapshot.Status == WorkflowInstanceStatus.CancellationRequested)
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, ct);
-                    snapshot = await instance.GetSnapshotAsync(ct);
-                }
-                Assert.Equal(WorkflowInstanceStatus.Cancelled, snapshot.Status);
-                Assert.NotNull(snapshot.CompletedAt);
-                TestContext.Current.TestOutputHelper?.WriteLine($"Boundary {i}: {observed} -> {snapshot.Status}");
+                var terminal = await DurableObservation.ReadTerminalAsync(instance, ct);
+                Assert.Equal(WorkflowInstanceStatus.Cancelled, terminal.Status);
+                Assert.NotNull(terminal.CompletedAt);
                 var history = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, ct);
                 Assert.Single(history.OfType<WorkflowCancellationRequestedEvent>());
                 Assert.Equal(WorkflowInstanceStatus.Cancelled, Assert.Single(history.OfType<WorkflowTerminalEvent>()).Status);

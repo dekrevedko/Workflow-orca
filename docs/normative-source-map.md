@@ -297,6 +297,26 @@ The [change](../openspec/changes/isolate-workflow-storage-contention/proposal.md
 | `quality-and-verification` | AC-697 | [PR-088 and PR-089](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | PostgreSQL workflow optimizations qualify native plans against real decisions | [Tasks](../openspec/changes/optimize-postgresql-workflow-storage/tasks.md) 2.1 through 4.3, real PostgreSQL |
 | `quality-and-verification` | AC-698 | [PR-088 and PR-089, plus PR-090](specs/10-provider-model-and-extensibility.md#pr-088-independent-workflow-storage) and AC-693 through AC-696 as applicable | SQL Server workflow optimizations qualify protected operations under contention | [Tasks](../openspec/changes/optimize-sqlserver-workflow-storage/tasks.md) 2.1 through 5.1, real SQL Server |
 
+## Durable terminal observation
+
+The [observation amendment](../openspec/changes/observe-durable-workflow-state/artifacts/contracts.md) adds two requirements. Existing output, settlement and DAG contracts remain in force.
+
+| Requirement | Capability | Numbered owners | Acceptance |
+|---|---|---|---|
+| Workflow handles expose durable terminal snapshots independently of output | developer-facing-surface | PR-091, both document 17 declarations | AC-699, AC-700 |
+| Durable workflow termination is passively observable | management-and-querying | MG-085 | AC-699, AC-700 |
+
+## Durable lease confirmation
+
+The [confirmation amendment](../openspec/changes/serialize-lease-confirmation-outcomes/artifacts/contracts.md) distinguishes provider acceptance and owner-fenced workflow publication.
+
+| Requirement | Capability | Numbered owners | Acceptance |
+|---|---|---|---|
+| Pending confirmation repair survives owner contention and transfer | durable-persistence-and-outbox | DU-089, PR-092 | AC-707, AC-708 |
+| Trusted confirmation reports the committed provider outcome during owner contention | management-and-querying | MG-086 | AC-707, AC-708 |
+
+Document 15 retains its existing reconciliation diagnostics. No new telemetry dimension or management result is introduced.
+
 ## Ordinary execution resources
 
-[AC-699 through AC-704](specs/12-acceptance-criteria.md#ordinary-execution-resources) map the six canonical capabilities to [numbered sources, activation and measurement gates](../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-contract.md). Existing throttles, transient pools and protected execution retain separate contracts.
+[AC-701 through AC-706](specs/12-acceptance-criteria.md#ordinary-execution-resources) map the six canonical capabilities to [numbered sources, activation and measurement gates](../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-contract.md). Existing throttles, transient pools and protected execution retain separate contracts.

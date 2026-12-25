@@ -55,3 +55,7 @@ The [Stage 2.6 host and recovery record](artifacts/stage-26-host.md) adds mixed 
 - [ ] 7.3 Execute the per-provider endurance protocol, reconcile all outputs and queues, archive raw measurements, verify rollback and obtain independent release review. Recheck documentation, OpenSpec and all required solution gates.
 
 [Stage 2.7 live faults and contention](artifacts/stage-27-live.md) records the three successive worker partitions, reverse recovery, three-host ordinary postings and separate protected controls. This is partial evidence for 7.1 and 7.2. The complete matrix and release review remain open.
+
+[Integration with #145](artifacts/stage-2-confirmation-integration.md) records
+the combined confirmation races and original #77 workloads under tasks
+7.1 and 7.2. The separate ordinary entry investigation remains open.

@@ -988,11 +988,19 @@ Each assertion remains a source/package/native obligation, with both retention m
 
 - **AC-698** Compare the experimental SQL Server provider with each optimization under the same supported isolation, timeout and durability settings. Prove activation, identity, exclusion, lock failure, pooled session cleanup, clock, stale authority and commit reconciliation across blocked and cancelled operations and reopens. Compare driver trips, database work, log and lock waits, CPU, handle and output latency and final persisted settlement by placement, payload size and queue distribution. Include failed schedules and withhold candidates with unresolved timeouts, integrity errors or missed gain or regression criteria. Verify unchanged offline conversion and restore behavior.
 
+- **AC-699** Verify the exact inherited method, pre-cancellation and unsupported modes. Cover resultful and resultless Durable starts, replay and reopened handles, every nonterminal and terminal status, original binding, failure and outcome, and terminal observation without output decoding. Force both creating and worker visits, delayed registration, inline rejection, later committed failure and cancellation acknowledgement before finalization. Verify unchanged output, Ephemeral settlement and DAG wait behavior.
+- **AC-700** Exercise local and silent remote completion, cold restart, lost, duplicated, stale and concurrent hints, and the subscription and suspension races. Measure serialized reads and the one-second rescheduling bound with a controlled clock. Check missing projections, read faults, isolated cancellation, host stop, disposal, delayed provider cancellation and cleanup on every exit. Verify observation performs no workflow writes and never acquires execution authority. Include InMemory and real PostgreSQL and SQL Server against their supported configurations.
+
 ## Ordinary execution resources
 
-- **AC-699** workflow-authoring. Eight builders, exact defaults, same normalized identity, repeated occurrences, unchanged unbound fingerprints, illegal composition and trimming
-- **AC-700** developer-facing-surface. Immutable catalogs, sorted registration failures, no partial startup, policy fault and stale decision
-- **AC-701** runtime-resource-governance. Physical peak, slow class, independent hosts, rolling burst at the boundary, lanes, non-barging and cancellation
-- **AC-702** durable-persistence-and-outbox. Exact decision replay, lock order, no partial debit, recoverable wait and cleanup
-- **AC-703** durable-runtime. Freeze at irreversible stop, no protected release, bounded discovery after lost signals, ninth unrelated job progresses
-- **AC-704** quality-and-verification. Per-policy samples, independent #77 negative and verified-stop controls, provider measurements and release review
+- **AC-701** workflow-authoring. Eight builders, exact defaults, same normalized identity, repeated occurrences, unchanged unbound fingerprints, illegal composition and trimming
+- **AC-702** developer-facing-surface. Immutable catalogs, sorted registration failures, no partial startup, policy fault and stale decision
+- **AC-703** runtime-resource-governance. Physical peak, slow class, independent hosts, rolling burst at the boundary, lanes, non-barging and cancellation
+- **AC-704** durable-persistence-and-outbox. Exact decision replay, lock order, no partial debit, recoverable wait and cleanup
+- **AC-705** durable-runtime. Freeze at irreversible stop, no protected release, bounded discovery after lost signals, ninth unrelated job progresses
+- **AC-706** quality-and-verification. Per-policy samples, independent #77 negative and verified-stop controls, provider measurements and release review
+
+## Durable lease confirmation recovery
+
+- **AC-707** On each provider, hold the owner after quarantine through both confirming calls. Require `Released`, then `AlreadyConfirmed` before owner release. Race two IDs, two tokens, normal release and a lost response. Prove exactly one group release and original winner, no duplicate admission, correct MG-064 precedence and eventual fenced publication. Reject unverified acceptance and malformed ticket substitution. [MG-086, DU-089]
+- **AC-708** Interrupt before provider acceptance and verify that recovery retains quarantine and occupied capacity until trusted confirmation arrives. Recovery must never supply that confirmation. Exercise caller retry with the same ID and token. Interrupt after acceptance on both sides of the workflow checkpoint commit, change owner and advance the workflow version. Require eligible recovery without another confirmation, preserved terminal outcome, matching retained evidence, no premature purge and an unaffected successor. Exercise cancellation, timeout and repeated repair on all three stores within their durability boundaries. [DU-089, PR-092]

@@ -450,8 +450,8 @@ public sealed partial class RecoveryCrosswalkInfrastructureGuards
             accounting.GetProperty(pair.Key).GetInt32().Should().Be(pair.Value, pair.Key);
         }
 
-        expected["activeFiles"].Should().Be(641);
-        expected["activeDeclarations"].Should().Be(2051);
+        expected["activeFiles"].Should().Be(651);
+        expected["activeDeclarations"].Should().Be(2069);
         expected["maintenanceOnlyFiles"].Should().Be(8);
         expected["maintenanceOnlyDeclarations"].Should().Be(41);
         expected["compileExcludedFiles"].Should().Be(131);

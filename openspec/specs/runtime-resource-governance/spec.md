@@ -312,7 +312,7 @@ A resource SHALL support a positive concurrent limit and optional positive class
 - **AND** a returning failed body releases capacity before retry backoff without requiring a business outcome proof
 
 ### Requirement: Rolling start limits charge once per authorized entry
-An ordinary policy SHALL support a positive maximum of physical dispatch authorizations over a positive rolling interval, alone or with concurrency. The total window SHALL cover all classes. Per-lane windows SHALL require a fixed concurrent ceiling with one active grant per stable logical lane. Lane and total rate scopes SHALL be mutually exclusive. Local accounting SHALL use monotonic host time and reset on restart. Distributed accounting SHALL use monotonic provider decision time and survive worker loss.
+Ordinary policies SHALL support a positive cap on physical dispatch authorizations per positive rolling interval, alone or with concurrency. Total windows SHALL span all classes. Per-lane windows SHALL require a fixed concurrent ceiling and one active grant per stable logical lane. Lane and total scopes SHALL be mutually exclusive. Local counts SHALL use monotonic host time and reset on restart. Distributed counts SHALL use monotonic provider decision time and survive worker loss.
 
 #### Scenario: Exact rolling boundary
 - **WHEN** ten starts share the same timestamp under ten per minute

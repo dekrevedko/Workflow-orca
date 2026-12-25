@@ -26,7 +26,7 @@ public sealed class ExecutionResourceTests
     }
 
     [Fact]
-    [Trait("AC", "AC-699")]
+    [Trait("AC", "AC-701")]
     public void ExactDefaultCoalescesAndIllegalCompositionsFail()
     {
         var id = DefinitionId.New();
@@ -46,7 +46,7 @@ public sealed class ExecutionResourceTests
     }
 
     [Fact]
-    [Trait("AC", "AC-700")]
+    [Trait("AC", "AC-702")]
     public void CatalogRejectsAmbiguityAndPreflightReportsMissingBinding()
     {
         Assert.ThrowsAny<ArgumentException>(() => ExecutionResourceCatalog.Create(b => b.For(Db).OnThisHost().MaxStartsPerLane(2, Minute)));
@@ -102,7 +102,7 @@ public sealed class ExecutionResourceTests
     }
 
     [Fact]
-    [Trait("AC", "AC-701")]
+    [Trait("AC", "AC-703")]
     public async Task CombinedClassCeilingSkipsOnlyBlockedWorkAndPreservesQueueOrder()
     {
         var clock = new FakeTimeProvider();

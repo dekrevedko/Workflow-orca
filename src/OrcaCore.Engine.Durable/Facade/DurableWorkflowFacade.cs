@@ -63,7 +63,6 @@ internal sealed class DurableFacadeNotificationHub : IWorkflowRuntimeObserver, I
 
 internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefinitionRegistry
 {
-    private static readonly TimeSpan OutputRecheckInterval = TimeSpan.FromSeconds(1);
     private static readonly MethodInfo StartRuntimeMethod = typeof(DurableWorkflowRuntime)
         .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
         .Single(method =>
@@ -552,7 +551,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             token => GetSnapshotAsync(binding, token),
             (requestedType, token) => GetStateAsync(binding, requestedType, token),
             token => RequestCancellationAsync(binding, token),
-            token => TerminateAsync(binding, token));
+            token => TerminateAsync(binding, token),
+            token => WaitForTerminalAsync(binding, token));
 
     private WorkflowInstanceHandle<TOutput> CreateInstanceHandle<TOutput>(InstanceBinding binding) =>
         global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.InstanceHandle(
@@ -562,26 +562,37 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             token => RequestCancellationAsync(binding, token),
             token => TerminateAsync(binding, token),
             token => GetOutputAsync<TOutput>(binding, token),
-            token => WaitForOutputAsync<TOutput>(binding, token));
+            token => WaitForOutputAsync<TOutput>(binding, token),
+            token => WaitForTerminalAsync(binding, token));
 
     private async ValueTask<global::OrcaCore.WorkflowInstanceSnapshot> GetSnapshotAsync(
         InstanceBinding binding,
         CancellationToken cancellationToken)
     {
         var snapshot = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+        return await MaterializeSnapshotAsync(binding, snapshot, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<WorkflowInstanceSnapshot> MaterializeSnapshotAsync(
+        InstanceBinding binding, ProjectionSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var startedAt = await GetStartedAtAsync(binding, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
         CheckpointWrite? checkpoint = null;
         DurableExecutionEnvelopeV2? envelope = null;
         while (snapshot.ActiveWaits.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             checkpoint = await GetCheckpointAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             // A checkpoint may trail a projection after a non-checkpointing commit.
             // A newer checkpoint cannot describe the waits in the earlier projection.
             if (snapshot.StreamVersion is { } version && checkpoint.StreamVersion.Value <= version)
                 break;
 
             var current = await GetProjectionAsync(binding.InstanceId, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
             if (snapshot.StreamVersion is null && current.StreamVersion is null &&
                 current.Status == snapshot.Status && current.ActiveWaits.SequenceEqual(snapshot.ActiveWaits))
                 break; // Older projections have no revision. Verify the wait set around the read.
@@ -740,60 +751,6 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             await ReadFailureAsync(snapshot, cancellationToken).ConfigureAwait(false));
     }
 
-    private async ValueTask<TOutput> WaitForOutputAsync<TOutput>(
-        InstanceBinding binding,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, notifications.Stopping);
-        var token = lifetime.Token;
-        var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void OnCommitted(InstanceId instanceId)
-        {
-            if (instanceId.Equals(binding.InstanceId))
-            {
-                Volatile.Read(ref signal).TrySetResult();
-            }
-        }
-
-        notifications.InstanceCommitted += OnCommitted;
-        try
-        {
-            while (true)
-            {
-                token.ThrowIfCancellationRequested();
-                var output = await GetOutputAsync<TOutput>(binding, token).ConfigureAwait(false);
-                token.ThrowIfCancellationRequested();
-                switch (output)
-                {
-                    case WorkflowOutputResult<TOutput>.Available available:
-                        return available.Output;
-                    case WorkflowOutputResult<TOutput>.Unavailable unavailable:
-                        throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.OutputUnavailable(unavailable.Status, unavailable.Failure);
-                }
-
-                // A remote commit has no local hint. A one-shot timer and matching local
-                // hints share this signal so a slow read cannot accumulate refreshes.
-                using var timer = timeProvider.CreateTimer(
-                    static state => ((TaskCompletionSource)state!).TrySetResult(),
-                    signal, OutputRecheckInterval, Timeout.InfiniteTimeSpan);
-                await signal.Task.WaitAsync(token).ConfigureAwait(false);
-
-                // Publish the next signal before reading again. A hint that selected the
-                // previous signal is covered by the next authoritative read.
-                Interlocked.Exchange(ref signal, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-            }
-        }
-        catch (OperationCanceledException error) when (error.CancellationToken == token && cancellationToken.IsCancellationRequested)
-        {
-            throw new OperationCanceledException(error.Message, error, cancellationToken);
-        }
-        finally
-        {
-            notifications.InstanceCommitted -= OnCommitted;
-        }
-    }
-
     private async ValueTask<ProjectionSnapshot> GetProjectionAsync(
         InstanceId instanceId,
         CancellationToken cancellationToken)
@@ -908,6 +865,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
         // identify a failed item, preserve code punctuation and carry ordered causes.
         if (snapshot.Status == WorkflowInstanceStatus.Failed && snapshot.StreamVersion is { } version)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var checkpoint = await eventStore.LoadCheckpointAsync(snapshot.InstanceId, cancellationToken)
                 .ConfigureAwait(false);
             if (checkpoint.HasValue && checkpoint.Value.StreamVersion.Value == version &&

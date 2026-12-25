@@ -128,7 +128,31 @@ internal static class OpenSpec24History
 
     private static readonly Lazy<Dictionary<string, Amendment>> ExecutionResources = new(() =>
         ReadAmendments("execution-resources-canonical.json",
-            "e17e394768da59f3ab715334bd6e11d702bd61d84d7782b39bb526c102f43e62"));
+            "a546d75668d5f9743eab613f4c905cff5bb5e1b31b5ce881427a680274872fbe"));
+
+    private static readonly Lazy<Dictionary<string, Amendment>> DurableTerminal = new(() =>
+        ReadAmendments("durable-terminal-canonical.json",
+            "820f4c0bb983a569cd572e5a0caba52f1ad5a00219398243ba4c0a92776201f6"));
+
+    private static readonly Lazy<Dictionary<string, Amendment>> DurableTerminalGuidance = new(() =>
+        ReadAmendments("durable-terminal-guidance.json",
+            "83c2d8ef61fb2ea0f03d8a31a7f40703eb7f7fb79ba0c9506ea33a7e54212687"));
+
+    private static readonly Lazy<Dictionary<string, Amendment>> LeaseConfirmation = new(() =>
+        ReadAmendments("lease-confirmation-canonical.json",
+            "ff1f9476f091990ffb3de9e5703d34dcc7e79ded071b26af3ef83f64dbcdb3c7"));
+
+    internal static void VerifyLeaseConfirmation()
+    {
+        foreach (var path in LeaseConfirmation.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
+    internal static void VerifyDurableTerminal()
+    {
+        foreach (var path in DurableTerminal.Value.Keys.Union(DurableTerminalGuidance.Value.Keys))
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
 
     internal static void VerifyStorageIsolation()
     {
@@ -191,6 +215,9 @@ internal static class OpenSpec24History
     internal static string BeforeTypedEvents(string path, string live)
     {
         var reviewed = Revert(ExecutionResources.Value, path, live);
+        reviewed = Revert(LeaseConfirmation.Value, path, reviewed);
+        reviewed = Revert(DurableTerminalGuidance.Value, path, reviewed);
+        reviewed = Revert(DurableTerminal.Value, path, reviewed);
         reviewed = Revert(StorageScenarios.Value, path, reviewed);
         reviewed = Revert(ProviderOptimization.Value, path, reviewed);
         reviewed = Revert(StorageActivation.Value, path, reviewed);
@@ -209,7 +236,10 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
-        ExecutionResources.Value.ContainsKey(path) || StorageScenarios.Value.ContainsKey(path) ||
+        ExecutionResources.Value.ContainsKey(path) ||
+        LeaseConfirmation.Value.ContainsKey(path) ||
+        DurableTerminalGuidance.Value.ContainsKey(path) || DurableTerminal.Value.ContainsKey(path) ||
+        StorageScenarios.Value.ContainsKey(path) ||
         ProviderOptimization.Value.ContainsKey(path) ||
         StorageActivation.Value.ContainsKey(path) ||
         StorageIsolation.Value.ContainsKey(path) ||

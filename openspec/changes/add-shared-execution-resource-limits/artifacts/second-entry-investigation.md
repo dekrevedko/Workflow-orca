@@ -84,7 +84,7 @@ eight rollbacks and zero duplicate submissions but failed the peak assertion.
 Only three bodies overlapped. The original short transaction delays could
 expire before a fourth body started. The contention fixture now holds the
 first bodies at step entry until four have arrived, before opening any
-business connection. The wait times out after 30 seconds. The same peak,
+business connection. The wait observes step cancellation and the workload budget. The same peak,
 charge, transaction, worker participation and capacity assertions apply
 throughout all four waves. The initial hold changes elapsed time, so keep
 these results separate from the earlier timing observations.

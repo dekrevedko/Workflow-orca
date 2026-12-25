@@ -1515,6 +1515,14 @@ internal sealed record DurableCommandResult(
 {
     internal OrdinaryWait? Parked { get; init; }
     internal DurableLifecycleDisposition LifecycleDisposition { get; init; }
+    internal DurableCommandConflict Conflict { get; init; }
+}
+
+internal enum DurableCommandConflict
+{
+    Unspecified,
+    OwnerUnavailable,
+    OwnerRetired
 }
 
 internal enum DurableLifecycleDisposition

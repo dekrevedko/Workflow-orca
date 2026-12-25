@@ -60,6 +60,35 @@ To request workflow cancellation, call `RequestCancellationAsync` on the
 instance handle.
 [Workflow facade](../../src/OrcaCore.Abstractions/Facades/WorkflowFacadeContracts.cs)
 
+### Wait for a final status
+
+Use `WaitForTerminalAsync` on a Durable instance handle when the decision depends on how the workflow ended. It works with or without a typed output. The [invoice example](../../samples/OrcaCore.Examples/TerminalExample.cs) runs both a completed registration and a cancelled collection.
+
+```sh
+dotnet run --project samples/OrcaCore.Examples -- --terminal
+```
+
+Given an accepted start and a request token, limit the caller's wait independently of the workflow deadline.
+
+```csharp
+var instance = start.GetHandleOrThrow();
+using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+deadline.CancelAfter(TimeSpan.FromSeconds(30));
+var final = await instance.WaitForTerminalAsync(deadline.Token);
+Console.WriteLine($"{final.InstanceId} ended with {final.Status}");
+if (final.Failure is { } failure)
+    Console.WriteLine(failure.Code);
+```
+
+- Completed, Failed, TimedOut, Cancelled and Terminated all return snapshots. Use the status, outcome and failure to decide what to do next. Use `WaitForOutputAsync` separately for a typed result.
+- Cancelling the observation token raises `OperationCanceledException` and leaves the workflow running. To cancel the workflow, call `RequestCancellationAsync`. Acknowledgement can precede finalization. Observe with a live token until the actual outcome is known. A parked workflow can wait indefinitely.
+- A start can return before any wait registers. A creating visit may reject a duplicate inline, while a later worker records the failure on the instance. For a readiness check, inspect `(await instance.GetSnapshotAsync(token)).ActiveWaits` and match the expected contract, correlation ID and wait identity. A snapshot can miss a short-lived registration. A terminal wait does not observe intermediate transitions.
+- Local commits can wake the caller. For another host's commits, each pending observation schedules a new read within one second after its previous read finishes. Allow for scheduler and database latency. Reuse the returned snapshot to avoid another read. Large numbers of independent callers generate independent reads.
+- Stopping or disposing the observer cancels its waits. After restart, reopen through `await definition.GetInstanceAsync(instanceId, token)` with the compatible definition and wait again. Observation does not extend retention. A missing projection raises `WorkflowInstanceNotFoundException`. Other query failures propagate.
+- Terminal status describes committed workflow state. Physical cleanup and downstream delivery may still be pending. Ephemeral handles reject this method and retain `WaitForSettlementAsync`. DAG runs have their own terminal wait.
+
+### Replace a worker
+
 When replacing a worker on the same engine build, use the same store and
 schema. Install the compatible definition version and fingerprint with its
 step types before starting the replacement. The replacement resumes from

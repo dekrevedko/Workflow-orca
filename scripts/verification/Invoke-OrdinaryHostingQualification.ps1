@@ -28,13 +28,13 @@ if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}
 # expansion and new ordinary rows, keeping process-only cases excluded.
 $successorPath = Join-Path $repo 'verification/tla/durable-coverage/probes/D07/hosting-ownership-successor.json'
 $successorSha = Get-LfSha256 $successorPath
-if ($successorSha -cne '824b6d6d67000fc3073ccb7f904839f995bf80a587b5166591ab239fe0817429') {
+if ($successorSha -cne '24889c21c02565644ff5dc91bf8cf9582f6cdb339154f78d9a1adf8b58969386') {
     throw 'Unreviewed Hosting ownership projection.'
 }
 $successor = Get-Content $successorPath -Raw | ConvertFrom-Json
 if ($successor.schemaVersion -ne 1 -or $successor.predecessorSha256 -cne $predecessorSha -or
-    @($fixture.sourceInputs).Count -ne 65 -or @($successor.replacements).Count -ne 27 -or
-    @($successor.additions).Count -ne 11 -or @($successor.explicitAdditions).Count -ne 2) {
+    @($fixture.sourceInputs).Count -ne 65 -or @($successor.replacements).Count -ne 28 -or
+    @($successor.additions).Count -ne 12 -or @($successor.explicitAdditions).Count -ne 2) {
     throw 'Unknown Hosting source or explicit process inventory.'
 }
 $policy = $successor.hostPolicy
@@ -98,7 +98,12 @@ foreach ($group in $successor.explicitAdditions) {
         }
     }
 }
-if ($excludedRows.Count -ne 64 -or $excludedMethods.Count -ne 25 -or $all.Overlaps($excludedRows)) {
+foreach ($method in $successor.explicitFacts) {
+    if (!$excludedMethods.Add($method) -or !$excludedRows.Add($method)) {
+        throw "Duplicate explicit Hosting fact: $method"
+    }
+}
+if ($excludedRows.Count -ne 67 -or $excludedMethods.Count -ne 28 -or $all.Overlaps($excludedRows)) {
     throw 'Explicit Hosting cases must remain disjoint from the ordinary inventory.'
 }
 $filters=@($excludedMethods | ForEach-Object { 'FullyQualifiedName!='+$_ })

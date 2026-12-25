@@ -93,7 +93,7 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(),
             "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/execution-resource-api-amendments.json")));
-        Sha256(text).Should().Be("0164ac56d6f5b51350f5af9339d32f707e74f07a9a9800b4b31b82291c51ab83");
+        Sha256(text).Should().Be("62aea60f4de239f4347750037430fce4d2a6c1db2c3ab3f9c495bccb08fccf47");
         return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
     });
 
@@ -101,6 +101,12 @@ public sealed partial class OpenSpecCorpusGuards
     {
         if (ExecutionResourceApiAmendments.Value.TryGetValue(assembly, out var resources))
             current = RestoreApiPredecessor(assembly, current, resources);
+        // Remove only the inherited Durable terminal wait before verifying earlier API checkpoints.
+        if (assembly == "OrcaCore")
+            current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(
+                "d7a3d0f1c3ff516723ceb3d31bf2dea794c47a5cad3e6ef678468b3e780c5a23",
+                "47068afb981f01085c4ac1df6330b070d57e5524b20b17559fb1884409e1e6b2",
+                [new ApiLineEdit(1533, 1, [])]));
         // Restore the exact predecessor of the operating policy declarations before checking earlier snapshots.
         if (assembly == "OrcaCore.Durable.Hosting")
             current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(

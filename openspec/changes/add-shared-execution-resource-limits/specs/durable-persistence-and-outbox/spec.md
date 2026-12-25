@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Ordinary distributed admission commits with dispatch authorization
-The provider SHALL serialize the permit, start charge, exact attempt checkpoint, dispatch authority, control check and removal of the matching wait in one atomic decision. It SHALL bind a unique physical dispatch to a store incarnation, partition, resource and policy revision, instance generation, fiber occurrence, instruction, operation, ordinal and current owner fence. Authority SHALL be reconciled by exact identity after uncertainty. All business entry SHALL follow a confirmed current authorization. No provider transaction SHALL span user code.
+The provider SHALL atomically serialize permit, start charge, exact attempt checkpoint, dispatch authority, control check and matching wait removal. Each unique physical dispatch SHALL bind store incarnation, partition, resource, policy revision, instance generation, fiber occurrence, instruction, operation, ordinal and current owner fence. Uncertainty SHALL require exact identity reconciliation. User code SHALL require confirmed current authority and run outside provider transactions.
 
 #### Scenario: Concurrent last-slot contenders
 - **WHEN** two hosts race for the final slot and start allowance

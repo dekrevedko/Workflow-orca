@@ -21,7 +21,7 @@ namespace OrcaCore.ProviderCertification;
 public sealed class InMemoryInstanceOwnerTests
 {
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()
     {
         using var provider = InMemoryProviderPorts.Create();
@@ -91,7 +91,7 @@ public sealed class InMemoryInstanceOwnerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task InterruptedRenewalRequiresConfirmedRelease(bool commitBeforeBlock)
     {
         using var provider = InMemoryProviderPorts.Create();

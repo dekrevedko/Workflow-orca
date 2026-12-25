@@ -26,7 +26,7 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()
     {
         var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
@@ -36,7 +36,7 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     }
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DisposingOwnerDuringBlockedRenewalReleasesCleanly()
     {
         await using var database = new SqlConnection(container.ConnectionString);

@@ -78,14 +78,13 @@ and return on mismatch. The [second-entry investigation](second-entry-investigat
 adds transaction outcomes and exception types, and shows how to distinguish
 a retry from replay of the same attempt. The historical cause remains open.
 
-## Integration handoff
+## Integration with #145
 
-Keep the confirmation-outcomes PR independent and integrate its merged base
-before publication. PR #144 already uses AC-699 and AC-700 for Durable terminal
-observation. Reconcile the Stage 2 identifiers and all dependent inventories
-against the final combined ledger. The parallel proposal provisionally uses
-AC-707 and AC-708. No renumbering is performed here. The parallel investigation
-also reported that delaying the detached read across checkpoint versions 12
-and 14 reproduced the protected confirmation failure on `819ba150` and passed
-with the two source changes from `d0718e29`. Repeat that regression on the
-combined tree.
+The [combined checkpoint](combined-openspec-provenance-2026-12-24.md)
+preserves the terminal observation and lease confirmation identifiers.
+The [integration checks](stage-2-confirmation-integration.md) cover both
+sides of acceptance on the combined runtime. The parallel investigation
+also reported that delaying the detached read across checkpoint versions
+12 and 14 reproduced the protected confirmation failure on `819ba150`
+and passed with the two source changes from `d0718e29`. That controlled
+schedule is separate from the original uninstrumented workload.

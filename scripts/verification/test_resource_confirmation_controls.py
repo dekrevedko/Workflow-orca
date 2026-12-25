@@ -6,7 +6,7 @@ from pathlib import Path
 import argparse, json, subprocess
 from test_resource_settlement_controls import ROOT, sha, replace_once, run
 
-RUNTIME_SHA = '606a048703625da80d55632df4c4812c04204993760a924998677a4b39111932'
+RUNTIME_SHA = '5a5cf79e591fe900c8d94ec46892c3f2d0b2aa4f52d11325292b33588f783c40'
 RECOVERY = 'src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs'
 AUTHORITY = 'src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs'
 LIVE = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs'
@@ -49,8 +49,10 @@ def mutate(name, source):
         '        return CanCloseQuarantinedLease(target.InstanceId, target.Obligation, original, receipt);',
         '        original = receipt.ReleasedTickets.ToArray();\n        return CanCloseQuarantinedLease(target.InstanceId, target.Obligation, original, receipt);')
     if name == 'PublishLosingCallerId':
-        source = replace_once(source, 'retainedRelease.Value.ConfirmationId.Value,\n                        cancellationToken,', 'confirmationId.Value,\n                        cancellationToken,')
-        return replace_once(source, 'winner.Value.ConfirmationId.Value,\n                cancellationToken,', 'confirmationId.Value,\n                cancellationToken,')
+        for receipt in ('retainedRelease.Value', 'winner.Value'):
+            source = replace_once(source, f'PublishAcceptedAsync(target, {receipt},',
+                f'PublishAcceptedAsync(target, {receipt} with {{ ConfirmationId = confirmationId }},')
+        return source
     if name == 'BypassNativeExpectedW': return replace_once(source, 'if (actualVersion != batch.ExpectedVersion)',
         'if (actualVersion != batch.ExpectedVersion && !batch.Events.Any(row => row is WorkflowExecutionPositionChangedEvent))')
     if name == 'RetainPartialReleasedFacts': return replace_once(source,

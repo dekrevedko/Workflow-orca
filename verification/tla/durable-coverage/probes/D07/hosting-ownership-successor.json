@@ -136,6 +136,11 @@
       "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",
       "predecessorSha256": "f128a2c8bdfb89626d4ae9044dfe9796cd658628d83e9b67d1586c7afd6fec67",
       "sha256": "32d58a17649f00688064fe3585d28cff490fab70192a1cc1b5356d38ff92314d"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.ProcessRestart.cs",
+      "predecessorSha256": "a2282d946c4a442cdf56e1f583beab73a1c90b1cf20c6e1ed755a7d39d7457cb",
+      "sha256": "07ec2e44267836524efc4349c051c29ce8b646aa14552143f3d21a9b207e6796"
     }
   ],
   "additions": [
@@ -182,6 +187,10 @@
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Disposition.cs",
       "sha256": "710936a3a0f27b74ec29a2585867bd96a089eabe1a7f66956ed1b838193df4d6"
+    },
+    {
+      "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Autonomous.cs",
+      "sha256": "c46933d22924f661118e8ea1d12ea9c0e8172c408c750d63309d6abe50ca6e78"
     }
   ],
   "explicitAdditions": [
@@ -293,5 +302,10 @@
       "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.OutboxUsesItsOwnCycleAndACancellableTransientDelay(workflowEvents: True)",
       "OrcaCore.Hosting.Tests.HostedPolicyTimingTests.TimerSweepReachesTheProviderOnItsOwnCadence"
     ]
-  }
+  },
+  "explicitFacts": [
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.PostgreSqlAutonomousConfirmationRepair",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.SqlServerAutonomousConfirmationRepair",
+    "OrcaCore.Hosting.Tests.LeaseConfirmationRaceTests.AutonomousWorker"
+  ]
 }

@@ -13,7 +13,7 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 public sealed class SqlServerOwnerProcessTests(SqlServerContainerFixture database)
 {
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedResourceWorkerReadinessAndShutdown()
     {
         var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
@@ -22,17 +22,17 @@ public sealed class SqlServerOwnerProcessTests(SqlServerContainerFixture databas
     }
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedBankPartitions() =>
         await Bank().PartitionsAsync(TestContext.Current.CancellationToken);
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedBankReplayEvidence() =>
         await Bank().ReplayEvidenceAsync(TestContext.Current.CancellationToken);
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedBankContention() =>
         await Bank().ContentionAsync(TestContext.Current.CancellationToken);
 

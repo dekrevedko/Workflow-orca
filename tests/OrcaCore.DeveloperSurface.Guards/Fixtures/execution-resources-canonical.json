@@ -1,10 +1,10 @@
 {
   "docs/normative-source-map.md": {
-    "Current": "c0ccccfd2c89ffbc6fabe0e04fcc2f9eb16bc3f6cfbef1720838237f202a0021",
-    "Original": "8aa0142517d343164c2acf91c652283dea8208c6b0ac38c3a536ee45eee7b75e",
+    "Current": "a4322d022390901cada127b19b1aeae793fd485ba6e3b5f55e8f13e6e5475efc",
+    "Original": "01c760434ea4a24159d94503a87d97f6d90b4f38419cb1e79ef28439ec85d89f",
     "Edits": [
       {
-        "Start": 21172,
+        "Start": 22444,
         "Length": 388,
         "Previous": ""
       }
@@ -33,11 +33,11 @@
     ]
   },
   "docs/specs/06-requirements-durable-execution.md": {
-    "Current": "eb921419a80481786d07b0fe2d57ee5d529a07835f58e7fb9b159699a5099479",
-    "Original": "da23af2727c688f49a4b4db59cc8f78a54f4312589f4484d029f8655ec526fde",
+    "Current": "b940182a2b7f1b63d0c2b441ccd3a431f567d4ed56e67803c7736a43cda91bde",
+    "Original": "da0b6fd20e8068e8eb1c3cac0e21b30c309a6d32c5ab884683ad76bfcd63de1c",
     "Edits": [
       {
-        "Start": 33223,
+        "Start": 33926,
         "Length": 322,
         "Previous": ""
       }
@@ -55,22 +55,22 @@
     ]
   },
   "docs/specs/09-requirements-management-operations.md": {
-    "Current": "bcd16f54039fc258b7dcf536846fac14eebe9a5bb5099c1b4747e8c6c19b1a60",
-    "Original": "8eb99a5cfb98c8d10b4f717ff523c81ed791beacd8111450436649a4a4cc2c2e",
+    "Current": "162915a8f84a0fd0c2fe149504b9ad020ccacdf3730e6c574ac37753053bb519",
+    "Original": "938e7a616e3336be8f565dbb36aed9fde0b4ddc70f8c59fd47a8e3c3e590581c",
     "Edits": [
       {
-        "Start": 62199,
+        "Start": 65109,
         "Length": 335,
         "Previous": ""
       }
     ]
   },
   "docs/specs/10-provider-model-and-extensibility.md": {
-    "Current": "11ac14304f92a1174c54ca003b9c9dcfd5c14452b53cd7579a04b490dcb56d03",
-    "Original": "c3a9180d56b62043b48167d1b8e79463145d1bf45bca80d75e6f32e2633514ce",
+    "Current": "59e1e475c8362b86451b1109f807837bd832981867d6faaf1834efe8df452cee",
+    "Original": "9bea34b2fe18b8a5643d237f1e7ad5c6f9db1a966f2b7369936f98c097393814",
     "Edits": [
       {
-        "Start": 52804,
+        "Start": 54246,
         "Length": 357,
         "Previous": ""
       }
@@ -88,12 +88,12 @@
     ]
   },
   "docs/specs/12-acceptance-criteria.md": {
-    "Current": "bc6a627dfd5f4f5fc64bbc74575308a3545584dc52ed3baa0ff56ccbbba4e01d",
-    "Original": "4bcb84ea6a0738aaf95c2361a5fdd61d8baf1839864650002883aae352e7ab08",
+    "Current": "f1d239180d8f27db79bc85d867eb4988e7821457eaf0964e004d2aa0a5601296",
+    "Original": "90da393e67761722b72c6cffc860d2740d2d413152fde4f75964d63af4049bc9",
     "Edits": [
       {
-        "Start": 98295,
-        "Length": 938,
+        "Start": 99384,
+        "Length": 978,
         "Previous": ""
       }
     ]
@@ -121,8 +121,8 @@
     ]
   },
   "docs/specs/17-public-authoring-contract.cs": {
-    "Current": "1eb96842c62e5c9adecd96dc3e28687e982b2c04af7b7e4d971aa2c34b03f749",
-    "Original": "87dc6bdefffc2db7f3962ccb0db3e84e4383389aecf3bb8db7593e8b30c86b5a",
+    "Current": "5be5b477db7b278581142c9e1ddea9318e0fc59ce4ca0c4eab772811fc5dd9a5",
+    "Original": "671703b1af236e465b1ad6f97b1e4038f6de4873f73625dff0bb7c14936d25b9",
     "Edits": [
       {
         "Start": 33744,
@@ -167,11 +167,11 @@
     ]
   },
   "docs/specs/17-selected-mode-capability-matrix.md": {
-    "Current": "64b07b364ed07c0e065ca481b46421354107107897487e1ba24f81ca22b77c87",
-    "Original": "f9fc85ab1e6fa1132616aa45fe3b717fbf898e699de834aeed4cb88617460658",
+    "Current": "b3ad9bee6feb186cf3b82180d54b88f1d89299a5eedb7bd894e4cd855bcea6e5",
+    "Original": "0dbf1908f8d54d374b119ba0e30b4da77cf746a95946ed88d37142603472e192",
     "Edits": [
       {
-        "Start": 215831,
+        "Start": 216326,
         "Length": 714,
         "Previous": ""
       },
@@ -188,12 +188,12 @@
     ]
   },
   "openspec/specs/developer-facing-surface/spec.md": {
-    "Current": "ead32a17b7f7091f76f77d7216f3316e39bca7ccfbfc8dc6699a5cffa4786b39",
-    "Original": "c46438719dba26042a87a131bb04048489d40830f786d1dbb6bd4d0e5b5d3297",
+    "Current": "a1c8359e910375ef4045eda5aa7e2770dfc22d9cc0fedda15eb3ebcbe9856889",
+    "Original": "87c39383b56e8ffd8a7c7b8b6494ca3235019cf4de75377f057ee00021e65656",
     "Edits": [
       {
-        "Start": 93105,
-        "Length": 2930,
+        "Start": 95098,
+        "Length": 2902,
         "Previous": ""
       },
       {
@@ -204,12 +204,12 @@
     ]
   },
   "openspec/specs/durable-persistence-and-outbox/spec.md": {
-    "Current": "cd81ca6ba3a036a51b63a53716c698a1bad42315e55e726c93ec27b93df9a597",
-    "Original": "46c272c16d679a174550d7f662e07a2ab66dfd7005f7cff951bc51495cad55fd",
+    "Current": "2dde9b1798a81add1ee5d3478d467946d61065b7007ef7792a7b54b25bec0c60",
+    "Original": "3e0beee850fcaafd5eec714ebbf72726fdb4bea7562129f9aca995fd9b162df6",
     "Edits": [
       {
-        "Start": 73131,
-        "Length": 5196,
+        "Start": 76090,
+        "Length": 5133,
         "Previous": ""
       },
       {
@@ -252,12 +252,12 @@
     ]
   },
   "openspec/specs/runtime-resource-governance/spec.md": {
-    "Current": "b2d9135efc678f66cec362afc7281b32dc6e1586dca2e5effb80996e60154e2a",
+    "Current": "afacf31ab44d36f095c292e43ab12721c262966782b12746cfcc826b359dbbf3",
     "Original": "fbc6644cb0ed07371baa8e751a988165833d64458e4113db41098a7583c96e68",
     "Edits": [
       {
         "Start": 19867,
-        "Length": 5041,
+        "Length": 5015,
         "Previous": ""
       },
       {

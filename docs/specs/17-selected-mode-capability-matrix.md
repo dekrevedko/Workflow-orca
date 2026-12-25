@@ -3059,6 +3059,8 @@ public class WorkflowInstanceHandle
     public InstanceId InstanceId { get; }
     public ValueTask<WorkflowInstanceSnapshot> GetSnapshotAsync(
         CancellationToken cancellationToken = default);
+    public ValueTask<WorkflowInstanceSnapshot> WaitForTerminalAsync(
+        CancellationToken cancellationToken = default);
     public ValueTask<TState> GetStateAsync<TState>(
         CancellationToken cancellationToken = default);
     public ValueTask<WorkflowCancellationRequestStatus> RequestCancellationAsync(
@@ -3229,6 +3231,8 @@ public abstract record WorkflowEventDispatchResult
         WorkflowEventDispatchFailure Failure) : WorkflowEventDispatchResult;
 }
 ```
+
+Both Durable handle forms support `WaitForTerminalAsync` under MG-085 and PR-091. It returns the committed final snapshot even for unsuccessful outcomes. It does not guarantee observation of any intermediate registration, output availability or physical settlement. Ephemeral handles support their existing settlement wait and reject terminal observation under PR-091.
 
 The durable hosting interfaces are owned by `OrcaCore.Durable.Hosting`:
 

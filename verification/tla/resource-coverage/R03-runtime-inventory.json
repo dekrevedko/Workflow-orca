@@ -36,7 +36,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
-      "sha256": "13ec91000cf084c4ac8b8b7978530a1d4f0e2ad2d31f96da258558ab59e3fb90"
+      "sha256": "3f8e35d90a48eeb779695b190f55b6ac131e097d40d7bd103211288a2573330e"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/DurableResourceLeaseCommitBarriers.cs",
@@ -140,7 +140,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "f8a8d2fa3bb3d7cb919470ce22c5fc6c965f2bc4f71d61440d31fe22a71b4b14"
+      "sha256": "1eedadeecea4e17311c9b475359b50911d51e6ae908c9e9845f8d808163bf0a4"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",

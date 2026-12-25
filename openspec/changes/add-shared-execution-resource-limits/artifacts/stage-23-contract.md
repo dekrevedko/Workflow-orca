@@ -18,14 +18,17 @@ For Durable local admission hold provisional concurrency and rate capacity while
 
 ## Acceptance map for synchronization
 
-| Proposed ID | Numbered sources | Capability and minimum oracle |
+The [combined checkpoint](combined-openspec-provenance-2026-12-24.md) moves
+these six identifiers forward by two to keep the terminal observation IDs.
+
+| ID | Numbered sources | Capability and minimum oracle |
 |---|---|---|
-| AC-699 | 03, 04, 08, 17 | workflow-authoring. Eight builders, exact defaults, same normalized identity, repeated occurrences, unchanged unbound fingerprints, illegal composition and trimming |
-| AC-700 | 09, 15, 17 | developer-facing-surface. Immutable catalogs, sorted registration failures, no partial startup, policy fault and stale decision |
-| AC-701 | 04, 08, 11 | runtime-resource-governance. Physical peak, slow class, independent hosts, rolling burst at the boundary, lanes, non-barging and cancellation |
-| AC-702 | 06, 10, 16 | durable-persistence-and-outbox. Exact decision replay, lock order, no partial debit, recoverable wait and cleanup |
-| AC-703 | 06, 09, 15, 16 | durable-runtime. Freeze at irreversible stop, no protected release, bounded discovery after lost signals, ninth unrelated job progresses |
-| AC-704 | 11, 12 | quality-and-verification. Per-policy samples, independent #77 negative and verified-stop controls, provider measurements and release review |
+| AC-701 | 03, 04, 08, 17 | workflow-authoring. Eight builders, exact defaults, same normalized identity, repeated occurrences, unchanged unbound fingerprints, illegal composition and trimming |
+| AC-702 | 09, 15, 17 | developer-facing-surface. Immutable catalogs, sorted registration failures, no partial startup, policy fault and stale decision |
+| AC-703 | 04, 08, 11 | runtime-resource-governance. Physical peak, slow class, independent hosts, rolling burst at the boundary, lanes, non-barging and cancellation |
+| AC-704 | 06, 10, 16 | durable-persistence-and-outbox. Exact decision replay, lock order, no partial debit, recoverable wait and cleanup |
+| AC-705 | 06, 09, 15, 16 | durable-runtime. Freeze at irreversible stop, no protected release, bounded discovery after lost signals, ninth unrelated job progresses |
+| AC-706 | 11, 12 | quality-and-verification. Per-policy samples, independent #77 negative and verified-stop controls, provider measurements and release review |
 
 ## Measurement contract
 

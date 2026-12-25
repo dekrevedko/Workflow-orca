@@ -25,6 +25,7 @@ if (args is ["--help"] or ["-h"])
         Basics          no arguments                Run a typed workflow
                         --structured                Run branches and batches
                         --dag                       Connect two workflows
+                        --terminal                  Observe completion and cancellation without output
         """);
 }
 else if (args is ["--postgres"])
@@ -60,6 +61,8 @@ else if (args is ["--real-world"] or ["--real-world", _])
     foreach (var name in names)
         Console.WriteLine($"{name} => {await RealWorldExamples.RunAsync(name, shutdown.Token)}");
 }
+else if (args is ["--terminal"])
+    Console.WriteLine(await TerminalExample.RunAsync(shutdown.Token));
 else if (args is ["--dag"])
     await DagExample.RunAsync(shutdown.Token).ConfigureAwait(false);
 else if (args is ["--structured"])
@@ -67,4 +70,4 @@ else if (args is ["--structured"])
 else if (args.Length == 0)
     await ExampleRunner.RunAllAsync(shutdown.Token).ConfigureAwait(false);
 else
-    throw new ArgumentException("Usage: OrcaCore.Examples [--dag|--structured|--list|--postgres [batch]|--protected-bank|--real-world [name]]");
+    throw new ArgumentException("Usage: OrcaCore.Examples [--terminal|--dag|--structured|--list|--postgres [batch]|--protected-bank|--real-world [name]]");

@@ -82,7 +82,8 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
                     // Make the first four admitted bodies overlap even on slow stores.
                     // Never hold a business connection or a row lock at this barrier.
                     if (count == 4) firstFour.TrySetResult();
-                    await firstFour.Task.WaitAsync(TimeSpan.FromSeconds(30), TimeProvider.System, token);
+                    using var wait = CancellationTokenSource.CreateLinkedTokenSource(token, budget);
+                    await firstFour.Task.WaitAsync(wait.Token);
                 }
                 if (barrier is not null && job == 0)
                 {

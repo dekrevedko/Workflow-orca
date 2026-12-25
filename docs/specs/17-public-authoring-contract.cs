@@ -1365,8 +1365,7 @@ public sealed class StrongStringValueJsonConverterFactory : System.Text.Json.Ser
 
 // Issue #16: normative application declarations; implementation pending.
 // These are member fragments for existing types, not replacement full declarations.
-// All existing members remain specified by document 17. Only ExceptionType and the
-// base WaitForSettlementAsync member are additions; executable baselines wait for source.
+// Additions include ExceptionType, WaitForSettlementAsync and WaitForTerminalAsync.
 namespace OrcaCore
 {
 public sealed class WorkflowFailure
@@ -1379,6 +1378,8 @@ public class WorkflowInstanceHandle
 {
     internal WorkflowInstanceHandle(InstanceId instanceId) => throw new NotSupportedException();
     public ValueTask WaitForSettlementAsync(
+        CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public ValueTask<WorkflowInstanceSnapshot> WaitForTerminalAsync(
         CancellationToken cancellationToken = default) => throw new NotSupportedException();
 }
 }

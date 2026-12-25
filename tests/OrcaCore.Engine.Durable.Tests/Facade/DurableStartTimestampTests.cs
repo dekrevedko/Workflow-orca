@@ -98,6 +98,37 @@ public sealed class DurableStartTimestampTests
         (await f.Instance.GetSnapshotAsync(TestContext.Current.CancellationToken)).StartedAt.Should().Be(f.Start.OccurredAt);
     }
 
+    [Fact]
+    [Trait("AC", "AC-700")]
+    public async Task CancelledOriginReadCannotStartFailureCheckpointRead()
+    {
+        using var f = await SeedAsync();
+        var token = TestContext.Current.CancellationToken;
+        var id = f.Instance.InstanceId;
+        var projection = (await f.Store.GetAsync(id, token)).Value;
+        Assert.NotNull(projection.StreamVersion);
+        await f.Store.ApplyAsync([new(id, ProjectionOperationKind.UpsertSummary)
+        {
+            InstanceSnapshot = projection with { Status = WorkflowInstanceStatus.Failed, ActiveWaits = [] }
+        }], token);
+        f.Probe.CheckpointOwners.Clear();
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Probe.HoldTail = () => { entered.SetResult(); return release.Task; };
+        var waiting = f.Instance.WaitForTerminalAsync(caller.Token).AsTask();
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            await caller.CancelAsync();
+        }
+        finally { release.TrySetResult(); }
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            waiting.WaitAsync(TimeSpan.FromSeconds(5), token));
+        Assert.Equal(caller.Token, error.CancellationToken);
+        Assert.Empty(f.Probe.CheckpointOwners);
+    }
+
     private static async Task<Fixture> SeedAsync()
     {
         var store = new InMemoryWorkflowProvider();
@@ -128,6 +159,7 @@ public sealed class DurableStartTimestampTests
     {
         internal InMemoryWorkflowProvider Store { get; set; } = null!;
         internal int TailReads { get; set; }
+        internal Func<Task>? HoldTail { get; set; }
         internal int LeaseScans { get; private set; }
         internal List<InstanceId> CheckpointOwners { get; } = [];
         internal Exception? NextTailError { get; set; }
@@ -150,6 +182,7 @@ public sealed class DurableStartTimestampTests
         private async Task<IReadOnlyList<WorkflowEvent>> ReadAsync(Task<IReadOnlyList<WorkflowEvent>> read)
         {
             var rows = await read;
+            if (HoldTail is not null) await HoldTail();
             return RewriteTail?.Invoke(rows) ?? rows;
         }
     }

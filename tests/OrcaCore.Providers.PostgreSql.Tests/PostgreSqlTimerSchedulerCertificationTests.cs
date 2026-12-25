@@ -35,7 +35,7 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
     }
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()
     {
         await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());

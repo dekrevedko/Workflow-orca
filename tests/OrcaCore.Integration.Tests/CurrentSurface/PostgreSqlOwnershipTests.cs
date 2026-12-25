@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Npgsql;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.TestSupport;
 using OrcaCore.Hosting;
 using OrcaCore.Providers.PostgreSql;
 using Testcontainers.PostgreSql;
@@ -114,7 +115,10 @@ public sealed class PostgreSqlOwnershipTests
             var input = prefix[..(length - 1)] + suffix;
             var key = StartIdempotencyKey.Create(length == 2048 ? "short-" + suffix : input);
             var invoice = (await handle.StartOrGetAsync(input, key, ct)).GetHandleOrThrow();
-            Assert.Equal(input, Assert.Single((await invoice.GetSnapshotAsync(ct)).ActiveWaits).CorrelationId?.Value);
+            var registration = await DurableObservation.ReadUntilAsync(invoice,
+                snapshot => snapshot.ActiveWaits.Count > 0, ct);
+            Assert.Equal(WorkflowInstanceStatus.Waiting, registration.Status);
+            Assert.Equal(input, Assert.Single(registration.ActiveWaits).CorrelationId?.Value);
             payments.Add((input, key, invoice.InstanceId, EventId.Create(prefix + length + suffix)));
         }
         Assert.Equal(4, payments.Select(p => p.Owner).Distinct().Count());

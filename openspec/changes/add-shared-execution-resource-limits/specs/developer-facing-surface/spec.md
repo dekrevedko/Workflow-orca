@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Hosts configure ordinary limits independently of step types
-Role-specific hosts SHALL expose immutable validated named execution policies with an explicit scope. Both roles SHALL support host-local policies. Only Durable SHALL support distributed policies through a capable provider. Configuration SHALL distinguish execution resources from transient pools and protected leases. Hosts SHALL support a versioned advanced admission policy over an immutable bounded snapshot without exposing mutable counters, synchronization handles, provider transactions or release authority to steps.
+Both host roles SHALL expose immutable, validated named execution policies with explicit scope and support host-local limits. Only Durable SHALL support distributed limits through a capable provider. Configuration SHALL distinguish execution resources from transient pools and protected leases. Hosts SHALL support versioned advanced admission over an immutable bounded snapshot. Steps SHALL have no access to mutable counters, synchronization handles, provider transactions or release authority.
 
 #### Scenario: Invalid deployment fails before work
 - **WHEN** a deployment has missing keys, invalid classes, empty policies, invalid windows or limits, ambiguous aliases, incompatible policy versions, conflicting duplicate registrations, an unsupported scope or a legacy exact-type throttle on an ordinary bound step

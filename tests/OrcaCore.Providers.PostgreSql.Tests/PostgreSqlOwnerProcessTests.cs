@@ -15,7 +15,7 @@ public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCert
     : IClassFixture<PostgreSqlResourceGovernanceCertificationTests.Database>
 {
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedResourceWorkerReadinessAndShutdown()
     {
         var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
@@ -26,17 +26,17 @@ public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCert
     }
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedBankPartitions() =>
         await (await BankAsync()).PartitionsAsync(TestContext.Current.CancellationToken);
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedBankReplayEvidence() =>
         await (await BankAsync()).ReplayEvidenceAsync(TestContext.Current.CancellationToken);
 
     [Fact]
-    [Trait("AC", "AC-702")]
+    [Trait("AC", "AC-704")]
     public async Task DistributedBankContention() =>
         await (await BankAsync()).ContentionAsync(TestContext.Current.CancellationToken);
 

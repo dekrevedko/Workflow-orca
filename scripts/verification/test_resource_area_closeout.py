@@ -80,9 +80,11 @@ def strict_inventory(repo, log):
         'change/isolate-workflow-storage-contention',
         'change/optimize-postgresql-workflow-storage',
         'change/optimize-sqlserver-workflow-storage',
+        'change/observe-durable-workflow-state',
+        'change/serialize-lease-confirmation-outcomes',
     }
     expected = retained | additions
-    require(len(retained) == 49 and len(expected) == 62, 'exact OpenSpec inventory')
+    require(len(retained) == 49 and len(expected) == 64, 'exact OpenSpec inventory')
     rows = re.findall(r'^([\u2713\u2717]) ((?:change|spec)/\S+)$', log, re.MULTILINE)
     passed = {name for status, name in rows if status == '\u2713'}
     require(len(rows) == len(expected) and passed == expected, 'exact strict OpenSpec identities')

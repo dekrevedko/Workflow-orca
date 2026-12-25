@@ -881,8 +881,34 @@ without provider/DI/runtime lookup, in every durable lifecycle state.
 - **THEN** the internal hosted options, pump arguments and runtime budgets SHALL derive from the frozen profile and any inconsistent projection SHALL fail startup before work
 - **AND** XML documentation, an operator guide and a compiling public registration example SHALL document defaults, ranges, interactions, affected consumers, trade-offs, restart and rollback
 
+### Requirement: Workflow handles expose durable terminal snapshots independently of output
+
+The shared `WorkflowInstanceHandle` SHALL expose `ValueTask<WorkflowInstanceSnapshot> WaitForTerminalAsync(CancellationToken cancellationToken = default)`. Resultful handles SHALL inherit it. Durable handles SHALL support it for newly started, replayed and reopened instances, including resultless workflows. With a live token, Ephemeral handles SHALL reject this member with `NotSupportedException`.
+
+#### Scenario: A workflow ends without a successful output
+
+- **WHEN** a Durable caller observes failure, timeout, cancellation or termination
+- **THEN** the caller receives the corresponding snapshot even when a typed output wait would throw, and the operation neither decodes business output nor creates a synthetic result
+
+#### Scenario: Foreground and hosted visits compete
+
+- **WHEN** a committed start returns a handle before the first wait is registered or a hosted worker later rejects a duplicate registration
+- **THEN** accepting the start guarantees neither immediate wait registration nor synchronous delivery of the worker's exception
+- **AND** an inline rejection on the creating visit retains its existing exception, while terminal observation of the failed instance reports its committed failure
+
+#### Scenario: The caller supplies a cancelled token
+
+- **WHEN** a pre-cancelled token is passed on either handle mode
+- **THEN** observation reports cancellation with that token before mode dispatch, subscribing or reading, including for an already terminal workflow
+
+#### Scenario: Observation boundaries stay distinct
+
+- **WHEN** an Ephemeral caller invokes the new member with a live token, or a Durable caller requests physical settlement with a live token
+- **THEN** the unsupported mode reports NotSupportedException without registering a waiter
+- **AND** existing output waiting, Ephemeral settlement, state access and DAG terminal observation retain their separate contracts
+
 ### Requirement: Hosts configure ordinary limits independently of step types
-Role-specific hosts SHALL expose immutable validated named execution policies with an explicit scope. Both roles SHALL support host-local policies. Only Durable SHALL support distributed policies through a capable provider. Configuration SHALL distinguish execution resources from transient pools and protected leases. Hosts SHALL support a versioned advanced admission policy over an immutable bounded snapshot without exposing mutable counters, synchronization handles, provider transactions or release authority to steps.
+Both host roles SHALL expose immutable, validated named execution policies with explicit scope and support host-local limits. Only Durable SHALL support distributed limits through a capable provider. Configuration SHALL distinguish execution resources from transient pools and protected leases. Hosts SHALL support versioned advanced admission over an immutable bounded snapshot. Steps SHALL have no access to mutable counters, synchronization handles, provider transactions or release authority.
 
 #### Scenario: Invalid deployment fails before work
 - **WHEN** a deployment has missing keys, invalid classes, empty policies, invalid windows or limits, ambiguous aliases, incompatible policy versions, conflicting duplicate registrations, an unsupported scope or a legacy exact-type throttle on an ordinary bound step

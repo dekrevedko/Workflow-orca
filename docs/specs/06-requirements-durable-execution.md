@@ -352,6 +352,10 @@ Every runnable commit SHALL retain its own durable continuation obligation under
 
 The worker SHALL use its frozen local operating policy for new decisions. Host replacement SHALL preserve current execution authority, committed obligations, prior dispositions, active leases, recorded eligibility times, failure counts and external workflow publication limits. A setting change SHALL NOT be a workflow version, a compatibility signal, a source of execution authority or an excuse to replay a completed effect. Apply DR-087–089 and PR-086–087.
 
+### DU-089 Confirmation repair follows execution authority
+
+Fresh and retained confirmation receipts SHALL use one repair decision. Preserve the verified provider result across workflow version changes. On live owner contention with matching pending repair, stop inline publication without repeated conflict retries. Revalidate after a stale version or ownership transfer and recognize an already completed matching closure. Only the current fenced owner can publish under the expected workflow version. Stop elections retain priority. Recovery SHALL preserve terminal state, dependent admission rules and the original complete grant. Unresolved or inconsistent evidence prohibits speculative closure.
+
 ## Ordinary execution resources
 
 For an ordinary bound step commit the attempt and dispatch authority with admission, or park with no fresh attempt or deadline. Resolve a lost reply by decision identity. Freeze distributed renewal only at an irreversible publication fence. No ordinary transition settles protected work.
