@@ -355,3 +355,7 @@ The worker SHALL use its frozen local operating policy for new decisions. Host r
 ### DU-089 Confirmation repair follows execution authority
 
 Fresh and retained confirmation receipts SHALL use one repair decision. Preserve the verified provider result across workflow version changes. On live owner contention with matching pending repair, stop inline publication without repeated conflict retries. Revalidate after a stale version or ownership transfer and recognize an already completed matching closure. Only the current fenced owner can publish under the expected workflow version. Stop elections retain priority. Recovery SHALL preserve terminal state, dependent admission rules and the original complete grant. Unresolved or inconsistent evidence prohibits speculative closure.
+
+## Ordinary execution resources
+
+For an ordinary bound step commit the attempt and dispatch authority with admission, or park with no fresh attempt or deadline. Resolve a lost reply by decision identity. Freeze distributed renewal only at an irreversible publication fence. No ordinary transition settles protected work.

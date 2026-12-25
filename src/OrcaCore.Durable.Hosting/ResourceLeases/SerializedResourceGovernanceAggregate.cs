@@ -542,8 +542,9 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 return ResourcePoolStopConfirmationStatus.TokenNotFound;
             }
 
-            var detached = await ReadDetachedAsync(state, request, cancellationToken).ConfigureAwait(false);
-            if (detached is null) return ResourcePoolStopConfirmationStatus.TokenNotFound;
+            var (retryRead, match) = await ReadDetachedAsync(state, request, cancellationToken).ConfigureAwait(false);
+            if (retryRead) continue;
+            if (match is not { } detached) return ResourcePoolStopConfirmationStatus.TokenNotFound;
             var held = TicketsFor(state, request.HolderInstanceId, request.HolderKey);
             if (held.Length == 0 ||
                 held.Any(ticket => !string.Equals(
@@ -560,7 +561,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
                 request.HolderInstanceId,
                 request.HolderKey,
                 request.ConfirmedAt,
-                request.ConfirmationId.Value, admissions, version + 1, disposition: detached.Value.Receipt);
+                request.ConfirmationId.Value, admissions, version + 1, disposition: detached.Receipt);
             releasedState = releasedState with
             {
                 ConfirmationBindings =
@@ -573,7 +574,7 @@ internal sealed partial class SerializedResourceGovernanceAggregate(
             };
             if (released.Length != 0 &&
                 await AppendDispositionAsync(version, "confirmed-holder-released", releasedState,
-                    admissions.ForPromotions(granted), detached.Value.Receipt, detached.Value.Position, null, cancellationToken)
+                    admissions.ForPromotions(granted), detached.Receipt, detached.Position, null, cancellationToken)
                     .ConfigureAwait(false))
             {
                 QueuePromotions(admissions, granted);

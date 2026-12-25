@@ -24,7 +24,8 @@ public static partial class OwnerProcessCertification
         BeforeReceipt, AfterReceipt, BeforeResult, AfterResult,
         BeforePublication, AfterPublication, BeforeAcknowledgement, AfterAcknowledgement,
         BeforeControlAppend, AfterControlAppend, ExpiredBeforeEntry,
-        SameVersion, LiveRollback, Killed, Paused, Forced, StaleAcknowledgement
+        SameVersion, LiveRollback, Killed, Paused, Forced, StaleAcknowledgement,
+        BeforeParking, AfterParking
     }
 
     private const string WorkerParameters = "ORCA_OWNER_PROCESS";
@@ -34,6 +35,7 @@ public static partial class OwnerProcessCertification
     private sealed record Scenario(Cut Cut, string Schema, string Directory, Guid Definition)
     {
         internal string FileName(string name) => Path.Combine(Directory, name);
+        internal bool Parking => Cut is Cut.BeforeParking or Cut.AfterParking;
         internal bool Protected => Cut is Cut.SameVersion or Cut.Forced;
         internal bool Control => Cut is Cut.LiveRollback or Cut.Killed or Cut.Paused or Cut.Forced
             or Cut.BeforeControlAppend or Cut.AfterControlAppend;
@@ -60,6 +62,7 @@ public static partial class OwnerProcessCertification
         {
             scenario = p;
             Gate = new(p, original, token);
+            if (p.Parking) services.AddSingleton<Prime>();
             services.AddSingleton(new Body(p, Gate, original, token));
             services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
             {
@@ -77,14 +80,22 @@ public static partial class OwnerProcessCertification
             Pools = container.GetRequiredService<IResourcePoolStore>();
             Outbox = container.GetRequiredService<IWorkflowOutboxStore>();
             var probe = new Boundary(Events, Authority, Pools, Gate) { Inner = Events };
-            var definitions = new DurableDefinitionRegistry(container);
+            var resource = ExecutionResourceName.Create("orders-db");
+            var definitions = new DurableDefinitionRegistry(container)
+            {
+                DistributedResources = p.Parking ? ExecutionResourceCatalog.Create(c =>
+                    c.For(resource).Distributed().MaxStarts(1, TimeSpan.FromMinutes(3))) : ExecutionResourceCatalog.Empty
+            };
             Processor = new DurableCommandProcessor(new DurableCommandRuntime(probe, Pools) { AuthorityPort = probe })
                 { Definitions = definitions, DeadlineClock = TimeProvider.System };
             Runtime = new DurableWorkflowRuntime(Processor, definitions, TimeProvider.System,
                 projectionStore: container.GetRequiredService<IWorkflowProjectionStore>());
             var root = Workflow.Durable<int>(DefinitionId.Parse(p.Definition.ToString()), DefinitionVersion.Initial)
                 .Init<string>(_ => 0);
-            definition = p.Protected
+            definition = p.Parking
+                ? root.Then<Prime>().UsingResource(resource).Then<Body>().UsingResource(resource)
+                    .WithStepTimeout(TimeSpan.FromSeconds(20)).End().Build()
+                : p.Protected
                 ? root.AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("X"))),
                     lease => lease.Then<Body>()).End().Build()
                 : p.Cut == Cut.ExpiredBeforeEntry
@@ -116,6 +127,8 @@ public static partial class OwnerProcessCertification
         {
             var handle = await Runtime.StartOrGetAsync<string, int>(scenario.Schema,
                 definition.DefinitionId, definition.DefinitionVersion, "start", token);
+            if (scenario.Parking && !Gate.Stopped)
+                await Runtime.DriveAsync(handle.InstanceId, DurableDriveMode.RequiredShared, token);
             if (scenario.Ack)
             {
                 var pump = new DurableContinuationPump(new Acknowledgement(Outbox, Gate, handle.InstanceId), Runtime, Processor);
@@ -135,6 +148,12 @@ public static partial class OwnerProcessCertification
 
     private static OutboxClaimRequest Request(DateTimeOffset now) =>
         new(100, now, TimeSpan.FromMinutes(5)) { KindSelector = OutboxKindSelector.Including(OutboxKinds.Continue) };
+
+    private sealed class Prime : IStep<int>
+    {
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<StepResult>(new StepResult.Completed());
+    }
 
     private sealed class Body(Scenario scenario, Gate gate, bool original, CancellationToken deadline) : IStep<int>
     {

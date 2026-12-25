@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "92a0068fd6d37aa157edf0bc79802b42cebfcf68fe430f05820e08e71e60a68e";
+        "78a7462c1a39b0c6a14f60039c14a05a5f605e178a8def79584a1735fc983133";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -379,10 +379,10 @@ public sealed partial class OpenSpecCorpusGuards
     private const string SemanticAppendixSourceSha256 =
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
-        "671703b1af236e465b1ad6f97b1e4038f6de4873f73625dff0bb7c14936d25b9";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 91;
+        "5be5b477db7b278581142c9e1ddea9318e0fc59ce4ca0c4eab772811fc5dd9a5";
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 94;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "e495357e8931b9013fe08728211bdab10428b36345f46339aa8cc9044831bdfa";
+        "cb92dcbce0c9c2a7262d2019af6831378eee4c30cd768521df3a9a3ab00b151d";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -562,12 +562,18 @@ public sealed partial class OpenSpecCorpusGuards
                 "8f1044b1390469a29dd23ef59b1a07f40c5e940be5390a990745d312bd54b82c"),
             ("openspec/changes/isolate-workflow-storage-contention/artifacts/strict-openspec-provenance-2026-12-22.md",
                 "efa784670a99aa5f935608bb5164bf0b18df00f53df73e80d35098079248f58e"),
+            ("openspec/changes/add-shared-execution-resource-limits/artifacts/pending-openspec-provenance-2026-12-22.md",
+                "bf9915ffeca0a23835a5bce08fcdf0ea04fb85ea4fc7359f440beb732fd99f47"),
             ("openspec/changes/observe-durable-workflow-state/artifacts/pending-openspec-provenance-2026-12-23.md",
                 "abb5444e98c73a54fcfd2320c07ed1f3f07f78ec6e4eb7d7358be4ab03785703"),
             ("openspec/changes/observe-durable-workflow-state/artifacts/sync-openspec-provenance-2026-12-23.md",
                 "bda54bd4251e36493db2dcd85cbfa95c5aa27007904f16dbdeb246b0d7a8e659"),
             ("openspec/changes/serialize-lease-confirmation-outcomes/artifacts/pending-openspec-provenance-2026-12-24.md",
                 "2157a9195f343fe52feaef9e9603bea12a9d123a15ae8547d6f5f10864700dc9"),
+            ("openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-openspec-provenance-2026-12-23.md",
+                "f0a31e37fb9f447e6903442a03af0d3a644f330db964d5ad113ac79e34023b86"),
+            ("openspec/changes/serialize-lease-confirmation-outcomes/artifacts/sync-openspec-provenance-2026-12-24.md",
+                "92a0068fd6d37aa157edf0bc79802b42cebfcf68fe430f05820e08e71e60a68e"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -5316,7 +5322,7 @@ public sealed partial class OpenSpecCorpusGuards
         var fidelity = ReadFidelityContract(root);
         var previous = PriorValueFidelityCanonical(root, beforeObservation, fidelity);
         var rows = activeDeltaRequirements
-            .Select(requirement => requirement.Change is "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" or
+            .Select(requirement => requirement.Change is "add-shared-execution-resource-limits" or "serialize-workflow-instance-execution" or "define-protected-execution-lifecycle" or
                                    "unify-durable-continuation-scheduling" or "rebuild-dag-run-projections" or
                                    "bound-durable-continuation-grouping" or "configure-durable-host-policies" or StorageChange or
                                    "optimize-postgresql-workflow-storage" or "optimize-sqlserver-workflow-storage" or

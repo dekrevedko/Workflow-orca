@@ -9,6 +9,7 @@ namespace OrcaCore.Providers.SqlServer.Internal;
 internal sealed partial class SqlServerWorkflowRecords
 {
     internal sealed class RoutingChangedException : Exception;
+    internal sealed class OrdinaryBusyException : Exception;
 
     // The phases below also order the separate admission queries. A writer may
     // discover later keys under earlier locks, never the reverse.
@@ -69,7 +70,7 @@ internal sealed partial class SqlServerWorkflowRecords
         }
     }
 
-    private async Task ReserveAppendAsync(ProviderCommitBatch batch, CancellationToken token)
+    private async Task<Guid[]?> ReserveAppendAsync(ProviderCommitBatch batch, CancellationToken token)
     {
         // Discovery is provisional. A new records object rechecks the same inputs
         // after reservation and authority acquisition, before applying the batch.
@@ -91,10 +92,35 @@ internal sealed partial class SqlServerWorkflowRecords
             .. Ordered(AppendRoutes(batch).Select(Route))
         ];
         if (CreatesDelivery(batch)) reservations.Add(("accept", "sequence", false));
-        reservations.Add(("aggregate", id.ToString("D"), false));
+        Guid[]? witnesses = null;
+        if (batch.Ordinary is { } ordinary)
+        {
+            // A queued admission can outlive several complete changes of the
+            // active set. Reserve the budget in its normal position first, so
+            // the witness list cannot go stale while waiting for the same key.
+            reservations.Add(("ordinary", Convert.ToHexString(ordinary.Key), false));
+            try
+            {
+                await SqlServerTransactionLocks.ReserveManyAsync(connection, transaction, prefix + "orcacore_execution_store",
+                    reservations, token).ConfigureAwait(false);
+            }
+            catch (SqlException error) when (error.Number == 51001 && !token.IsCancellationRequested)
+            {
+                // Only the pre-write ordinary application lock timed out. No
+                // mutation or ambiguous commit may use this retry path.
+                throw new OrdinaryBusyException();
+            }
+            reservations.Clear();
+            witnesses = await RelationalInstanceAuthority.DiscoverOrdinaryAsync(connection, transaction,
+                prefix, ordinary, token).ConfigureAwait(false);
+            foreach (var owner in witnesses)
+                reservations.Add(("aggregate", owner.ToString("D"), false));
+        }
+        else reservations.Add(("aggregate", id.ToString("D"), false));
         reservations.AddRange(Ordered(work));
         await SqlServerTransactionLocks.ReserveManyAsync(connection, transaction, prefix + "orcacore_execution_store",
             reservations, token).ConfigureAwait(false);
+        return witnesses;
     }
 
     private async Task DiscoverAppendAsync(ProviderCommitBatch batch, CancellationToken token)

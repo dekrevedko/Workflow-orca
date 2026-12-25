@@ -24,6 +24,10 @@ public sealed record ProviderCommitBatch
     [JsonIgnore] internal Guid[]? OwnerSettlementIntents { get; init; }
     [JsonIgnore] internal bool OwnerAwaitingRelease { get; init; }
     [JsonIgnore] internal bool OwnerFailureElected { get; init; }
+    [JsonIgnore] internal OrdinaryParking? Parking { get; init; }
+    [JsonIgnore] internal Guid[]? WaitIds { get; init; }
+    [JsonIgnore] internal OrdinaryWait? Parked { get; init; }
+    [JsonIgnore] internal OrdinaryAdmission? Ordinary { get; init; }
     [JsonIgnore] internal DispatchDecision? OwnerDecision { get; init; }
     [JsonIgnore] internal IReadOnlyDictionary<string, AttemptPosition>? OwnerCurrentAttempts { get; init; }
 
@@ -105,7 +109,11 @@ public sealed record StartIdempotencyWrite(
 /// <summary>
 /// Describes the result of a successful append.
 /// </summary>
-public sealed record AppendEventsResult(StreamVersion NewVersion);
+public sealed record AppendEventsResult(StreamVersion NewVersion)
+{
+    internal OrdinaryWait? Parked { get; init; }
+    internal bool ResourceWake { get; init; }
+}
 
 /// <summary>
 /// Describes one checkpoint payload write.

@@ -49,21 +49,23 @@ internal static class SqlServerTransactionLocks
         command.CommandText = """
             declare @object int = object_id(@table, N'U');
             if @object is null throw 51000, 'Missing SQL Server reservation table.', 1;
-            declare @resource nvarchar(255), @mode nvarchar(9), @result int;
+            declare @resource nvarchar(255), @mode nvarchar(9), @purpose nvarchar(64), @result int;
             declare reservations cursor local fast_forward for
                 select concat(N'orcacore:',@object,N':',k.purpose,N':',k.identity_key),
-                       case when k.shared=1 then N'Shared' else N'Exclusive' end
+                       case when k.shared=1 then N'Shared' else N'Exclusive' end, k.purpose
                 from openjson(@keys) j cross apply openjson(j.value) with
                     (purpose nvarchar(64) '$.Purpose', identity_key nvarchar(128) '$.Key', shared bit '$.Shared') k
                 order by convert(int,j.[key]);
             open reservations;
-            fetch next from reservations into @resource,@mode;
+            fetch next from reservations into @resource,@mode,@purpose;
             while @@fetch_status=0
             begin
                 exec @result = sys.sp_getapplock @Resource=@resource, @LockMode=@mode,
                     @LockOwner=N'Transaction', @LockTimeout=5000;
+                if @result = -1 and @purpose = N'ordinary'
+                    throw 51001, 'Ordinary budget reservation timed out.', 1;
                 if @result < 0 throw 51000, 'SQL Server transaction lock acquisition failed.', 1;
-                fetch next from reservations into @resource,@mode;
+                fetch next from reservations into @resource,@mode,@purpose;
             end
             close reservations;
             deallocate reservations;

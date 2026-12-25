@@ -14,6 +14,7 @@ namespace OrcaCore.Integration.Tests.RealWorld;
 public sealed class JobDatabase : IAsyncLifetime
 {
     private readonly PostgreSqlContainer database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    internal string ConnectionString => database.GetConnectionString();
     internal NpgsqlDataSource Data { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()

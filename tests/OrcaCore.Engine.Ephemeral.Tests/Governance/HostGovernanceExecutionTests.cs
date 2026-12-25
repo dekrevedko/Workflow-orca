@@ -9,6 +9,49 @@ public sealed class HostGovernanceExecutionTests
 {
     private static readonly EventName StartWork = EventName.Create("start-work");
 
+    [UsesResource("orders-db")]
+    private sealed class SaveInvoice(BlockingNamedStep shared) : IStep<State>
+    {
+        public ValueTask<StepResult> ExecuteAsync(StepContext<State> context, CancellationToken cancellationToken) =>
+            shared.ExecuteAsync(context, cancellationToken);
+    }
+
+    [Fact]
+    public async Task OrderAndInvoiceShareOneHostBudgetWithoutListingStepTypes()
+    {
+        var step = new BlockingNamedStep();
+        var db = ExecutionResourceName.Create("orders-db");
+        var services = new ServiceCollection();
+        services.AddSingleton(step);
+        services.AddTransient<SaveInvoice>();
+        services.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions
+        {
+            StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
+            ExecutionResources = ExecutionResourceCatalog.Create(b => b.For(db).OnThisHost().MaxConcurrent(1)),
+            TransientPools = []
+        });
+        using var provider = services.BuildServiceProvider();
+        EphemeralWorkflowBuilder<string, State> Begin() =>
+            Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+                .Init<string>(value => new State(value));
+        var orders = Register(provider, Begin().Then<BlockingNamedStep>().UsingResource(db)
+            .End(s => s.Value.Correlation).Build());
+        var invoices = Register(provider, Begin().Then<SaveInvoice>().UsingResource(db)
+            .End(s => s.Value.Correlation).Build());
+        var token = TestContext.Current.CancellationToken;
+        var guard = TimeSpan.FromSeconds(10);
+        var order = StartWaitingAsync(orders, "order");
+        await step.WaitForEntriesAsync(1, token).WaitAsync(guard, token);
+        var invoice = await StartWaitingAsync(invoices, "invoice").WaitAsync(guard, token);
+        Assert.Equal(1, step.EntryCount);
+        step.ReleaseOne();
+        await step.WaitForEntriesAsync(2, token).WaitAsync(guard, token);
+        step.ReleaseOne();
+        Assert.Equal("order", await (await order).WaitForOutputAsync(token).AsTask().WaitAsync(guard, token));
+        Assert.Equal("invoice", await invoice.WaitForOutputAsync(token).AsTask().WaitAsync(guard, token));
+        Assert.Equal(1, step.MaxObserved);
+    }
+
     [Fact]
     public async Task ExactNamedStepThrottle_IsSharedAcrossInstances()
     {

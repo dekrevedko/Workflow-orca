@@ -142,7 +142,7 @@ internal sealed class BranchBuilder<TBranchState, TResult>
         instructions.Add(new BranchStepAuthoringInstruction(
             typeof(TStep),
             null,
-            ConsumePendingPolicies()));
+            ConsumePendingPolicies().WithDefault<TStep>()));
     }
 
     /// <summary>
@@ -241,12 +241,28 @@ internal sealed class BranchBuilder<TBranchState, TResult>
         return this;
     }
 
+    internal void DecoratePreviousWithResource(ExecutionResourceName resource, string? workloadClass)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        using var operation = Mutate();
+        var step = PreviousDecoratableStep("execution resource");
+        var binding = new ExecutionResourceBinding(resource,
+            workloadClass is null ? null : ExecutionResourceName.Validate(workloadClass));
+        if (step.StepType is null || step.StepFactory is not null || step.Policies.PoolKey is not null ||
+            step.Policies.HasResourceDecorator || step.Policies.Resource is { } declared && declared != binding)
+            throw AuthoringContracts.MisplacedDecorator("execution resource", instructions.Count - 1);
+        instructions[^1] = step with
+        {
+            Policies = step.Policies with { Resource = binding, HasResourceDecorator = true }
+        };
+    }
+
     internal void DecoratePreviousWithPool(string poolKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(poolKey);
         using var operation = Mutate();
         var step = PreviousDecoratableStep("transient pool");
-        if (step.Policies.PoolKey is not null)
+        if (step.Policies.PoolKey is not null || step.Policies.Resource is not null)
         {
             throw AuthoringContracts.MisplacedDecorator("transient pool", instructions.Count - 1);
         }

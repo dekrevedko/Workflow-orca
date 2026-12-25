@@ -456,6 +456,19 @@ type public sealed class OrcaCore.DefinitionHostCompatibilityFailure+EngineModeM
   property [OrcaCore]OrcaCore.WorkflowMode DefinitionMode { get:public }
   property [OrcaCore]OrcaCore.WorkflowMode HostMode { get:public }
   property [System.Private.CoreLib]System.Type! EqualityContract { get:protected override }
+type public sealed class OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources : [OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure~ interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore]OrcaCore.ExecutionResourceIssue!]! issues)
+  method protected override PrintMembers([System.Private.CoreLib]System.Text.StringBuilder! builder) -> [System.Private.CoreLib]System.Boolean
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public override sealed Equals([OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure? other) -> [System.Private.CoreLib]System.Boolean
+  method public virtual <Clone>$() -> [OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources!
+  method public virtual sealed Equals([OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources? left, [OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources? left, [OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+ExecutionResources? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore]OrcaCore.ExecutionResourceIssue!]! Issues { get:public }
+  property [System.Private.CoreLib]System.Type! EqualityContract { get:protected override }
 type public sealed class OrcaCore.DefinitionHostCompatibilityFailure+MissingDurableResourcePools : [OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure~ interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.DefinitionHostCompatibilityFailure+MissingDurableResourcePools~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor([System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore]OrcaCore.ResourcePoolName!]! poolNames)
   method protected override PrintMembers([System.Private.CoreLib]System.Text.StringBuilder! builder) -> [System.Private.CoreLib]System.Boolean
@@ -531,6 +544,7 @@ type public sealed class OrcaCore.DurableBranchBuilder`2 attributes [[System.Pri
   method public Publish<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, !!TPayload?]! payload) -> [OrcaCore]OrcaCore.DurableBranchBuilder`2[!TState?, !TResult?]! where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
   method public Return([System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, !TResult?]! result) -> [OrcaCore]OrcaCore.DurableBranchBuilder`2[!TState?, !TResult?]!
   method public Then<TStep>() -> [OrcaCore]OrcaCore.DurableBranchBuilder`2[!TState?, !TResult?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.DurableBranchBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableBranchBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.DurableBranchBuilder`2[!TState?, !TResult?]!
   method public Wait<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableBranchBuilder`2[!TState?, !TResult?]! where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -569,6 +583,7 @@ type public sealed class OrcaCore.DurableItemBuilder`2 attributes [[System.Priva
   method public Publish<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, !!TPayload?]! payload) -> [OrcaCore]OrcaCore.DurableItemBuilder`2[!TState?, !TResult?]! where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
   method public Return([System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, !TResult?]! result) -> [OrcaCore]OrcaCore.DurableItemBuilder`2[!TState?, !TResult?]!
   method public Then<TStep>() -> [OrcaCore]OrcaCore.DurableItemBuilder`2[!TState?, !TResult?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.DurableItemBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableItemBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.DurableItemBuilder`2[!TState?, !TResult?]!
   method public Wait<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableItemBuilder`2[!TState?, !TResult?]! where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -643,6 +658,7 @@ type public sealed class OrcaCore.DurableNestedBuilder`2 attributes [[System.Pri
   method public Publish([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableNestedBuilder`2[!TInput?, !TState?]!
   method public Publish<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, !!TPayload?]! payload) -> [OrcaCore]OrcaCore.DurableNestedBuilder`2[!TInput?, !TState?]! where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
   method public Then<TStep>() -> [OrcaCore]OrcaCore.DurableNestedBuilder`2[!TInput?, !TState?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.DurableNestedBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableNestedBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.DurableNestedBuilder`2[!TInput?, !TState?]!
   method public Wait<T>([OrcaCore]OrcaCore.WorkflowSubscription`1[!!T?]! subscription) -> [OrcaCore]OrcaCore.DurableNestedBuilder`2[!TInput?, !TState?]! where [T : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -671,6 +687,7 @@ type public sealed class OrcaCore.DurableWorkflowBuilder`2 attributes [[System.P
   method public Subscribe<T>([OrcaCore]OrcaCore.WorkflowSubscription`1[!!T?]! subscription) -> [OrcaCore]OrcaCore.DurableWorkflowBuilder`2[!TInput?, !TState?]! where [T : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
   method public Subscribe<T>([OrcaCore]OrcaCore.WorkflowSubscription`1[!!T?]! subscription, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableWorkflowBuilder`2[!TInput?, !TState?]! where [T : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
   method public Then<TStep>() -> [OrcaCore]OrcaCore.DurableWorkflowBuilder`2[!TInput?, !TState?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.DurableWorkflowBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.DurableWorkflowBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.DurableWorkflowBuilder`2[!TInput?, !TState?]!
   method public Wait<T>([OrcaCore]OrcaCore.WorkflowSubscription`1[!!T?]! subscription) -> [OrcaCore]OrcaCore.DurableWorkflowBuilder`2[!TInput?, !TState?]! where [T : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -740,6 +757,7 @@ type public sealed class OrcaCore.EphemeralBranchBuilder`2 attributes [[System.P
   method public Then([System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralBranchBuilder`2[!TState?, !TResult?]!
   method public Then([System.Private.CoreLib]System.Func`3[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.CancellationToken, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralBranchBuilder`2[!TState?, !TResult?]!
   method public Then<TStep>() -> [OrcaCore]OrcaCore.EphemeralBranchBuilder`2[!TState?, !TResult?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.EphemeralBranchBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.EphemeralBranchBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.EphemeralBranchBuilder`2[!TState?, !TResult?]!
   method public Wait<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.EphemeralBranchBuilder`2[!TState?, !TResult?]! where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -777,6 +795,7 @@ type public sealed class OrcaCore.EphemeralItemBuilder`2 attributes [[System.Pri
   method public Then([System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralItemBuilder`2[!TState?, !TResult?]!
   method public Then([System.Private.CoreLib]System.Func`3[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.CancellationToken, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralItemBuilder`2[!TState?, !TResult?]!
   method public Then<TStep>() -> [OrcaCore]OrcaCore.EphemeralItemBuilder`2[!TState?, !TResult?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.EphemeralItemBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.EphemeralItemBuilder`2[!TState?, !TResult?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.EphemeralItemBuilder`2[!TState?, !TResult?]!
   method public Wait<TPayload>([OrcaCore]OrcaCore.WorkflowEventContract`1[!!TPayload?]! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.EphemeralItemBuilder`2[!TState?, !TResult?]! where [TPayload : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -792,6 +811,7 @@ type public sealed class OrcaCore.EphemeralNestedBuilder`2 attributes [[System.P
   method public Then([System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralNestedBuilder`2[!TInput?, !TState?]!
   method public Then([System.Private.CoreLib]System.Func`3[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.CancellationToken, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralNestedBuilder`2[!TInput?, !TState?]!
   method public Then<TStep>() -> [OrcaCore]OrcaCore.EphemeralNestedBuilder`2[!TInput?, !TState?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.EphemeralNestedBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.EphemeralNestedBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.EphemeralNestedBuilder`2[!TInput?, !TState?]!
   method public Wait<T>([OrcaCore]OrcaCore.WorkflowSubscription`1[!!T?]! subscription) -> [OrcaCore]OrcaCore.EphemeralNestedBuilder`2[!TInput?, !TState?]! where [T : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -818,6 +838,7 @@ type public sealed class OrcaCore.EphemeralWorkflowBuilder`2 attributes [[System
   method public Then([System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralWorkflowBuilder`2[!TInput?, !TState?]!
   method public Then([System.Private.CoreLib]System.Func`3[[OrcaCore]OrcaCore.StepContext`1[!TState?]!, [System.Private.CoreLib]System.Threading.CancellationToken, [System.Private.CoreLib]System.Threading.Tasks.ValueTask]! body) -> [OrcaCore]OrcaCore.EphemeralWorkflowBuilder`2[!TInput?, !TState?]!
   method public Then<TStep>() -> [OrcaCore]OrcaCore.EphemeralWorkflowBuilder`2[!TInput?, !TState?]! where [TStep : [OrcaCore]OrcaCore.IStep`1[!TState~]~ & attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]]
+  method public UsingResource([OrcaCore]OrcaCore.ExecutionResourceName! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]) -> [OrcaCore]OrcaCore.EphemeralWorkflowBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation) -> [OrcaCore]OrcaCore.EphemeralWorkflowBuilder`2[!TInput?, !TState?]!
   method public Wait([OrcaCore]OrcaCore.WorkflowEventContract! eventContract, [System.Private.CoreLib]System.Func`2[[OrcaCore]OrcaCore.ReadOnlyStateSnapshot`1[!TState?]!, [OrcaCore]OrcaCore.CorrelationId!]! correlation, [System.Private.CoreLib]System.TimeSpan timeout) -> [OrcaCore]OrcaCore.EphemeralWorkflowBuilder`2[!TInput?, !TState?]!
   method public Wait<T>([OrcaCore]OrcaCore.WorkflowSubscription`1[!!T?]! subscription) -> [OrcaCore]OrcaCore.EphemeralWorkflowBuilder`2[!TInput?, !TState?]! where [T : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
@@ -908,6 +929,37 @@ type public sealed class OrcaCore.EventName interfaces [[System.Private.CoreLib]
   method public override ToString() -> [System.Private.CoreLib]System.String!
   method public static Create([System.Private.CoreLib]System.String! value) -> [OrcaCore]OrcaCore.EventName!
   method public virtual sealed Equals([OrcaCore]OrcaCore.EventName? other) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.String! Value { get:public }
+type public sealed class OrcaCore.ExecutionResourceIssue interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.ExecutionResourceIssue~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([OrcaCore]OrcaCore.ExecutionResourceName! Resource, [System.Private.CoreLib]System.String? WorkloadClass attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], [OrcaCore]OrcaCore.ExecutionResourceIssueReason Reason)
+  method public <Clone>$() -> [OrcaCore]OrcaCore.ExecutionResourceIssue!
+  method public Deconstruct(out [OrcaCore]OrcaCore.ExecutionResourceName! Resource, out [System.Private.CoreLib]System.String? WorkloadClass attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], out [OrcaCore]OrcaCore.ExecutionResourceIssueReason Reason) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore]OrcaCore.ExecutionResourceIssue? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.ExecutionResourceIssue? left, [OrcaCore]OrcaCore.ExecutionResourceIssue? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.ExecutionResourceIssue? left, [OrcaCore]OrcaCore.ExecutionResourceIssue? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore]OrcaCore.ExecutionResourceIssueReason Reason { get:public; init:public }
+  property [OrcaCore]OrcaCore.ExecutionResourceName! Resource { get:public; init:public }
+  property [System.Private.CoreLib]System.String? WorkloadClass { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+type public enum OrcaCore.ExecutionResourceIssueReason : [System.Private.CoreLib]System.Int32
+  field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore]OrcaCore.ExecutionResourceIssueReason IncompatibleProfile = 4
+  field public const [OrcaCore]OrcaCore.ExecutionResourceIssueReason LegacyThrottleConflict = 5
+  field public const [OrcaCore]OrcaCore.ExecutionResourceIssueReason MissingKey = 0
+  field public const [OrcaCore]OrcaCore.ExecutionResourceIssueReason UnknownClass = 1
+  field public const [OrcaCore]OrcaCore.ExecutionResourceIssueReason UnsupportedProvider = 3
+  field public const [OrcaCore]OrcaCore.ExecutionResourceIssueReason UnsupportedScope = 2
+type public sealed class OrcaCore.ExecutionResourceName interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.ExecutionResourceName~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  method public <Clone>$() -> [OrcaCore]OrcaCore.ExecutionResourceName!
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public static Create([System.Private.CoreLib]System.String! value) -> [OrcaCore]OrcaCore.ExecutionResourceName!
+  method public virtual sealed Equals([OrcaCore]OrcaCore.ExecutionResourceName? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.ExecutionResourceName? left, [OrcaCore]OrcaCore.ExecutionResourceName? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.ExecutionResourceName? left, [OrcaCore]OrcaCore.ExecutionResourceName? right) -> [System.Private.CoreLib]System.Boolean
   property [System.Private.CoreLib]System.String! Value { get:public }
 type public abstract class OrcaCore.FailureOccurrence interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.FailureOccurrence~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor protected .ctor([OrcaCore]OrcaCore.FailureOccurrence! original)
@@ -1035,6 +1087,99 @@ type public sealed class OrcaCore.ForEachOptions
   method public static Create([System.Private.CoreLib]System.Int32 maxItems, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] maxConcurrency = null) -> [OrcaCore]OrcaCore.ForEachOptions!
   property [System.Private.CoreLib]System.Int32 MaxItems { get:public }
   property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] MaxConcurrency { get:public }
+type public enum OrcaCore.Hosting.AdmissionChange : [System.Private.CoreLib]System.Int32
+  field public [System.Private.CoreLib]System.Int32 value__
+  field public const [OrcaCore]OrcaCore.Hosting.AdmissionChange Capacity = 1
+  field public const [OrcaCore]OrcaCore.Hosting.AdmissionChange Demand = 2
+type public abstract class OrcaCore.Hosting.AdmissionDecision interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.Hosting.AdmissionDecision~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor protected .ctor([OrcaCore]OrcaCore.Hosting.AdmissionDecision! original)
+  method protected virtual PrintMembers([System.Private.CoreLib]System.Text.StringBuilder! builder) -> [System.Private.CoreLib]System.Boolean
+  method public abstract <Clone>$() -> [OrcaCore]OrcaCore.Hosting.AdmissionDecision!
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual Equals([OrcaCore]OrcaCore.Hosting.AdmissionDecision? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.Hosting.AdmissionDecision? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.Hosting.AdmissionDecision? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.Type! EqualityContract { get:protected virtual }
+type public sealed class OrcaCore.Hosting.AdmissionDecision+DeferFor : [OrcaCore]OrcaCore.Hosting.AdmissionDecision~ interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.Hosting.AdmissionDecision+DeferFor~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.TimeSpan Delay)
+  method protected override PrintMembers([System.Private.CoreLib]System.Text.StringBuilder! builder) -> [System.Private.CoreLib]System.Boolean
+  method public Deconstruct(out [System.Private.CoreLib]System.TimeSpan Delay) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public override sealed Equals([OrcaCore]OrcaCore.Hosting.AdmissionDecision? other) -> [System.Private.CoreLib]System.Boolean
+  method public virtual <Clone>$() -> [OrcaCore]OrcaCore.Hosting.AdmissionDecision+DeferFor!
+  method public virtual sealed Equals([OrcaCore]OrcaCore.Hosting.AdmissionDecision+DeferFor? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.Hosting.AdmissionDecision+DeferFor? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision+DeferFor? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.Hosting.AdmissionDecision+DeferFor? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision+DeferFor? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.TimeSpan Delay { get:public; init:public }
+  property [System.Private.CoreLib]System.Type! EqualityContract { get:protected override }
+type public sealed class OrcaCore.Hosting.AdmissionDecision+Eligible : [OrcaCore]OrcaCore.Hosting.AdmissionDecision~ interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.Hosting.AdmissionDecision+Eligible~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.TimeSpan ValidFor)
+  method protected override PrintMembers([System.Private.CoreLib]System.Text.StringBuilder! builder) -> [System.Private.CoreLib]System.Boolean
+  method public Deconstruct(out [System.Private.CoreLib]System.TimeSpan ValidFor) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public override sealed Equals([OrcaCore]OrcaCore.Hosting.AdmissionDecision? other) -> [System.Private.CoreLib]System.Boolean
+  method public virtual <Clone>$() -> [OrcaCore]OrcaCore.Hosting.AdmissionDecision+Eligible!
+  method public virtual sealed Equals([OrcaCore]OrcaCore.Hosting.AdmissionDecision+Eligible? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.Hosting.AdmissionDecision+Eligible? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision+Eligible? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.Hosting.AdmissionDecision+Eligible? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision+Eligible? right) -> [System.Private.CoreLib]System.Boolean
+  property [System.Private.CoreLib]System.TimeSpan ValidFor { get:public; init:public }
+  property [System.Private.CoreLib]System.Type! EqualityContract { get:protected override }
+type public sealed class OrcaCore.Hosting.AdmissionDecision+WaitForChange : [OrcaCore]OrcaCore.Hosting.AdmissionDecision~ interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.Hosting.AdmissionDecision+WaitForChange~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([OrcaCore]OrcaCore.Hosting.AdmissionChange Change, [System.Private.CoreLib]System.TimeSpan ReviewAfter)
+  method protected override PrintMembers([System.Private.CoreLib]System.Text.StringBuilder! builder) -> [System.Private.CoreLib]System.Boolean
+  method public Deconstruct(out [OrcaCore]OrcaCore.Hosting.AdmissionChange Change, out [System.Private.CoreLib]System.TimeSpan ReviewAfter) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public override sealed Equals([OrcaCore]OrcaCore.Hosting.AdmissionDecision? other) -> [System.Private.CoreLib]System.Boolean
+  method public virtual <Clone>$() -> [OrcaCore]OrcaCore.Hosting.AdmissionDecision+WaitForChange!
+  method public virtual sealed Equals([OrcaCore]OrcaCore.Hosting.AdmissionDecision+WaitForChange? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.Hosting.AdmissionDecision+WaitForChange? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision+WaitForChange? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.Hosting.AdmissionDecision+WaitForChange? left, [OrcaCore]OrcaCore.Hosting.AdmissionDecision+WaitForChange? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore]OrcaCore.Hosting.AdmissionChange Change { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan ReviewAfter { get:public; init:public }
+  property [System.Private.CoreLib]System.Type! EqualityContract { get:protected override }
+type public sealed class OrcaCore.Hosting.AdmissionSnapshot interfaces [[System.Private.CoreLib]System.IEquatable`1[[OrcaCore]OrcaCore.Hosting.AdmissionSnapshot~]~] attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([OrcaCore]OrcaCore.ExecutionResourceName! Resource, [System.Private.CoreLib]System.String? WorkloadClass attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], [System.Private.CoreLib]System.TimeSpan WaitAge, [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] FreeSlots, [System.Private.CoreLib]System.Collections.Generic.IReadOnlyDictionary`2[[System.Private.CoreLib]System.String!, [System.Private.CoreLib]System.Int32]! Demand, [System.Private.CoreLib]System.TimeSpan DecisionTime, [System.Private.CoreLib]System.Int64 Revision)
+  method public <Clone>$() -> [OrcaCore]OrcaCore.Hosting.AdmissionSnapshot!
+  method public Deconstruct(out [OrcaCore]OrcaCore.ExecutionResourceName! Resource, out [System.Private.CoreLib]System.String? WorkloadClass attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)], out [System.Private.CoreLib]System.TimeSpan WaitAge, out [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] FreeSlots, out [System.Private.CoreLib]System.Collections.Generic.IReadOnlyDictionary`2[[System.Private.CoreLib]System.String!, [System.Private.CoreLib]System.Int32]! Demand, out [System.Private.CoreLib]System.TimeSpan DecisionTime, out [System.Private.CoreLib]System.Int64 Revision) -> [System.Private.CoreLib]System.Void
+  method public override Equals([System.Private.CoreLib]System.Object? obj) -> [System.Private.CoreLib]System.Boolean
+  method public override GetHashCode() -> [System.Private.CoreLib]System.Int32
+  method public override ToString() -> [System.Private.CoreLib]System.String!
+  method public virtual sealed Equals([OrcaCore]OrcaCore.Hosting.AdmissionSnapshot? other) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Equality([OrcaCore]OrcaCore.Hosting.AdmissionSnapshot? left, [OrcaCore]OrcaCore.Hosting.AdmissionSnapshot? right) -> [System.Private.CoreLib]System.Boolean
+  operator public static op_Inequality([OrcaCore]OrcaCore.Hosting.AdmissionSnapshot? left, [OrcaCore]OrcaCore.Hosting.AdmissionSnapshot? right) -> [System.Private.CoreLib]System.Boolean
+  property [OrcaCore]OrcaCore.ExecutionResourceName! Resource { get:public; init:public }
+  property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyDictionary`2[[System.Private.CoreLib]System.String!, [System.Private.CoreLib]System.Int32]! Demand { get:public; init:public }
+  property [System.Private.CoreLib]System.Int64 Revision { get:public; init:public }
+  property [System.Private.CoreLib]System.Nullable`1[[System.Private.CoreLib]System.Int32] FreeSlots { get:public; init:public }
+  property [System.Private.CoreLib]System.String? WorkloadClass { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [System.Private.CoreLib]System.TimeSpan DecisionTime { get:public; init:public }
+  property [System.Private.CoreLib]System.TimeSpan WaitAge { get:public; init:public }
+type public sealed class OrcaCore.Hosting.ExecutionResourceCatalog attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  method public static Create([System.Private.CoreLib]System.Action`1[[OrcaCore]OrcaCore.Hosting.ExecutionResourceCatalogBuilder!]! configure) -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceCatalog!
+  property [OrcaCore]OrcaCore.Hosting.ExecutionResourceCatalog! Empty { get:public static }
+type public sealed class OrcaCore.Hosting.ExecutionResourceCatalogBuilder attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  method public For([OrcaCore]OrcaCore.ExecutionResourceName! resource) -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceScopeBuilder!
+type public sealed class OrcaCore.Hosting.ExecutionResourceClassBuilder
+  method public MaxConcurrent([System.Private.CoreLib]System.Int32 maximum) -> [System.Private.CoreLib]System.Void
+type public sealed class OrcaCore.Hosting.ExecutionResourceProfileBuilder attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  method public ForClass([System.Private.CoreLib]System.String! workloadClass) -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceClassBuilder!
+  method public MaxConcurrent([System.Private.CoreLib]System.Int32 maximum) -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceProfileBuilder!
+  method public MaxStarts([System.Private.CoreLib]System.Int32 count, [System.Private.CoreLib]System.TimeSpan interval) -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceProfileBuilder!
+  method public MaxStartsPerLane([System.Private.CoreLib]System.Int32 count, [System.Private.CoreLib]System.TimeSpan interval) -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceProfileBuilder!
+  method public WithPolicy([System.Private.CoreLib]System.String! id, [System.Private.CoreLib]System.Int32 version, [System.Private.CoreLib]System.String! configurationDigest, [OrcaCore]OrcaCore.Hosting.IAdmissionPolicy! policy) -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceProfileBuilder!
+type public sealed class OrcaCore.Hosting.ExecutionResourceScopeBuilder attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  method public Distributed() -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceProfileBuilder!
+  method public OnThisHost() -> [OrcaCore]OrcaCore.Hosting.ExecutionResourceProfileBuilder!
+type public interface OrcaCore.Hosting.IAdmissionPolicy
+  method public abstract Evaluate([OrcaCore]OrcaCore.Hosting.AdmissionSnapshot! snapshot) -> [OrcaCore]OrcaCore.Hosting.AdmissionDecision!
 type public sealed class OrcaCore.Hosting.StepExecutionThrottle attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   method public static For<TStep>([System.Private.CoreLib]System.Int32 maxConcurrency) -> [OrcaCore]OrcaCore.Hosting.StepExecutionThrottle! where [TStep : attributes [[System.Private.CoreLib]System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembersAttribute(8192), [System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]]
   property [System.Private.CoreLib]System.Int32 MaxConcurrency { get:public }
@@ -1240,6 +1385,10 @@ type public sealed class OrcaCore.TransientPoolName interfaces [[System.Private.
   method public static Create([System.Private.CoreLib]System.String! value) -> [OrcaCore]OrcaCore.TransientPoolName!
   method public virtual sealed Equals([OrcaCore]OrcaCore.TransientPoolName? other) -> [System.Private.CoreLib]System.Boolean
   property [System.Private.CoreLib]System.String! Value { get:public }
+type public sealed class OrcaCore.UsesResourceAttribute : [System.Private.CoreLib]System.Attribute~ attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
+  ctor public .ctor([System.Private.CoreLib]System.String! resource, [System.Private.CoreLib]System.String? workloadClass = null attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)])
+  property [OrcaCore]OrcaCore.ExecutionResourceName! Resource { get:public }
+  property [System.Private.CoreLib]System.String? WorkloadClass { get:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
 type public sealed class OrcaCore.Validation`1 attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   generic T : attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
   method public TryGetValue(out !T? result) -> [System.Private.CoreLib]System.Boolean

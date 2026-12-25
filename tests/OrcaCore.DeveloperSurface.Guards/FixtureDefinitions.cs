@@ -126,6 +126,10 @@ internal static class OpenSpec24History
         ReadAmendments("storage-scenarios-canonical.json",
             "cd191dc8a84fcb2d5d7dd4d4ff95306db335a1c870a45fa231ecb161580cdb89"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> ExecutionResources = new(() =>
+        ReadAmendments("execution-resources-canonical.json",
+            "a546d75668d5f9743eab613f4c905cff5bb5e1b31b5ce881427a680274872fbe"));
+
     private static readonly Lazy<Dictionary<string, Amendment>> DurableTerminal = new(() =>
         ReadAmendments("durable-terminal-canonical.json",
             "820f4c0bb983a569cd572e5a0caba52f1ad5a00219398243ba4c0a92776201f6"));
@@ -153,7 +157,7 @@ internal static class OpenSpec24History
     internal static void VerifyStorageIsolation()
     {
         foreach (var path in StorageIsolation.Value.Keys.Union(StorageActivation.Value.Keys)
-                     .Union(ProviderOptimization.Value.Keys).Union(StorageScenarios.Value.Keys))
+                     .Union(ProviderOptimization.Value.Keys).Union(StorageScenarios.Value.Keys).Union(ExecutionResources.Value.Keys))
             _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
@@ -210,7 +214,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(LeaseConfirmation.Value, path, live);
+        var reviewed = Revert(ExecutionResources.Value, path, live);
+        reviewed = Revert(LeaseConfirmation.Value, path, reviewed);
         reviewed = Revert(DurableTerminalGuidance.Value, path, reviewed);
         reviewed = Revert(DurableTerminal.Value, path, reviewed);
         reviewed = Revert(StorageScenarios.Value, path, reviewed);
@@ -231,6 +236,7 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        ExecutionResources.Value.ContainsKey(path) ||
         LeaseConfirmation.Value.ContainsKey(path) ||
         DurableTerminalGuidance.Value.ContainsKey(path) || DurableTerminal.Value.ContainsKey(path) ||
         StorageScenarios.Value.ContainsKey(path) ||

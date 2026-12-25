@@ -17,13 +17,16 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<Result<AppendEventsResult>> AppendWorkflowAsync(ProviderCommitBatch batch,
         CancellationToken cancellationToken)
     {
+        var original = batch;
         WorkflowCatalogKey? waitKey = null;
         InstanceAuthority? authority = null;
         DateTimeOffset observed = default;
         var admitted = false;
+        RelationalInstanceAuthority.OrdinaryLocks? ordinary = null;
+        CancellationToken writeToken = default;
         try
         {
-            return await ChangeAsync(
+            var outcome = await ChangeAsync(
                 engine =>
                 {
                     engine.ClaimTime = observed;
@@ -39,11 +42,13 @@ internal sealed partial class SqlServerWorkflowStore
                     command.Parameters.Add(new SqlParameter("@id", batch.StreamId.InstanceId.Value));
                     if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not null)
                         throw new DagAggregateCollisionException();
-                    var (row, now) = await Authority.LockAsync(connection, transaction,
-                        batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
+                    var (row, now) = ordinary is null
+                        ? await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, writeToken).ConfigureAwait(false)
+                        : (ordinary.Owners[batch.StreamId.InstanceId.Value],
+                            await Authority.TimeAsync(connection, transaction, writeToken).ConfigureAwait(false));
                     authority = row;
                     observed = now;
-                    admitted = row.Allows(batch, now);
+                    admitted = row.Allows(batch, now) && (ordinary is null || ordinary.Prepare(ref batch, now));
                 },
                 beforeLock: async (connection, transaction) =>
                 {
@@ -53,8 +58,16 @@ internal sealed partial class SqlServerWorkflowStore
                 },
                 exclusive: false,
                 shouldSave: result => result.IsSuccess,
-                load: (records, ct) => records.LoadAppendAsync(batch, async (connection, transaction) =>
+                load: (records, ct) => records.LoadAppendAsync(original, async (connection, transaction, witnesses) =>
                 {
+                    batch = original;
+                    writeToken = ct;
+                    if (batch.Ordinary is { } request)
+                    {
+                        ordinary = await Authority.LockOrdinaryAsync(connection, transaction, request, witnesses, ct)
+                            .ConfigureAwait(false) ?? throw new SqlServerWorkflowRecords.RoutingChangedException();
+                        return;
+                    }
                     _ = await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, ct)
                         .ConfigureAwait(false);
                 }, ct),
@@ -66,9 +79,19 @@ internal sealed partial class SqlServerWorkflowStore
                             await Catalog.InsertWaitAsync(connection, transaction, waitKey, batch.WaitContract!.Canonical, cancellationToken)
                                 .ConfigureAwait(false);
                         authority!.Committed(batch);
+                        if (ordinary is not null)
+                            await Authority.SaveOrdinaryAsync(connection, transaction, ordinary, batch, writeToken).ConfigureAwait(false);
                     }
-                    await Authority.SaveAsync(connection, transaction, authority!, cancellationToken).ConfigureAwait(false);
+                    await Authority.SaveAsync(connection, transaction, authority!, writeToken).ConfigureAwait(false);
                 }).ConfigureAwait(false);
+            return outcome.IsSuccess ? Result<AppendEventsResult>.Success(outcome.Value with
+            {
+                Parked = batch.Parked, ResourceWake = authority!.ReleasedResources is not null
+            }) : outcome;
+        }
+        catch (SqlServerWorkflowRecords.OrdinaryBusyException)
+        {
+            return InstanceAuthority.Conflict();
         }
         catch (WaitContractMismatchException)
         {

@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 811,
-    "physicalDeclarations": 2772,
-    "activeFiles": 647,
-    "activeDeclarations": 2043,
+    "physicalFiles": 815,
+    "physicalDeclarations": 2798,
+    "activeFiles": 651,
+    "activeDeclarations": 2069,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -1697,7 +1697,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableWorkflowCatalogTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Facade/DurableWorkflowFacadeTests.cs",
@@ -2066,10 +2066,16 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Governance/ExecutionResourceTests.cs",
+      "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
+      "status": "active",
+      "declarations": 9
+    },
+    {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Governance/HostGovernanceExecutionTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Governance/HostGovernanceOptionsTests.cs",
@@ -3026,6 +3032,12 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.Quarantine.cs",
+      "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
@@ -3368,6 +3380,12 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/DistributedResourceCertification.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/DurableContinuationCertification.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -3674,10 +3692,16 @@
       "declarations": 2
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.Resources.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 0
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/MessageDispatcherCertificationTests.cs",
@@ -4307,7 +4331,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlOwnerProcessTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlPromotionRecoveryTests.cs",
@@ -4427,7 +4451,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTimerSchedulerCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 3
+      "declarations": 4
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTypedSubscriptionTests.cs",
@@ -4649,7 +4673,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerOwnerProcessTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerPoolObservationTests.cs",
@@ -4805,7 +4829,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTimerSchedulerCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 4
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerTransactionBarrier.cs",

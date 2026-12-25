@@ -10,6 +10,12 @@ public sealed class EphemeralNestedBuilder<TInput, TState>
     public EphemeralNestedBuilder<TInput, TState> Then<TStep>() where TStep : IStep<TState> { TypedAuthoringBoundary.Operations.Then<TInput, TState, NoAuthoringValue, TStep>(implementation); return this; }
     public EphemeralNestedBuilder<TInput, TState> Then(Func<StepContext<TState>, ValueTask> body) { TypedAuthoringBoundary.Operations.Then<TInput, TState, NoAuthoringValue>(implementation, body); return this; }
     public EphemeralNestedBuilder<TInput, TState> Then(Func<StepContext<TState>, CancellationToken, ValueTask> body) { TypedAuthoringBoundary.Operations.Then<TInput, TState, NoAuthoringValue>(implementation, body); return this; }
+    public EphemeralNestedBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<TInput, TState, NoAuthoringValue>(implementation, resource, workloadClass);
+        return this;
+    }
+
     public EphemeralNestedBuilder<TInput, TState> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null) { TypedAuthoringBoundary.Operations.WithRetry<TInput, TState, NoAuthoringValue>(implementation, maxAttempts, fixedDelay); return this; }
     public EphemeralNestedBuilder<TInput, TState> WithStepTimeout(TimeSpan timeout) { TypedAuthoringBoundary.Operations.WithStepTimeout<TInput, TState, NoAuthoringValue>(implementation, timeout); return this; }
     public EphemeralNestedBuilder<TInput, TState> WithTransientPool(TransientPoolName pool) { TypedAuthoringBoundary.Operations.WithTransientPool<TInput, TState, NoAuthoringValue>(implementation, pool); return this; }
@@ -52,6 +58,12 @@ public sealed class DurableNestedBuilder<TInput, TState>
     internal DurableNestedBuilder(AuthoringKernelHandle implementation) => this.implementation = implementation;
 
     public DurableNestedBuilder<TInput, TState> Then<TStep>() where TStep : IStep<TState> { TypedAuthoringBoundary.Operations.Then<TInput, TState, NoAuthoringValue, TStep>(implementation); return this; }
+    public DurableNestedBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        TypedAuthoringBoundary.Operations.UsingResource<TInput, TState, NoAuthoringValue>(implementation, resource, workloadClass);
+        return this;
+    }
+
     public DurableNestedBuilder<TInput, TState> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null) { TypedAuthoringBoundary.Operations.WithRetry<TInput, TState, NoAuthoringValue>(implementation, maxAttempts, fixedDelay); return this; }
     public DurableNestedBuilder<TInput, TState> WithStepTimeout(TimeSpan timeout) { TypedAuthoringBoundary.Operations.WithStepTimeout<TInput, TState, NoAuthoringValue>(implementation, timeout); return this; }
 

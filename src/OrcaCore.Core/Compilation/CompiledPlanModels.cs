@@ -92,6 +92,7 @@ internal sealed record CompiledPolicyPlan
 
     public bool CancellationEnabled { get; init; }
 
+    internal ExecutionResourceBinding? Resource { get; init; }
     public string? TransientPoolKey { get; init; }
 
     public IReadOnlyList<string> DurableResourceKeys { get; init; } = [];

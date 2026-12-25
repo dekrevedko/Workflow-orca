@@ -1,11 +1,24 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 371,
-  "recordBytes": 98517,
-  "recordSha256": "726d92572159d886a2163052414917936938fda49f49f7b0ea04d73773f3bfcf",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 386,
+  "recordBytes": 102361,
+  "recordSha256": "5d18e2b2f55986a6216ab911207b66d5a06e18dcc8d853a8da72e59ca50a0c31",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "durable-runtime",
+      "count": 2,
+      "turnsGreenChange": "plan-resource-aware-scheduling",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "workflow-contracts",
+      "count": 3,
+      "turnsGreenChange": "add-managed-resource-integration",
+      "turnsGreenTask": "1.2"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -242,11 +255,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 117,
-  "capabilityDirectoryBytes": 9537,
-  "capabilityDirectorySha256": "269febea4120e6606ce28ee75a500b87d39551b26b37a63b8ca9a34ccf06008f",
-  "artifactPath": "openspec/changes/serialize-lease-confirmation-outcomes/artifacts/sync-openspec-provenance-2026-12-24.md",
-  "artifactNormalizedSha256": "92a0068fd6d37aa157edf0bc79802b42cebfcf68fe430f05820e08e71e60a68e",
+  "capabilityDirectoryCount": 125,
+  "capabilityDirectoryBytes": 10194,
+  "capabilityDirectorySha256": "5002d23dabb6ee8a7d818716283d67e0dbe73583fa9e4280e6e54313fbf0aef0",
+  "artifactPath": "openspec/changes/add-shared-execution-resource-limits/artifacts/combined-openspec-provenance-2026-12-24.md",
+  "artifactNormalizedSha256": "78a7462c1a39b0c6a14f60039c14a05a5f605e178a8def79584a1735fc983133",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

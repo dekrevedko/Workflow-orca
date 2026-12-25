@@ -3,10 +3,11 @@ using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Providers.InMemory;
 
-internal sealed partial class InMemoryWorkflowProvider : IInstanceAuthorityStore
+internal sealed partial class InMemoryWorkflowProvider : IOrdinaryAdmissionStore
 {
     private readonly Guid incarnation = Guid.CreateVersion7();
     private readonly Dictionary<Guid, InstanceAuthority> authorities = [];
+    private readonly Dictionary<string, OrdinaryBudget> ordinaryBudgets = new(StringComparer.Ordinal);
 
     internal ValueTask<ResourceGovernanceAppendResult> WithGovernanceFence(GovernanceFence fence,
         Func<bool, ResourceGovernanceAppendResult> operation)
@@ -41,8 +42,28 @@ internal sealed partial class InMemoryWorkflowProvider : IInstanceAuthorityStore
             token.ThrowIfCancellationRequested();
             if (!authorities.TryGetValue(instance, out var row))
                 authorities[instance] = row = new InstanceAuthority { Instance = instance, Store = incarnation };
-            return ValueTask.FromResult(apply(row, ClaimNow()));
+            var result = apply(row, ClaimNow());
+            WakeHeads(row);
+            return ValueTask.FromResult(result);
         }
+    }
+
+    private IEnumerable<OrdinaryWait> Heads(byte[] key) =>
+        authorities.Values.Where(row => row.OrdinaryWaits is not null)
+            .SelectMany(row => row.OrdinaryWaits!.Values)
+            .Where(wait => wait.Request.Key.AsSpan().SequenceEqual(key))
+            .GroupBy(wait => wait.Request.Policy.Class)
+            .Select(group => group.MinBy(wait => wait.Sequence)!);
+
+    private bool WakeHeads(InstanceAuthority? row)
+    {
+        if (row?.ReleasedResources is not { } keys) return false;
+        foreach (var request in keys)
+            foreach (var head in Heads(request.Key))
+                if (head.Due > row.Floor)
+                    authorities[head.Request.Dispatch.Grant.Instance].OrdinaryWaits![head.Id] = head with { Due = row.Floor };
+        row.ClearWaitEffects();
+        return true;
     }
 
     public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null)

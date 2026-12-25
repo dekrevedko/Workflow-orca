@@ -1,4 +1,5 @@
 using OrcaCore.Core.Compilation;
+using OrcaCore.Core.Definitions;
 using OrcaCore.Engine.Durable.Diagnostics;
 
 namespace OrcaCore.Engine.Durable;
@@ -10,7 +11,7 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
     private WorkflowContractCandidate Candidate(Guid id, int version, string fingerprint, object definition)
     {
         var compiled = WorkflowContractCandidate.Create(id, version, fingerprint, definition);
-        return runtime.Contracts?.Effects.Bind(compiled, definition) ?? compiled;
+        return runtime.Definitions.Candidate(compiled, definition);
     }
 
     // A provider can reject a binding. Do not run provider I/O from a service
@@ -65,6 +66,9 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                         new DefinitionHostCompatibilityFailure.MissingDurableResourcePools(missingPools));
                 }
 
+                if (ResourceFailure(definition.RuntimeDefinition) is { } resourceFailure)
+                    throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.HostCompatibility(resourceFailure);
+
                 var key = new DefinitionKey(definition.DefinitionId, definition.DefinitionVersion);
                 if (registrations.TryGetValue(key, out var existing))
                 {
@@ -104,6 +108,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
                     d.DefinitionId.Value, d.DefinitionVersion.Value, d.DefinitionFingerprint.Value, d.RuntimeDefinition))
                     .ToArray()) is { } conflict)
             {
+                if (ResourceFailure(batch[conflict.Index].RuntimeDefinition, conflict.Path) is { } failure)
+                    throw global::OrcaCore.Engine.Durable.Internal.DurableContractAdapter.HostCompatibility(failure);
                 System.Diagnostics.Trace.TraceWarning(conflict.Diagnostic);
                 throw StagedRegistrationConflict(batch[conflict.Index], new DefinitionFingerprint(conflict.Fingerprint));
             }
@@ -114,6 +120,9 @@ internal sealed partial class DurableWorkflowDefinitionRegistry
             }
         }
     }
+
+    private DefinitionHostCompatibilityFailure.ExecutionResources? ResourceFailure(object definition,
+        string? conflict = null) => runtime.Definitions.ResourceFailure(definition, eventStore, conflict);
 
     private IReadOnlyList<ResourcePoolName> MissingDurablePools(object runtimeDefinition) =>
         RequiredDurablePools(runtimeDefinition)

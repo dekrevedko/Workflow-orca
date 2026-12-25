@@ -5,6 +5,8 @@ using Xunit;
 
 namespace OrcaCore.Providers.PostgreSql.Tests;
 
+// Resource outcome counters are process-wide, just like the DAG gauges.
+[Collection(PostgreSqlDagPressureCollection.Name)]
 [Trait(Traits.Container, "PostgreSql")]
 [Trait("AC", "AC-648")]
 [Trait("AC", "AC-649")]
@@ -12,6 +14,44 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCertificationTests.Database database)
     : IClassFixture<PostgreSqlResourceGovernanceCertificationTests.Database>
 {
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task DistributedResourceWorkerReadinessAndShutdown()
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await using var command = database.DataSource.CreateCommand($"create schema {schema}");
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        await InstanceOwnerTests.VerifyHostedResourcesAsync(() =>
+            PostgreSqlOwnerProcessWorker.Services(database.ConnectionString, schema), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task DistributedBankPartitions() =>
+        await (await BankAsync()).PartitionsAsync(TestContext.Current.CancellationToken);
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task DistributedBankReplayEvidence() =>
+        await (await BankAsync()).ReplayEvidenceAsync(TestContext.Current.CancellationToken);
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task DistributedBankContention() =>
+        await (await BankAsync()).ContentionAsync(TestContext.Current.CancellationToken);
+
+    private async Task<DistributedResourceCertification> BankAsync()
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await using var command = database.DataSource.CreateCommand($"create schema {schema}");
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        var connection = new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString);
+        return new(schema, port => PostgreSqlOwnerProcessWorker.Services(
+            new Npgsql.NpgsqlConnectionStringBuilder(database.ConnectionString) { Host = "127.0.0.1", Port = port }.ConnectionString,
+            schema), () => new Npgsql.NpgsqlConnection(database.ConnectionString),
+            typeof(PostgreSqlDurableProviderOptions), connection.Port, postgres: true);
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     [Trait("AC", "DR-AC-024")]

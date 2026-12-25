@@ -248,3 +248,7 @@ test scheduling. A backward clock cannot revive a retired epoch. Progress assume
 clocks, bounded lock holders, available storage and a compatible scheduled worker. Compare
 renewal load, admission throughput, fairness, cold recovery, hot keys, unrelated latency,
 deadline and cancellation delivery, failover and drain against the same baseline workloads.
+
+## Ordinary execution resources
+
+Require bounded waiting scans, independent discovery after lost signals, zero periodic permit writers and per-provider paired comparison against the frozen control. Apply the stricter of existing limits and the [admission budgets](../../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-contract.md#measurement-contract).

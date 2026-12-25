@@ -55,6 +55,130 @@ static class DurableRegistration
 }
 ```
 
+### Share an orders database across workers
+
+Use the same resource name and partition on every worker connected to the same
+workflow store. After registering PostgreSQL or the experimental SQL Server
+provider, configure the budget once. This example allows four active step
+invocations across workers and ten starts in any rolling minute across all four.
+
+```csharp
+using OrcaCore;
+using OrcaCore.Hosting;
+
+var db = ExecutionResourceName.Create("orders-db");
+services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+{
+    StructuredExecution = new()
+    {
+        MaxConcurrentExecutionPathsPerInstance = 4,
+        StepThrottles = []
+    },
+    ResourcePools = new()
+    {
+        PartitionId = ResourceGovernancePartitionId.Create("orders"),
+        Pools = []
+    },
+    ExecutionResources = ExecutionResourceCatalog.Create(c =>
+        c.For(db).Distributed().MaxConcurrent(4).MaxStarts(10, TimeSpan.FromMinutes(1)))
+});
+```
+
+On a workflow path, use `.Then<SaveOrder>().UsingResource(db)`. For a step that
+always uses this database, put `[UsesResource("orders-db")]` on the step class
+instead. Other steps can share the same budget without a list of step types in
+the host. Keep calculation and notification in separate steps if only the save
+needs a slot. Avoid a legacy throttle on the same step.
+
+#### How the step gets a connection
+
+Orca checks capacity before calling `ExecuteAsync`. The provider records
+the permit against that physical dispatch. The workflow keeps just the resource
+binding. No connection goes into workflow state, and ordinary admission leaves
+`context.ResourceLease` empty. That property belongs to protected execution.
+
+Use .NET dependency injection to supply the actual database client. For example,
+these registrations use Npgsql and the attribute form of the binding. Use
+`OrdersDb.Key` for the resource name in the host configuration above too.
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using OrcaCore;
+
+services.AddKeyedSingleton<NpgsqlDataSource>(OrdersDb.Key,
+    (_, _) => NpgsqlDataSource.Create(ordersConnectionString));
+services.AddTransient<SaveOrder>();
+
+public static class OrdersDb
+{
+    public const string Key = "orders-db";
+}
+
+[UsesResource(OrdersDb.Key)]
+public sealed class SaveOrder(
+    [FromKeyedServices(OrdersDb.Key)] NpgsqlDataSource source) : IStep<Guid>
+{
+    public async ValueTask<StepResult> ExecuteAsync(
+        StepContext<Guid> context, CancellationToken token)
+    {
+        await using var connection = await source.OpenConnectionAsync(token);
+        await using var command = new NpgsqlCommand(
+            "insert into posted_orders(order_id) values ($1) on conflict (order_id) do nothing",
+            connection);
+        command.Parameters.AddWithValue(context.State);
+        await command.ExecuteNonQueryAsync(token);
+        return new StepResult.Completed();
+    }
+}
+```
+
+Here the workflow passes a stable order ID as its state. The table has a
+unique constraint on `order_id` so replay cannot insert a second row for that
+order. The host owns the shared data source. Each invocation disposes its own
+connection. Open it inside the method, never in the constructor. For SQL Server
+the same pattern works with an injected factory that opens a `SqlConnection`.
+
+A step can run again even when the first database transaction committed.
+For example, a worker can lose the acknowledgement or encounter a conflict
+when saving the workflow result. The same attempt can then run twice. Use
+a stable business key such as `order_id` for deduplication. For a balance
+update, insert a unique receipt and change the balance in one transaction,
+applying the change only when the receipt is new. Each admitted start
+counts against the rate limit even if the receipt already exists.
+
+The shared constant helps keep the two registrations aligned. Orca cannot
+verify which database the injected service actually uses. DI resolves the
+client independently of the admission policy. A manual call outside the
+workflow does not acquire a permit.
+
+For two services sharing a policy, the
+[typed DI prototype](../../openspec/changes/add-shared-execution-resource-limits/artifacts/typed-resource-di.md)
+binds both a data source and a repository to the same name. It includes a
+runnable PostgreSQL example and checks for registration mistakes. The helper
+belongs to the example and adds no new runtime API.
+
+The application still opens and closes its own connections. One start counts
+one admitted invocation, including a fresh retry. A single invocation can issue
+several database transactions. Use one transaction per invocation if you want
+the start limit to bound transaction attempts. A waiting invocation parks
+without occupying a worker. On restart the scheduler can rediscover it even
+when the original wake-up was lost.
+
+The first registered definition using a resource binds its limits and class
+map in the store. An incompatible worker fails registration before it can pick
+up work. Restore the original configuration to recover parked work. Drain
+before migrating to a new key, since two keys create independent budgets.
+Durable currently accepts built-in distributed policies only. A permit can
+expire while an unreachable worker is still running. Keep protected execution
+for effects that must retain capacity until verified stop or settlement.
+
+If `owner_renewal_uncertain` appears, check store reachability, lock waits
+and ownership transitions. During owner shutdown a database interruption
+can be resolved by a confirmed release of the same grant revision. A lost
+renewal reply can leave a newer revision in place. Let the store arbitrate
+recovery. Never resubmit a business effect solely because this counter rose.
+
 ### Customize batches, leases and segment length
 
 This alternative sets the continuation caller limit to 20, the continuation

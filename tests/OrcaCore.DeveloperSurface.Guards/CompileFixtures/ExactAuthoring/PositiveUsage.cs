@@ -35,10 +35,19 @@ public static class PositiveUsage
         CorrelationId correlationId,
         WorkflowOutcomeName outcome,
         AuthoredBranchId branchId,
+        ExecutionResourceName resource,
         TransientPoolName transientPool,
         ResourceLeaseRequest leaseRequest,
         ForEachOptions options)
     {
+        _ = ephemeral.Then<ProbeStep>().UsingResource(resource, "slow");
+        _ = durable.Then<ProbeStep>().UsingResource(resource, "slow");
+        _ = ephemeralNested.Then<ProbeStep>().UsingResource(resource, "slow");
+        _ = durableNested.Then<ProbeStep>().UsingResource(resource, "slow");
+        _ = ephemeralBranch.Then<ProbeStep>().UsingResource(resource, "slow");
+        _ = durableBranch.Then<ProbeStep>().UsingResource(resource, "slow");
+        _ = ephemeralItem.Then<ProbeStep>().UsingResource(resource, "slow");
+        _ = durableItem.Then<ProbeStep>().UsingResource(resource, "slow");
         _ = Workflow.Ephemeral<object>(definitionId, definitionVersion).Init<object>(_ => new object());
         _ = Workflow.Durable<object>(definitionId, definitionVersion).Init<object>(_ => new object());
 

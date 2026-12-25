@@ -49,8 +49,8 @@ def mutate(name, source):
         # reject a stale prepared invocation. Omit both for a leased entry.
         source = replace_once(source, 'if (authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(',
             'if (!insideLease && authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(')
-        return replace_once(source, 'if (owner is not null)\n                    {\n                        dispatch = await owner.BeginAsync(',
-            'if (!insideLease && owner is not null)\n                    {\n                        dispatch = await owner.BeginAsync(')
+        return replace_once(source, 'if (owner is not null)\n                    {\n                        dispatch = instruction.Policy.Resource is not null',
+            'if (!insideLease && owner is not null)\n                    {\n                        dispatch = instruction.Policy.Resource is not null')
     if name == 'RetiredAdmissionAckUpserts':
         source = replace_once(source, 'if (owner.Installed(slot) && slot.Phase == Phase.Pending && version.Value > slot.ExpectedW)',
             'if (version.Value > slot.ExpectedW)')
@@ -151,7 +151,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     registry=ROOT/'verification/tla/resource-coverage/R05-runtime-inventory.json'
-    assert sha(registry.read_bytes()) == '907008ebfba2934648b6dc18c0cdc5868061c9d9b1d0934556df0f80644aa965'
+    assert sha(registry.read_bytes()) == 'bde6beaff6de8b003cac38f688a4782adc05a9bb3473414b65299f4a3d571422'
     for entry in (json.loads(registry.read_text(encoding='utf-8'))['sourceInputs'] + json.loads(registry.read_text(encoding='utf-8'))['bookkeepingInputs']):
         assert sha((ROOT/entry['path']).read_bytes()) == entry['sha256'], entry['path']
     originals={name:(ROOT/name).read_bytes() for name in {entry[1] for entry in CASES}}

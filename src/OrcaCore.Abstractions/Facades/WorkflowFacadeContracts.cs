@@ -51,6 +51,21 @@ public abstract record DefinitionHostCompatibilityFailure
         public IReadOnlyList<ResourcePoolName> PoolNames { get; }
     }
 
+    public sealed record ExecutionResources : DefinitionHostCompatibilityFailure
+    {
+        public ExecutionResources(IReadOnlyList<ExecutionResourceIssue> issues)
+        {
+            ArgumentNullException.ThrowIfNull(issues);
+            if (issues.Count == 0 || issues.Any(i => i?.Resource is null))
+                throw new ArgumentException("A nonempty set of resource issues is required.", nameof(issues));
+            Issues = Array.AsReadOnly(issues.Distinct().OrderBy(i => i.Resource.Value, StringComparer.Ordinal)
+                .ThenBy(i => i.WorkloadClass, StringComparer.Ordinal)
+                .ThenBy(i => i.Reason.ToString(), StringComparer.Ordinal).ToArray());
+        }
+
+        public IReadOnlyList<ExecutionResourceIssue> Issues { get; }
+    }
+
     public sealed record MissingWorkflowEventDispatcher : DefinitionHostCompatibilityFailure;
 
     private static IReadOnlyList<TName> CopyPoolNames<TName>(IReadOnlyList<TName> poolNames)

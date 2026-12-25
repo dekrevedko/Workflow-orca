@@ -3,6 +3,7 @@ assembly OrcaCore.Engine.Ephemeral
 type public sealed class OrcaCore.Hosting.EphemeralEngineHostOptions attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]
   ctor public .ctor()
   property [OrcaCore.Engine.Ephemeral]OrcaCore.Hosting.EphemeralTerminalRetentionPolicy? TerminalRetention { get:public; init:public } attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(2)]
+  property [OrcaCore]OrcaCore.Hosting.ExecutionResourceCatalog! ExecutionResources { get:public; init:public }
   property [OrcaCore]OrcaCore.Hosting.StructuredExecutionHostOptions! StructuredExecution { get:public; init:public }
   property [System.Private.CoreLib]System.Collections.Generic.IReadOnlyList`1[[OrcaCore.Engine.Ephemeral]OrcaCore.Hosting.TransientPoolDefinition!]! TransientPools { get:public; init:public }
 type public sealed class OrcaCore.Hosting.EphemeralHostShutdownIncompleteException : [OrcaCore]OrcaCore.OrcaCoreException~ attributes [[System.Private.CoreLib]System.Runtime.CompilerServices.NullableAttribute(0)]

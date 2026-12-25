@@ -142,7 +142,7 @@ internal abstract class WorkflowAuthoringSession<TState, TSelf>
         nodes.Add(new SelectedStepAuthoringNode<TState>(
             typeof(TStep),
             null,
-            ConsumePendingPolicies()));
+            ConsumePendingPolicies().WithDefault<TStep>()));
     }
 
     /// <summary>
@@ -237,12 +237,28 @@ internal abstract class WorkflowAuthoringSession<TState, TSelf>
         return Self;
     }
 
+    internal void DecoratePreviousWithResource(ExecutionResourceName resource, string? workloadClass)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        using var operation = Mutate();
+        var step = PreviousDecoratableStep("execution resource");
+        var binding = new ExecutionResourceBinding(resource,
+            workloadClass is null ? null : ExecutionResourceName.Validate(workloadClass));
+        if (step.StepType is null || step.StepFactory is not null || step.Policies.PoolKey is not null ||
+            step.Policies.HasResourceDecorator || step.Policies.Resource is { } declared && declared != binding)
+            throw AuthoringContracts.MisplacedDecorator("execution resource", nodes.Count - 1);
+        nodes[^1] = step with
+        {
+            Policies = step.Policies with { Resource = binding, HasResourceDecorator = true }
+        };
+    }
+
     internal void DecoratePreviousWithPool(string poolKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(poolKey);
         using var operation = Mutate();
         var step = PreviousDecoratableStep("transient pool");
-        if (step.Policies.PoolKey is not null)
+        if (step.Policies.PoolKey is not null || step.Policies.Resource is not null)
         {
             throw AuthoringContracts.MisplacedDecorator("transient pool", nodes.Count - 1);
         }

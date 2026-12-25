@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 
 namespace OrcaCore.Providers.SqlServer.Internal;
 
-internal sealed partial class SqlServerWorkflowStore : IInstanceAuthorityStore
+internal sealed partial class SqlServerWorkflowStore : IOrdinaryAdmissionStore
 {
     // All ports on this host stay bound to the first observed store,
     // even when governance has only performed reads before a restore.
@@ -36,13 +36,17 @@ internal sealed partial class SqlServerWorkflowStore : IInstanceAuthorityStore
         {
             return await Authority.DiscoverAsync(limit, token, after).ConfigureAwait(false);
         }
-        // Stopping recovery can interrupt the shared admission lock. SqlClient sometimes
-        // reports the attention acknowledgement as a native error on this read-only scan.
-        catch (SqlException error) when (token.IsCancellationRequested &&
-            error.Message.Contains("Operation cancelled by user", StringComparison.OrdinalIgnoreCase) &&
-            error.Errors.Cast<SqlError>().All(item => item.Number == 0))
+        catch (Exception error) when (token.IsCancellationRequested && IsCancellation(error))
         {
             throw new OperationCanceledException("SQL Server recovery discovery was cancelled.", error, token);
         }
     }
+
+    // SqlClient does not always report a cancelled command as a cancelled task. It can throw
+    // InvalidOperationException while sending the command, or SqlException with its own error 0.
+    // SQL Server adds error 3980 when the attention signal reaches it before the batch starts.
+    private static bool IsCancellation(Exception error) =>
+        (error is SqlException or InvalidOperationException) &&
+        error.Message.Contains("Operation cancelled by user", StringComparison.OrdinalIgnoreCase) &&
+        (error is not SqlException native || native.Errors.Cast<SqlError>().All(item => item.Number is 0 or 3980));
 }

@@ -58,7 +58,7 @@ internal sealed partial class ConversionCoordinator
         string[] empty =
         [
             "orcacore_workflow_records", "orcacore_stream_heads", "orcacore_stream_events", "orcacore_subscription_members",
-            "orcacore_contract_bindings", "orcacore_instance_authority", "orcacore_provider_state", "dag_runs",
+            "orcacore_contract_bindings", "orcacore_instance_authority", "orcacore_ordinary_budgets", "orcacore_ordinary_waits", "orcacore_provider_state", "dag_runs",
             "dag_run_nodes", "dag_run_events", "dag_run_operations", "dag_run_lease_requests", "dag_run_subscriptions"
         ];
         var predicates = string.Join(" and ", empty.Select(name => $"not exists (select 1 from {store.Prefix}{name})"));

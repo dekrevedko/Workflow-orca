@@ -6,7 +6,7 @@ namespace OrcaCore.Abstractions.Providers;
 
 // All SQL identifiers come from provider-owned constants or the provider's quoted schema.
 // The state transition is shared with InMemory. The lock and the workflow append share a transaction.
-internal sealed class RelationalInstanceAuthority(
+internal sealed partial class RelationalInstanceAuthority(
     Func<CancellationToken, ValueTask<DbConnection>> open,
     string prefix,
     bool postgres,
@@ -69,20 +69,25 @@ internal sealed class RelationalInstanceAuthority(
     internal async ValueTask<IReadOnlyList<Guid>> DiscoverAsync(int limit, CancellationToken token, Guid? after)
     {
         await using var connection = await open(token).ConfigureAwait(false);
-        await using var transaction = postgres ? null :
-            await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
-        if (transaction is not null) await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, token).ConfigureAwait(false);
+        await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
         var now = await TimeAsync(connection, transaction, token).ConfigureAwait(false);
+        await ReconcileDueAsync(connection, transaction, now, after, limit, token).ConfigureAwait(false);
+        // A writer holding one of these waits also holds its authority or will change
+        // it next. Waiting for it here while the authority is read can deadlock.
+        var skip = postgres ? "" : " with (readpast,readcommittedlock)";
+        var due = $"(a.recover_at <= @now or exists (select 1 from {waits} w{skip} where w.instance_id=a.instance_id and w.due_at<=@now))";
         var query = postgres
-            ? $"select instance_id from {table} where recover_at <= @now and instance_id > @after " +
+            ? $"select instance_id from {table} a where {due} and instance_id > @after " +
               "order by instance_id limit @limit for update skip locked"
-            : $"select top (@limit) instance_id from {table} with (readpast,readcommittedlock) " +
-              "where recover_at <= @now and instance_id > @after order by instance_id";
+            : $"select top (@limit) instance_id from {table} a with (readpast,readcommittedlock) " +
+              $"where {due} and instance_id > @after order by instance_id";
         await using var command = Command(connection, transaction, query, ("now", now), ("limit", limit),
             ("after", after ?? Guid.Empty));
-        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
         var instances = new List<Guid>();
-        while (await reader.ReadAsync(token).ConfigureAwait(false)) instances.Add(reader.GetGuid(0));
+        await using (var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false))
+            while (await reader.ReadAsync(token).ConfigureAwait(false)) instances.Add(reader.GetGuid(0));
+        await transaction.CommitAsync(token).ConfigureAwait(false);
         return instances;
     }
 
@@ -108,7 +113,7 @@ internal sealed class RelationalInstanceAuthority(
     }
 
     internal async ValueTask<(InstanceAuthority Row, DateTimeOffset Now)> LockAsync(
-        DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token)
+        DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token, bool requireExisting = false)
     {
         if (!postgres)
         {
@@ -122,9 +127,12 @@ internal sealed class RelationalInstanceAuthority(
             ? $"insert into {table} (instance_id) values (@id) on conflict do nothing returning 1"
             : $"if not exists (select 1 from {table} with (readcommittedlock,forceseek) where instance_id=@id) " +
               $"begin insert into {table} (instance_id) values (@id); select 1; end";
-        bool created;
-        await using (var insert = Command(connection, transaction, claim, ("id", instance)))
+        var created = false;
+        if (!requireExisting)
+        {
+            await using var insert = Command(connection, transaction, claim, ("id", instance));
             created = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) is 1;
+        }
         var source = postgres ? table : table + " with (updlock,holdlock,forceseek)";
         var sql = $"select payload, (select incarnation from {store} where protocol=2) from {source} where instance_id=@id" +
                   (postgres ? " for update" : "");
@@ -135,23 +143,29 @@ internal sealed class RelationalInstanceAuthority(
         {
             if (!await reader.ReadAsync(token).ConfigureAwait(false))
                 throw new InvalidOperationException("Missing instance authority.");
-            if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
-            var incarnation = reader.GetGuid(1);
-            pinned?.Verify(incarnation);
-            initialize = reader.IsDBNull(0);
-            if (initialize && !created)
-                throw new InvalidDataException("Existing execution authority has no persisted payload.");
-            row = initialize
-                ? new InstanceAuthority { Instance = instance, Store = incarnation }
-                : JsonSerializer.Deserialize(reader.GetString(0), InstanceAuthorityJson.Default.InstanceAuthority)
-                  ?? throw new InvalidDataException("Invalid execution authority.");
-            if (row.Store != incarnation || row.Instance != instance)
-                throw new InvalidDataException("Wrong execution store incarnation or workflow stream.");
+            (row, initialize) = ReadAuthority(reader, instance, created);
         }
         // Even a rejected cold governance proposal can commit the lock row
         // without validating its fence. Keep this inert epoch-zero row restorable.
         if (initialize) await SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
         return (row, await TimeAsync(connection, transaction, token).ConfigureAwait(false));
+    }
+
+    private (InstanceAuthority Row, bool Initialize) ReadAuthority(DbDataReader reader, Guid instance, bool created)
+    {
+        if (reader.IsDBNull(1)) throw new InvalidDataException("Unsupported workflow ownership protocol.");
+        var incarnation = reader.GetGuid(1);
+        pinned?.Verify(incarnation);
+        var initialize = reader.IsDBNull(0);
+        if (initialize && !created)
+            throw new InvalidDataException("Existing execution authority has no persisted payload.");
+        var row = initialize
+            ? new InstanceAuthority { Instance = instance, Store = incarnation }
+            : JsonSerializer.Deserialize(reader.GetString(0), InstanceAuthorityJson.Default.InstanceAuthority)
+              ?? throw new InvalidDataException("Invalid execution authority.");
+        if (row.Store != incarnation || row.Instance != instance)
+            throw new InvalidDataException("Wrong execution store incarnation or workflow stream.");
+        return (row, initialize);
     }
 
     internal async ValueTask SaveAsync(DbConnection connection, DbTransaction transaction, InstanceAuthority row,
@@ -163,5 +177,7 @@ internal sealed class RelationalInstanceAuthority(
             ("wake", row.NextRecoveryAt?.ToUniversalTime()), ("id", row.Instance));
         if (await save.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
             throw new InvalidOperationException("Execution authority changed during the transaction.");
+        if (row.ReleasedResources is not null)
+            await WakeHeadsAsync(connection, transaction, row, token).ConfigureAwait(false);
     }
 }

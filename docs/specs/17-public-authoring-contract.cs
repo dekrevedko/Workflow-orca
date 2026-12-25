@@ -241,6 +241,10 @@ public sealed class EphemeralWorkflowBuilder<TInput, TState>
         Func<StepContext<TState>, CancellationToken, ValueTask> body) =>
         throw new NotSupportedException();
 
+    public EphemeralWorkflowBuilder<TInput, TState> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
+
     public EphemeralWorkflowBuilder<TInput, TState> WithRetry(
         int maxAttempts,
         TimeSpan? fixedDelay = null) => throw new NotSupportedException();
@@ -328,6 +332,10 @@ public sealed class DurableWorkflowBuilder<TInput, TState>
 
     public DurableWorkflowBuilder<TInput, TState> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();
+
+    public DurableWorkflowBuilder<TInput, TState> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
 
     public DurableWorkflowBuilder<TInput, TState> WithRetry(
         int maxAttempts,
@@ -443,6 +451,10 @@ public sealed class EphemeralNestedBuilder<TInput, TState>
         Func<StepContext<TState>, CancellationToken, ValueTask> body) =>
         throw new NotSupportedException();
 
+    public EphemeralNestedBuilder<TInput, TState> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
+
     public EphemeralNestedBuilder<TInput, TState> WithRetry(
         int maxAttempts,
         TimeSpan? fixedDelay = null) => throw new NotSupportedException();
@@ -493,6 +505,10 @@ public sealed class DurableNestedBuilder<TInput, TState>
 
     public DurableNestedBuilder<TInput, TState> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();
+
+    public DurableNestedBuilder<TInput, TState> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
 
     public DurableNestedBuilder<TInput, TState> WithRetry(
         int maxAttempts,
@@ -566,6 +582,10 @@ public sealed class EphemeralBranchBuilder<TState, TResult>
         Func<StepContext<TState>, CancellationToken, ValueTask> body) =>
         throw new NotSupportedException();
 
+    public EphemeralBranchBuilder<TState, TResult> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
+
     public EphemeralBranchBuilder<TState, TResult> WithRetry(
         int maxAttempts,
         TimeSpan? fixedDelay = null) => throw new NotSupportedException();
@@ -624,6 +644,10 @@ public sealed class EphemeralItemBuilder<TState, TResult>
         Func<StepContext<TState>, CancellationToken, ValueTask> body) =>
         throw new NotSupportedException();
 
+    public EphemeralItemBuilder<TState, TResult> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
+
     public EphemeralItemBuilder<TState, TResult> WithRetry(
         int maxAttempts,
         TimeSpan? fixedDelay = null) => throw new NotSupportedException();
@@ -674,6 +698,10 @@ public sealed class DurableBranchBuilder<TState, TResult>
 
     public DurableBranchBuilder<TState, TResult> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();
+
+    public DurableBranchBuilder<TState, TResult> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
 
     public DurableBranchBuilder<TState, TResult> WithRetry(
         int maxAttempts,
@@ -743,6 +771,10 @@ public sealed class DurableItemBuilder<TState, TResult>
 
     public DurableItemBuilder<TState, TResult> Then<TStep>()
         where TStep : IStep<TState> => throw new NotSupportedException();
+
+    public DurableItemBuilder<TState, TResult> UsingResource(
+        ExecutionResourceName resource,
+        string? workloadClass = null) => throw new NotSupportedException();
 
     public DurableItemBuilder<TState, TResult> WithRetry(
         int maxAttempts,

@@ -49,6 +49,10 @@ internal static partial class DefinitionCompiler
                     nodePath));
             }
 
+            if (activeLeasePath is not null && node is SelectedStepAuthoringNode<TState> { Policies.Resource: not null })
+                errors.Add(new ValidationError(DefinitionCompilerCodes.LeaseAncestryConflict,
+                    "An ordinary resource cannot be used inside a protected scope.", nodePath, activeLeasePath));
+
             if (node is SelectedStepAuthoringNode<TState> { Policies.PoolKey: not null } &&
                 mode != WorkflowExecutionMode.Ephemeral)
             {
@@ -125,6 +129,10 @@ internal static partial class DefinitionCompiler
         {
             var instruction = instructions[index];
             var instructionPath = $"{path}/{index}";
+            if (activeLeasePath is not null && instruction is BranchStepAuthoringInstruction { Policies.Resource: not null })
+                errors.Add(new ValidationError(DefinitionCompilerCodes.LeaseAncestryConflict,
+                    "An ordinary resource cannot be used inside a protected scope.", instructionPath, activeLeasePath));
+
             if (instruction is BranchStepAuthoringInstruction { Policies.PoolKey: not null } &&
                 mode != WorkflowExecutionMode.Ephemeral)
             {

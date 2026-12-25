@@ -50,6 +50,9 @@ internal sealed record EphemeralWorkflowEngineOptions
     internal IReadOnlyDictionary<Type, int> StepThrottles { get; init; } =
         new Dictionary<Type, int>();
 
+    internal global::OrcaCore.Hosting.ExecutionResourceCatalog ExecutionResources { get; init; } =
+        global::OrcaCore.Hosting.ExecutionResourceCatalog.Empty;
+
     internal IReadOnlyDictionary<string, int> TransientPools { get; init; } =
         new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -64,6 +67,7 @@ internal sealed record EphemeralWorkflowEngineOptions
                 validated.MaxConcurrentExecutionPathsPerInstance,
             StepThrottles = validated.StepThrottles,
             TransientPools = validated.TransientPools,
+            ExecutionResources = hostOptions.ExecutionResources,
             TerminalRetention = validated.TerminalRetention
         };
     }

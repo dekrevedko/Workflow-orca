@@ -225,12 +225,16 @@ internal static partial class DefinitionCompiler
 
     private static string DescribePolicy(WorkflowPolicySet policy)
     {
-        return new StringBuilder()
+        var key = new StringBuilder()
             .AppendField(policy.Retry?.MaxAttempts)
             .AppendField(policy.Retry?.Backoff.Ticks)
             .AppendField(policy.Timeout?.Duration.Ticks)
             .AppendField(policy.Cancellation)
-            .AppendField(policy.PoolKey).ToString();
+            .AppendField(policy.PoolKey);
+        if (policy.Resource is { } binding)
+            key.AppendField("execution-resource-v1").AppendField(binding.Resource.Value)
+                .AppendField(binding.WorkloadClass is not null).AppendField(binding.WorkloadClass);
+        return key.ToString();
     }
 
     private static string PartitionerIdentity(object partitioner)

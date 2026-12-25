@@ -89,8 +89,18 @@ public sealed partial class OpenSpecCorpusGuards
         return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
     });
 
+    private static readonly Lazy<Dictionary<string, EventApiAmendment>> ExecutionResourceApiAmendments = new(() =>
+    {
+        var text = NormalizeLineEndings(File.ReadAllText(Path.Combine(FixtureDefinitions.RepositoryRoot(),
+            "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/execution-resource-api-amendments.json")));
+        Sha256(text).Should().Be("62aea60f4de239f4347750037430fce4d2a6c1db2c3ab3f9c495bccb08fccf47");
+        return JsonSerializer.Deserialize<Dictionary<string, EventApiAmendment>>(text)!;
+    });
+
     private static string BeforeEventContractApi(string assembly, string current)
     {
+        if (ExecutionResourceApiAmendments.Value.TryGetValue(assembly, out var resources))
+            current = RestoreApiPredecessor(assembly, current, resources);
         // Remove only the inherited Durable terminal wait before verifying earlier API checkpoints.
         if (assembly == "OrcaCore")
             current = RestoreApiPredecessor(assembly, current, new EventApiAmendment(

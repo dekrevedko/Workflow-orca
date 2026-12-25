@@ -7,6 +7,9 @@ namespace OrcaCore.Hosting;
 /// </summary>
 public sealed class EphemeralEngineHostOptions
 {
+    /// <summary>Gets the immutable ordinary named step policy catalog.</summary>
+    public ExecutionResourceCatalog ExecutionResources { get; init; } = ExecutionResourceCatalog.Empty;
+
     /// <summary>Gets the optional host-wide terminal retention policy; null retains accepted instances for the host lifetime.</summary>
     public EphemeralTerminalRetentionPolicy? TerminalRetention { get; init; }
 
@@ -18,6 +21,9 @@ public sealed class EphemeralEngineHostOptions
 
     internal ValidatedEphemeralEngineHostOptions ValidateAndCopy()
     {
+        ArgumentNullException.ThrowIfNull(ExecutionResources);
+        if (ExecutionResources.Profiles.Values.Any(profile => profile.Distributed))
+            throw new ArgumentException("Ephemeral resources must use OnThisHost().", nameof(ExecutionResources));
         ArgumentNullException.ThrowIfNull(StructuredExecution);
         ArgumentNullException.ThrowIfNull(TransientPools);
         if (StructuredExecution.MaxConcurrentExecutionPathsPerInstance <= 0)

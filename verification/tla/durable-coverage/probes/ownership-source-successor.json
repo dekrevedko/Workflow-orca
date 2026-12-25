@@ -108,11 +108,11 @@
     },
     "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
       "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
-      "current": "e1874f5a82194faed56a1925e5ee693f7c855fa1c98084d7502214de87c42f4c"
+      "current": "39719fed8426fbcb3a9d1d30d0e5aec25dd72fa48f56af9d807aba69559642c6"
     },
     "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
       "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",
-      "current": "5a2c0e46ed1c6b74b3fa9ab894ae796212ddf3e71a833ef4b5703d3a4d06603f"
+      "current": "90063f953224b86a2003102e98657ae0acba1ba9e8a05cee9dda73a98372cc1e"
     },
     "tests/OrcaCore.Hosting.Tests/DurableLifecycleOwnershipTests.cs": {
       "historical": "f38d928addf6b22dbe392da6ac44976b5da09656a197d56c8ff1413634d2726c",
@@ -169,7 +169,7 @@
   },
   "additionalInputs": {
     "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs": {
-      "sha256": "40e52b01dee3033379de42e98decad6d1fd691126c0562508959d6577a97e030",
+      "sha256": "c48902c13c4fd1ba0bc2bb89f5c3d372f1fe3aaddec466ec59195ed7567dae6e",
       "fixtures": [
         "verification/tla/durable-coverage/probes/D02/expected-InMemory.json",
         "verification/tla/durable-coverage/probes/D02/expected-PostgreSQL.json",

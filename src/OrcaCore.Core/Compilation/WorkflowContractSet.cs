@@ -19,6 +19,9 @@ internal sealed record WorkflowContractCandidate(
     internal string? ProtectedExecution { get; init; }
     internal string? ProtectedPolicyDigest => ProtectedExecution is null ? null :
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ProtectedExecution)));
+    // Host bindings are scoped independently of the portable definition key.
+    // Publish them in the same catalog transaction, before advertising the worker.
+    internal IReadOnlyList<(string Key, string Canonical)> HostBindings { get; init; } = [];
     internal bool CanExecuteLocally { get; init; } = true;
     internal string Binding => "{\"plan\":\"" + Fingerprint + "\",\"digest\":\"" + Manifest.Digest +
         "\",\"manifest\":" + Manifest.Canonical +
@@ -86,6 +89,7 @@ internal sealed class WorkflowContractSet
         lock (gate)
             return definitions.TryGetValue(candidate.Key, out var old) &&
                 old.Fingerprint == candidate.Fingerprint && old.ProtectedExecution == candidate.ProtectedExecution &&
+                old.HostBindings.SequenceEqual(candidate.HostBindings) &&
                 Same(old.Manifest, candidate.Manifest);
     }
 
@@ -135,10 +139,22 @@ internal sealed class WorkflowContractSet
                 var candidate = batch[i];
                 if ((definitions.TryGetValue(candidate.Key, out var old) || staged.TryGetValue(candidate.Key, out old))
                     && (candidate.Fingerprint != old.Fingerprint || candidate.ProtectedExecution != old.ProtectedExecution ||
+                        !candidate.HostBindings.SequenceEqual(old.HostBindings) ||
                         !Same(candidate.Manifest, old.Manifest)))
                     return new(i, old.Fingerprint, candidate.Manifest.FirstDifference(old.Manifest) ?? "plan",
                         old.Manifest.Digest, candidate.Manifest.Digest);
                 staged[candidate.Key] = candidate;
+                foreach (var required in candidate.HostBindings)
+                {
+                    if (proposed.TryGetValue(required.Key, out var prior))
+                    {
+                        if (prior != required.Canonical) return Mismatch(i, required.Key, prior, required.Canonical);
+                        continue;
+                    }
+                    proposed.Add(required.Key, required.Canonical);
+                    rows.Add(required);
+                    origins.Add((i, required.Key));
+                }
                 rows.Add((candidate.Key, candidate.Binding));
                 origins.Add((i, "definition"));
                 foreach (var evt in candidate.Manifest.Events)

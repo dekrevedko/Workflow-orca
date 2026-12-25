@@ -331,6 +331,7 @@ def validate_output(text, domain, provider):
                  {'orcacore_provider_state', 'orcacore_workflow_records', 'orcacore_subscription_members', 'orcacore_activation',
                   'orcacore_execution_store', 'orcacore_instance_authority', 'orcacore_contract_bindings', 'orcacore_migrations',
                   'orcacore_stream_heads', 'orcacore_stream_events', 'orcacore_acceptance', 'orcacore_worker_turn'})
+    mandatory |= {'orcacore_ordinary_budgets', 'orcacore_ordinary_waits'}
     mandatory |= {'dag_runs', 'dag_run_events', 'dag_run_operations', 'dag_run_nodes', 'dag_run_lease_requests', 'dag_run_subscriptions'}
     stage = None
     if provider == 'SqlServer':

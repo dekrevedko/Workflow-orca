@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Core.Compilation;
@@ -11,11 +12,32 @@ namespace OrcaCore.Engine.Durable.Definitions;
 /// <summary>
 /// Keeps the workflow definition versions a durable host can resume.
 /// </summary>
-internal sealed class DurableDefinitionRegistry
+internal sealed partial class DurableDefinitionRegistry
 {
     private readonly ConcurrentDictionary<DurableDefinitionKey, RegisteredDefinition> definitions = [];
     internal DurableContractBindings? Contracts { get; init; }
     internal string? Partition { get; init; }
+
+    internal ExecutionResourceCatalog DistributedResources { get; init; } = ExecutionResourceCatalog.Empty;
+
+    internal OrdinaryPolicy DistributedPolicy(ExecutionResourceBinding binding)
+    {
+        if (!DistributedResources.Profiles.TryGetValue(binding.Resource, out var profile) ||
+            !profile.Distributed || profile.Custom is not null ||
+            binding.WorkloadClass is { } name && !profile.Classes.ContainsKey(name))
+            throw new NotSupportedException("Distributed execution requires a matching built-in policy.");
+        // The provider compares all scalar limits. Pin the entire class map too,
+        // including classes other than the current candidate's class.
+        var classes = string.Concat(profile.Classes.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => FormattableString.Invariant($"{pair.Key.Length}:{pair.Key}={pair.Value};")));
+        return new(profile.Name.Value, profile.Ceiling, profile.Rate?.Count, profile.Rate?.Interval ?? default,
+            profile.Rate?.PerLane ?? false, binding.WorkloadClass,
+            binding.WorkloadClass is null ? null : profile.Classes[binding.WorkloadClass], "ordinary-v1/" + classes)
+        {
+            QueueClasses = string.Join(",", profile.Classes.Keys.Order(StringComparer.Ordinal).Cast<string?>()
+                .Prepend(null).Select(key => Convert.ToHexString(OrdinaryWait.ClassKey(key))))
+        };
+    }
     internal string? WorkflowEventDestination { get; init; }
     internal int WorkflowEventFailureLimit { get; init; } = Outbox.DurableWorkflowOutboundEventCodec.DefaultFailureLimit;
     internal global::OrcaCore.Abstractions.Providers.WorkerCapabilities? Capabilities
@@ -124,10 +146,16 @@ internal sealed class DurableDefinitionRegistry
 
         var key = new DurableDefinitionKey(definition.DefinitionId, definition.DefinitionVersion);
         var plan = definition.CompiledPlan;
+        foreach (var step in definition.ResourceSteps)
+        {
+            if (stepThrottles.IsConfigured(step.StepType))
+                throw new NotSupportedException("A distributed resource cannot also use a legacy step throttle.");
+            _ = DistributedPolicy(step.Policy.Resource!);
+        }
         string? policy = null;
         if (Contracts is { } contracts)
         {
-            var candidate = contracts.Effects.Bind(new WorkflowContractCandidate(key.DefinitionId.Value,
+            var candidate = Candidate(new WorkflowContractCandidate(key.DefinitionId.Value,
                 key.DefinitionVersion.Value, plan.Fingerprint, plan.Contracts), definition);
             policy = candidate.ProtectedPolicyDigest;
             if (!contracts.Set.Contains(candidate) && contracts.Set.Bind([candidate]) is { } conflict)

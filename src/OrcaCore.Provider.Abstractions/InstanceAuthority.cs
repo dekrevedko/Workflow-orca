@@ -43,7 +43,18 @@ internal sealed record SettlementAudit(Guid Intent, Guid Actor, DateTimeOffset A
 internal sealed record DispatchDecision(PhysicalDispatch Dispatch, bool Timeout);
 
 internal sealed record ActivityEvidence(PhysicalDispatch Dispatch, DateTimeOffset Until,
-    DateTimeOffset? Returned = null, bool Residual = false, DateTimeOffset? AdmittedAt = null);
+    DateTimeOffset? Returned = null, bool Residual = false, DateTimeOffset? AdmittedAt = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OrdinaryReceipt? Ordinary { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? FrozenUntil { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OrdinaryExpired { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool EntryConfirmed { get; init; }
+    internal DateTimeOffset OrdinaryUntil => FrozenUntil is { } frozen && frozen < Until ? frozen : Until;
+}
 
 internal interface IInstanceAuthorityStore
 {
@@ -96,6 +107,8 @@ internal sealed partial class InstanceAuthority
             {
                 if (PendingConfirmations.Count != 0) Include(Floor.AddSeconds(1));
                 Include(AwaitingReleaseAt);
+                if (OrdinaryWaits is not null)
+                    foreach (var wait in OrdinaryWaits.Values) Include(wait.Due);
                 foreach (var check in Settlements.Values) Include(check.Due);
             }
             return wake;
@@ -149,6 +162,7 @@ internal sealed partial class InstanceAuthority
         {
             ControlRevision = checked(ControlRevision + 1);
             Control = request;
+            RemoveOrdinaryWaits(null);
         }
         // Only a driver taking responsibility for a fresh read may consume this wake.
         // A cold promotion may race its last empty read. A callback or maintenance
@@ -239,7 +253,10 @@ internal sealed partial class InstanceAuthority
         // A redispatch is a new physical identity, even at the same logical ordinal.
         foreach (var (id, previous) in Activity)
             if (id != dispatch.Id && !previous.Residual && previous.Dispatch.Operation == dispatch.Operation)
+            {
                 Activity[id] = previous with { Residual = true };
+                FreezeOrdinary(id);
+            }
         return true;
     }
 
@@ -253,6 +270,7 @@ internal sealed partial class InstanceAuthority
         var permitted = WorkflowDeadline <= Floor ? InstanceControl.Deadline : Control;
         if (winner != permitted) return false;
         ElectedStop = Control = winner;
+        FreezeOrdinaryDispatches();
         return true;
     }
 
@@ -280,7 +298,7 @@ internal sealed partial class InstanceAuthority
         if (dispatch.Grant.Store != Store || dispatch.Grant.Instance != Instance) return false;
         now = Observe(now);
         if (!Activity.TryGetValue(dispatch.Id, out var row) || row.Dispatch != dispatch ||
-            row.Returned is not null || row.Until <= now) return false;
+            row.Returned is not null || row.OrdinaryExpired || row.Until <= now) return false;
         Activity[dispatch.Id] = row with { Until = now + Window };
         return true;
     }
@@ -290,7 +308,10 @@ internal sealed partial class InstanceAuthority
         if (dispatch.Grant.Store != Store || !Activity.TryGetValue(dispatch.Id, out var row) ||
             row.Dispatch != dispatch) return false;
         if (row.Returned is not null) return true;
-        Activity[dispatch.Id] = row with { Returned = Observe(now) };
+        var returned = Observe(now);
+        if (row.Ordinary is { } receipt) WakeOrdinary(receipt.Admission);
+        Activity[dispatch.Id] = row with { Returned = returned,
+            OrdinaryExpired = row.OrdinaryExpired || row.Ordinary is not null && returned >= row.OrdinaryUntil };
         if (!Terminal && Control != InstanceControl.None) RecoverAt = Floor;
         return true;
     }
@@ -334,7 +355,8 @@ internal sealed partial class InstanceAuthority
         {
             var issued = decision.Dispatch;
             if (!Owns(issued.Grant, now) || !Activity.TryGetValue(issued.Id, out var evidence) ||
-                evidence.Dispatch != issued || evidence.Residual) return false;
+                evidence.Dispatch != issued || evidence.Residual || evidence.OrdinaryExpired ||
+                evidence.Ordinary is not null && !evidence.EntryConfirmed) return false;
             // A result prepared before the deadline can reach the append lock after it.
             // Leave the in-flight position intact for the driver's expiry election.
             if (!decision.Timeout && (issued.Deadline <= Floor || evidence.Returned is null)) return false;
@@ -400,7 +422,10 @@ internal sealed partial class InstanceAuthority
                 if (!current.TryGetValue(row.Dispatch.Operation, out var coordinate) || coordinate.AwaitingRetry ||
                     coordinate.Ordinal != row.Dispatch.Attempt || coordinate.Generation != row.Dispatch.Generation ||
                     batch.OwnerDecision?.Dispatch.Id == id)
+                {
                     Activity[id] = row with { Residual = true };
+                    FreezeOrdinary(id);
+                }
             }
         }
         if (batch.Checkpoint is { } checkpoint)
@@ -426,6 +451,7 @@ internal sealed partial class InstanceAuthority
             AwaitingReleaseAt = batch.OwnerAwaitingRelease ? AwaitingReleaseAt ?? Floor.AddSeconds(2) : null;
         }
         if (batch.Checkpoint is not null) PendingFailure = batch.OwnerFailureElected;
+        if (PendingFailure) FreezeOrdinaryDispatches();
         if (batch.Events.Any(e => e is WorkflowCancellationRequestedEvent))
         {
             AcknowledgeBy = null;
@@ -435,6 +461,7 @@ internal sealed partial class InstanceAuthority
         {
             AcknowledgeBy = null;
             Terminal = true;
+            FreezeOrdinaryDispatches();
             Settlements.Clear();
             AwaitingReleaseAt = null;
             PendingFailure = false;
@@ -442,6 +469,18 @@ internal sealed partial class InstanceAuthority
             DrivePending = false;
             Control = InstanceControl.None;
             RecoverAt = CleanupPending ? Floor : null;
+        }
+        if (Terminal || PendingFailure || Control != InstanceControl.None ||
+            OrdinaryWaits is not null && batch.Events.Any(e => e is WorkflowContinuedAsNewEvent))
+            RemoveOrdinaryWaits(null);
+        else if (batch.WaitIds is { } retained)
+        {
+            RemoveOrdinaryWaits(retained);
+            if (batch.Parked is { } wait)
+            {
+                (OrdinaryWaits ??= [])[wait.Id] = wait;
+                if (!batch.OutboxRecords.Any(x => x.Kind == OutboxKinds.Continue)) DrivePending = false;
+            }
         }
     }
 

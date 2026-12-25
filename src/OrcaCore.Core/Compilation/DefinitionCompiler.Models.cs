@@ -19,6 +19,7 @@ internal static partial class DefinitionCompiler
                 : new CompiledRetryPolicy(policy.Retry.MaxAttempts, policy.Retry.Backoff),
             Timeout = policy.Timeout?.Duration,
             CancellationEnabled = policy.Cancellation,
+            Resource = policy.Resource,
             TransientPoolKey = policy.PoolKey
         };
     }

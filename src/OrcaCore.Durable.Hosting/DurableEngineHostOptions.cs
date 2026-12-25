@@ -13,6 +13,11 @@ namespace OrcaCore.Hosting;
 /// </remarks>
 public sealed class DurableEngineHostOptions
 {
+    /// <summary>Gets built-in distributed execution limits shared within the configured partition.</summary>
+    /// <remarks>Workers sharing a resource must agree on its profile. Host-local and custom policies
+    /// are currently unsupported by the Durable engine.</remarks>
+    public ExecutionResourceCatalog ExecutionResources { get; init; } = ExecutionResourceCatalog.Empty;
+
     /// <summary>Gets structured execution limits for this host.</summary>
     public StructuredExecutionHostOptions StructuredExecution { get; init; } = null!;
 
@@ -67,6 +72,8 @@ public sealed class DurableEngineHostOptions
 
     internal ValidatedDurableEngineHostOptions ValidateAndCopy()
     {
+        ArgumentNullException.ThrowIfNull(ExecutionResources);
+        Engine.Durable.Definitions.DurableDefinitionRegistry.ValidateResources(ExecutionResources);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(WorkflowEventFailureLimit);
         var grouping = new ContinuationGroupingOptions(ContinuationWorkerConcurrency,
             ContinuationMaxRecordsPerInstance, ContinuationExtraRecordLimit, ContinuationMaxRecordsPerClaim);
@@ -123,6 +130,7 @@ public sealed class DurableEngineHostOptions
 
         return new ValidatedDurableEngineHostOptions(
             structured,
+            ExecutionResources,
             WorkflowEventFailureLimit,
             grouping,
             policy,
@@ -133,6 +141,7 @@ public sealed class DurableEngineHostOptions
 
 internal sealed record ValidatedDurableEngineHostOptions(
     StructuredExecutionHostOptions StructuredExecution,
+    ExecutionResourceCatalog ExecutionResources,
     int WorkflowEventFailureLimit,
     ContinuationGroupingOptions Grouping,
     DurableWorkerPolicy OperatingPolicy,

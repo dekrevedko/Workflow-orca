@@ -316,3 +316,7 @@ The [confirmation amendment](../openspec/changes/serialize-lease-confirmation-ou
 | Trusted confirmation reports the committed provider outcome during owner contention | management-and-querying | MG-086 | AC-707, AC-708 |
 
 Document 15 retains its existing reconciliation diagnostics. No new telemetry dimension or management result is introduced.
+
+## Ordinary execution resources
+
+[AC-701 through AC-706](specs/12-acceptance-criteria.md#ordinary-execution-resources) map the six canonical capabilities to [numbered sources, activation and measurement gates](../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-contract.md). Existing throttles, transient pools and protected execution retain separate contracts.
