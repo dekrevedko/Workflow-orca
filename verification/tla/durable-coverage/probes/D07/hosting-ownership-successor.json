@@ -268,7 +268,7 @@
       {
         "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
         "predecessorSha256": "b9ab6ad9f529a0d26acd05892eae1db671cb7ee61817760b7e52d714050503ed",
-        "sha256": "40e52b01dee3033379de42e98decad6d1fd691126c0562508959d6577a97e030"
+        "sha256": "1eedadeecea4e17311c9b475359b50911d51e6ae908c9e9845f8d808163bf0a4"
       },
       {
         "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
@@ -283,7 +283,7 @@
       },
       {
         "path": "tests/OrcaCore.Hosting.Tests/HostedPolicyTimingTests.cs",
-        "sha256": "5241aceb64d591511dc3dba7959b533c233d313dfcd14fe9731fd0f7a7255f98"
+        "sha256": "1c220c68edb8f4bdb39e36461179a49cfb0e8939fc732f4a802055f7e0d9d4c5"
       }
     ],
     "ordinaryAdditions": [

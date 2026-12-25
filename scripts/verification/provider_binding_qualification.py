@@ -48,6 +48,7 @@ PRODUCTS = {'OrcaCore', 'OrcaCore.Core', 'OrcaCore.Durable.Hosting', 'OrcaCore.E
             'OrcaCore.Provider.Abstractions', 'OrcaCore.Providers.PostgreSql', 'OrcaCore.Runtime.Protocol'}
 RELATIONS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
 orcacore_active_wait_projections orcacore_checkpoints orcacore_contract_bindings orcacore_events orcacore_history_projections orcacore_inbox
+orcacore_ordinary_budgets orcacore_ordinary_waits
 orcacore_execution_store orcacore_instance_authority orcacore_subscription_members orcacore_failure_episodes
 orcacore_recovery_receipts orcacore_recovery_audit sequence:orcacore_recovery_audit_position_seq sequence:orcacore_outbox_worker_turn_seq
 orcacore_inbox_fanout_targets orcacore_inbox_routes orcacore_instance_projections orcacore_outbox orcacore_pending_start_intents

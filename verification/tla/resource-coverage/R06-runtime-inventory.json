@@ -32,11 +32,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "b79df4c7ac291d0cbde95513afdf0d08fbc0ff29c4601a2ab415d0be2c6e14c4"
+      "sha256": "01d00acf47593955670285c7f33a5779b130f662e1bb4cc6e2cf60e3c0df017b"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "956d23a987db33a15da24a874a9436cba5be01f3c6a29da936dab80817e9667d"
+      "sha256": "89870348bb935d246831ef9b746662d784a33ce3f5b11b0f439a767232f03613"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",

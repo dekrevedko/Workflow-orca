@@ -49,8 +49,8 @@ def mutate(name, source):
         # reject a stale prepared invocation. Omit both for a leased entry.
         source = replace_once(source, 'if (authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(',
             'if (!insideLease && authorizeEntry is not null && !await DurableInstanceOwner.WithinAsync(')
-        return replace_once(source, 'if (owner is not null)\n                    {\n                        dispatch = await owner.BeginAsync(',
-            'if (!insideLease && owner is not null)\n                    {\n                        dispatch = await owner.BeginAsync(')
+        return replace_once(source, 'if (owner is not null)\n                    {\n                        dispatch = instruction.Policy.Resource is not null',
+            'if (!insideLease && owner is not null)\n                    {\n                        dispatch = instruction.Policy.Resource is not null')
     if name == 'RetiredAdmissionAckUpserts':
         source = replace_once(source, 'if (owner.Installed(slot) && slot.Phase == Phase.Pending && version.Value > slot.ExpectedW)',
             'if (version.Value > slot.ExpectedW)')
