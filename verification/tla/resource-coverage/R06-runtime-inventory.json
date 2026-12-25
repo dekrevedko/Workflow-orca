@@ -32,11 +32,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "01d00acf47593955670285c7f33a5779b130f662e1bb4cc6e2cf60e3c0df017b"
+      "sha256": "c159d1a035e1f9c350890903f3b1028f42dd15d7bd08a51db4e36df5c89d22ce"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "89870348bb935d246831ef9b746662d784a33ce3f5b11b0f439a767232f03613"
+      "sha256": "eaebfd2e8365c3f5d2e17679d03ee17730de6e6b67a169198eb9b9cce35f1382"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -320,7 +320,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.Authority.cs",
-      "sha256": "6b4fe7fb00c74e89085e668c87f1de781fcfa2759fdc2116a0867442d6c98e04"
+      "sha256": "26629409bb04e922788557e942db4ecd3a518c9beda8b22c1b7b5d6679c3b1f2"
     },
     {
       "path": "src/OrcaCore.Providers.SqlServer/Migrations/001_initial.sql",
@@ -336,7 +336,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "1b10d082f56eea8bde9588127394d48d73f7e2ddf3ee3fce76855055c6119565"
+      "sha256": "6732db6b2510073667694f2e4abd9901308f1b2ca7fe79e42c4e16952a4ae7d9"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",

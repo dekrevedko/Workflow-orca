@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Providers;
@@ -100,5 +101,21 @@ public sealed class SqlServerAdmissionTests(SqlServerContainerFixture database)
         ReadCatalog();
         Assert.True(await StorageReservationProbe.TakeAsync(store, unopened, token));
         Assert.Equal(1, await read.ExecuteScalarAsync(token));
+
+        // Stop unblocked scans at many points. Depending on where the signal lands, SqlClient
+        // reports a cancelled task, its own error, or SQL Server's aborted-batch error 3980.
+        var cancelled = 0;
+        for (var i = 0; i < 400; i++)
+        {
+            using var interrupt = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var started = Stopwatch.GetTimestamp();
+            var interrupted = Assert.IsType<SqlServerWorkflowStore>(store).DiscoverExpiredAsync(10, interrupt.Token).AsTask();
+            while (Stopwatch.GetElapsedTime(started) < TimeSpan.FromMicroseconds(i % 80 * 100)) Thread.SpinWait(20);
+            interrupt.Cancel();
+            if (await Record.ExceptionAsync(() => interrupted) is not { } stopped) continue;
+            Assert.IsAssignableFrom<OperationCanceledException>(stopped);
+            cancelled++;
+        }
+        Assert.NotEqual(0, cancelled);
     }
 }
