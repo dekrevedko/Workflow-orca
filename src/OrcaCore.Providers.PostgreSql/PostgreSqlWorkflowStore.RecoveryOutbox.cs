@@ -135,8 +135,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IExternalDispatchGuard
             await transaction.CommitAsync(token).ConfigureAwait(false);
             return false;
         }
-        if (state is not (OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned))
-            return false;
+        if (!OutboxStoreRules.IsDispatchOutcome(state)) return false;
         if (write.EventIdentity is not null && !release && write.EnteredAttempt != attempt)
         {
             if (state != OutboxRecordState.Poisoned || code != RecoveryRules.MaterializationFailed ||

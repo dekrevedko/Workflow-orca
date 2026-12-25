@@ -12,7 +12,20 @@ namespace OrcaCore.ProviderCertification;
 
 public sealed class InMemoryOutboxTargetStore : OutboxTargetStore
 {
-    protected override IServiceCollection Services() => new ServiceCollection().AddOrcaCoreInMemoryDurableProvider();
+    private object? backing;
+
+    // The first host owns the data. Later hosts are reconstructed over that surviving store.
+    protected override IServiceCollection Services()
+    {
+        var services = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider();
+        return backing is null ? services : services.AddSingleton(backing.GetType(), backing);
+    }
+
+    public override async ValueTask InitializeAsync()
+    {
+        await base.InitializeAsync();
+        backing = Host.GetRequiredService<IWorkflowEventStore>();
+    }
 
     private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
 

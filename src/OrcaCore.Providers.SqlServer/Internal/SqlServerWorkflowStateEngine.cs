@@ -1111,9 +1111,9 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         {
             if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
+                if (!OutboxStoreRules.IsDispatchOutcome(state)) return Task.FromResult(false);
                 if (record.Write.Kind == OutboxKinds.WorkflowEvent && record.Write.EventIdentity is not null &&
-                    (record.Write.EnteredAttempt != dispatchAttempt ||
-                     state is not (OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned)))
+                    record.Write.EnteredAttempt != dispatchAttempt)
                     return Task.FromResult(false);
                 if (record.Write.Kind == OutboxKinds.WorkflowEvent &&
                     state is OutboxRecordState.Retryable or OutboxRecordState.Poisoned)
@@ -1125,7 +1125,7 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                 outbox[outboxRecordId] = record with
                 {
                     State = state,
-                    ClaimedUntil = state == OutboxRecordState.Claimed ? record.ClaimedUntil : null
+                    ClaimedUntil = null
                 };
                 return Task.FromResult(true);
             }

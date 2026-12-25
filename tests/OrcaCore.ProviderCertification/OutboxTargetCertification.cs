@@ -34,9 +34,10 @@ public abstract class OutboxTargetStore : IAsyncLifetime
 
     protected virtual ValueTask StopAsync() => ValueTask.CompletedTask;
 
+    /// <summary>A new host over the same retained data.</summary>
     public ServiceProvider Open() => Services().AddSingleton<IDeadLetterAuthorization, Operator>().BuildServiceProvider();
 
-    public async ValueTask InitializeAsync()
+    public virtual async ValueTask InitializeAsync()
     {
         var token = TestContext.Current.CancellationToken;
         await StartAsync(token);
@@ -56,7 +57,7 @@ public abstract class OutboxTargetStore : IAsyncLifetime
 /// Expected results are written out per record shape and target. They never consult a production rule.
 /// </summary>
 [Trait("AC", "AC-712")]
-public abstract class OutboxTargetCertification(OutboxTargetStore store)
+public abstract partial class OutboxTargetCertification(OutboxTargetStore store)
 {
     internal const string Destination = "billing.v1";
     private const string DagReady = "dag-run-ready-v1";
@@ -82,6 +83,10 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
         EventVersion = 1, ContentDigest = Convert.ToHexStringLower(SHA256.HashData("payment"u8)),
         Destination = Destination, FailureLimit = limit
     };
+
+    private protected InstanceAuthorityClock Clock => ((IFencedTimerScheduler)Outbox).InstanceAuthorityClock;
+    private protected Task<bool> ReleaseAsync(OutboxWrite row) => Outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, Token);
+    private protected Task<bool> EnterAsync(OutboxWrite row) => Guard.BeginSendAsync(row, Destination, Token);
 
     private async Task<OutboxWrite> SeedAsync(OutboxWrite row)
     {
@@ -111,10 +116,10 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
             Capabilities = row.EventIdentity is null ? null : scope ?? Scope()
         }, Token);
 
-    private async Task<OutboxWrite?> NextAsync(OutboxWrite row, TimeSpan? lease = null, WorkerCapabilities? scope = null) =>
+    private protected async Task<OutboxWrite?> NextAsync(OutboxWrite row, TimeSpan? lease = null, WorkerCapabilities? scope = null) =>
         (await ClaimAsync(row, lease, scope)).SingleOrDefault(r => r.OutboxRecordId == row.OutboxRecordId);
 
-    private async Task<OutboxWrite> ClaimedAsync(string shape, TimeSpan? lease = null, int limit = 5)
+    private protected async Task<OutboxWrite> ClaimedAsync(string shape, TimeSpan? lease = null, int limit = 5)
     {
         OutboxWrite row;
         if (shape is "dag-ready" or "dag-start")
@@ -136,17 +141,17 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
             row = Assert.IsType<OutboxWrite>(await NextAsync(seeded, lease));
         }
         Assert.Equal(1, row.DispatchAttempt);
-        if (shape == "entered") Assert.True(await Guard.BeginSendAsync(row, Destination, Token));
+        if (shape == "entered") Assert.True(await EnterAsync(row));
         return row;
     }
 
-    private Task<bool> MarkAsync(OutboxWrite row, int target, int? attempt = null) =>
+    private protected Task<bool> MarkAsync(OutboxWrite row, int target, int? attempt = null) =>
         Outbox.MarkAsync(row.OutboxRecordId, attempt ?? row.DispatchAttempt, (OutboxRecordState)target, Token);
 
-    private async Task<string> StateAsync(OutboxWrite row) =>
+    private protected async Task<string> StateAsync(OutboxWrite row) =>
         (await Outbox.GetStateAsync(row.OutboxRecordId, Token)).Value.ToString();
 
-    private async Task<DeadLetter[]> EpisodesAsync(OutboxWrite row)
+    private protected async Task<DeadLetter[]> EpisodesAsync(OutboxWrite row)
     {
         var found = new List<DeadLetter>();
         string? cursor = null;
@@ -180,7 +185,7 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
         Assert.Null(await NextAsync(row));
 
         // The same handle is still good for exactly one legal outcome.
-        if (shape == "waiting") Assert.True(await Guard.BeginSendAsync(row, Destination, Token));
+        if (shape == "waiting") Assert.True(await EnterAsync(row));
         Assert.True(await MarkAsync(row, 1));
         Assert.Equal("Dispatched", await StateAsync(row));
         await AssertSpentAsync(row);
@@ -188,11 +193,11 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
         Assert.Empty(await EpisodesAsync(row));
     }
 
-    private async Task AssertSpentAsync(OutboxWrite row)
+    private protected async Task AssertSpentAsync(OutboxWrite row)
     {
         var settled = await store.EvidenceAsync(Token);
         foreach (var target in new[] { 1, 3, 4, 0, 2, 999 }) Assert.False(await MarkAsync(row, target));
-        Assert.False(await Outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, Token));
+        Assert.False(await ReleaseAsync(row));
         Assert.Equal(settled, await store.EvidenceAsync(Token));
     }
 
@@ -221,19 +226,18 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
         var row = await ClaimedAsync(shape);
         var others = await store.OtherRowsAsync(row.OutboxRecordId.Value, Token);
         // A publication waits one second before its first retry. Hold the provider clock so a slow host cannot reach it.
-        var clock = ((IFencedTimerScheduler)Outbox).InstanceAuthorityClock;
         var now = DateTimeOffset.UtcNow;
         OutboxWrite? next;
         try
         {
-            clock.TestUtcNow = () => now;
+            Clock.TestUtcNow = () => now;
             Assert.True(await MarkAsync(row, target));
             Assert.Equal(state, await StateAsync(row));
             await AssertSpentAsync(row);
             Assert.Equal(others, await store.OtherRowsAsync(row.OutboxRecordId.Value, Token));
             next = await NextAsync(row);
         }
-        finally { clock.TestUtcNow = null; }
+        finally { Clock.TestUtcNow = null; }
         Assert.Equal(nextAttempt, next?.DispatchAttempt ?? 0);
         var episodes = await EpisodesAsync(row);
         if (shape is "untyped" or "entered" && target == 4)
@@ -265,10 +269,10 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
         using (new WorkerSettlement(Scope())) Assert.False(await MarkAsync(row, target));
         Assert.Equal(before, await store.EvidenceAsync(Token));
         // Conditional release is not a failed dispatch and needs no entry proof.
-        Assert.True(await Outbox.ReleaseAsync(row.OutboxRecordId, row.DispatchAttempt, Token));
+        Assert.True(await ReleaseAsync(row));
         var next = Assert.IsType<OutboxWrite>(await NextAsync(row));
         Assert.Equal((2, 0, false), (next.DispatchAttempt, next.FailureCount, next.MayHaveSent));
-        Assert.True(await Guard.BeginSendAsync(next, Destination, Token));
+        Assert.True(await EnterAsync(next));
         Assert.True(await MarkAsync(next, 1));
         Assert.Empty(await EpisodesAsync(row));
     }
@@ -291,12 +295,11 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
     public async Task RetryChargesOneFailureAndKeepsItsSchedule()
     {
         var row = await ClaimedAsync("entered");
-        var clock = ((IFencedTimerScheduler)Outbox).InstanceAuthorityClock;
         try
         {
             var failedAt = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             var now = failedAt;
-            clock.TestUtcNow = () => now;
+            Clock.TestUtcNow = () => now;
             Assert.True(await MarkAsync(row, 3));
             now = failedAt.AddMilliseconds(999);
             Assert.Null(await NextAsync(row));
@@ -304,9 +307,9 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
             var next = Assert.IsType<OutboxWrite>(await NextAsync(row));
             Assert.Equal((2, 1, true, 1), (next.DispatchAttempt, next.FailureCount, next.MayHaveSent, next.EnteredAttempt));
             Assert.Equal((failedAt, now), (next.LastFailureAt, next.RetryNotBefore));
-            Assert.True(await Outbox.ReleaseAsync(next.OutboxRecordId, next.DispatchAttempt, Token));
+            Assert.True(await ReleaseAsync(next));
         }
-        finally { clock.TestUtcNow = null; }
+        finally { Clock.TestUtcNow = null; }
     }
 
     [Fact]
@@ -388,12 +391,11 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
     [MemberData(nameof(FencedTargets))]
     public async Task OnlyTheCurrentLiveAttemptSettles(string shape, int target)
     {
-        var clock = ((IFencedTimerScheduler)Outbox).InstanceAuthorityClock;
         var start = DateTimeOffset.UtcNow;
         var now = start;
         try
         {
-            clock.TestUtcNow = () => now;
+            Clock.TestUtcNow = () => now;
             var row = await ClaimedAsync(shape, TimeSpan.FromSeconds(5));
             var before = await store.EvidenceAsync(Token);
             foreach (var attempt in new[] { 0, -1, 2 }) Assert.False(await MarkAsync(row, target, attempt));
@@ -410,11 +412,11 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
             var replaced = await store.EvidenceAsync(Token);
             Assert.False(await MarkAsync(row, target));
             Assert.Equal(replaced, await store.EvidenceAsync(Token));
-            if (shape == "entered") Assert.True(await Guard.BeginSendAsync(next, Destination, Token));
+            if (shape == "entered") Assert.True(await EnterAsync(next));
             Assert.True(await MarkAsync(next, 1));
             Assert.Empty(await EpisodesAsync(row));
         }
-        finally { clock.TestUtcNow = null; }
+        finally { Clock.TestUtcNow = null; }
     }
 
     [Theory]
@@ -446,7 +448,7 @@ public abstract class OutboxTargetCertification(OutboxTargetStore store)
         {
             foreach (var requested in new[] { 1, 3, 4, 999 }) Assert.False(await MarkAsync(row, requested));
             Assert.Equal(waiting, await store.EvidenceAsync(Token));
-            Assert.True(await Guard.BeginSendAsync(row, Destination, Token));
+            Assert.True(await EnterAsync(row));
         }
         var before = await store.EvidenceAsync(Token);
 

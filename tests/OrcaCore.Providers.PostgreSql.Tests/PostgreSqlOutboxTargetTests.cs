@@ -1,5 +1,9 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.ProviderCertification;
 using OrcaCore.TestSupport;
 using Testcontainers.PostgreSql;
@@ -7,7 +11,7 @@ using Xunit;
 
 namespace OrcaCore.Providers.PostgreSql.Tests;
 
-public sealed class PostgreSqlOutboxTargetStore : OutboxTargetStore
+public sealed class PostgreSqlOutboxTargetStore : DatabaseOutboxTargetStore
 {
     private readonly PostgreSqlContainer database = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
@@ -28,10 +32,10 @@ public sealed class PostgreSqlOutboxTargetStore : OutboxTargetStore
         await using var command = new NpgsqlCommand(
             """
             select string_agg(line, E'\n' order by line) from (
-                select 'outbox ' || o.xmin || ' ' || to_jsonb(o)::text as line from orcacore_outbox o
-                union all select 'episode ' || e.xmin || ' ' || to_jsonb(e)::text from orcacore_failure_episodes e
-                union all select 'receipt ' || r.xmin || ' ' || to_jsonb(r)::text from orcacore_recovery_receipts r
-                union all select 'audit ' || a.xmin || ' ' || to_jsonb(a)::text from orcacore_recovery_audit a) rows
+                select 'outbox ' || to_jsonb(o)::text || ' version=' || o.xmin as line from orcacore_outbox o
+                union all select 'episode ' || to_jsonb(e)::text || ' version=' || e.xmin from orcacore_failure_episodes e
+                union all select 'receipt ' || to_jsonb(r)::text || ' version=' || r.xmin from orcacore_recovery_receipts r
+                union all select 'audit ' || to_jsonb(a)::text || ' version=' || a.xmin from orcacore_recovery_audit a) rows
             """, connection);
         return Assert.IsType<string>(await command.ExecuteScalarAsync(token));
     }
@@ -48,8 +52,87 @@ public sealed class PostgreSqlOutboxTargetStore : OutboxTargetStore
         command.Parameters.Add(new() { Value = outboxRecordId });
         return Assert.IsType<string>(await command.ExecuteScalarAsync(token));
     }
+
+    public override async Task<string> ValuesAsync(CancellationToken token) =>
+        Regex.Replace(await EvidenceAsync(token), @" version=\d+$", "", RegexOptions.Multiline);
+
+    public override async Task<DateTimeOffset> NowAsync(CancellationToken token)
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync(token);
+        await using var command = new NpgsqlCommand("select clock_timestamp()", connection);
+        return new DateTimeOffset((DateTime)(await command.ExecuteScalarAsync(token))!);
+    }
+
+    public override async Task<OutboxRowLock> LockAsync(Guid outboxRecordId, CancellationToken token)
+    {
+        var holder = new RowLock(new NpgsqlConnection(ConnectionString));
+        await holder.TakeAsync(outboxRecordId, token);
+        return holder;
+    }
+
+    private sealed class RowLock(NpgsqlConnection session) : OutboxRowLock
+    {
+        internal async Task TakeAsync(Guid id, CancellationToken token)
+        {
+            await session.OpenAsync(token);
+            await using var command = new NpgsqlCommand("begin", session);
+            await command.ExecuteNonQueryAsync(token);
+            command.CommandText = "select 1 from orcacore_outbox where outbox_record_id = $1 for update";
+            command.Parameters.Add(new() { Value = id });
+            Assert.NotNull(await command.ExecuteScalarAsync(token));
+        }
+
+        public override async Task<bool> HasWaiterAsync(CancellationToken token)
+        {
+            await using var command = new NpgsqlCommand(
+                "select exists (select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid)))", session);
+            return await command.ExecuteScalarAsync(token) is true;
+        }
+
+        public override ValueTask DisposeAsync() => session.DisposeAsync();
+    }
 }
 
 [Trait(Traits.Container, "PostgreSql")]
 public sealed class PostgreSqlOutboxTargetTests(PostgreSqlOutboxTargetStore store)
-    : OutboxTargetCertification(store), IClassFixture<PostgreSqlOutboxTargetStore>;
+    : DatabaseOutboxTargetCertification(store), IClassFixture<PostgreSqlOutboxTargetStore>
+{
+    [Fact]
+    [Trait("AC", "AC-712")]
+    public async Task OrdinarySettlementUsesTheSameTwoCommandsForEveryTarget()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var outbox = store.Host.GetRequiredService<IWorkflowOutboxStore>();
+        var row = new OutboxWrite(OutboxRecordId.New(), "round-trip", [7]);
+        Assert.True((await store.Host.GetRequiredService<IWorkflowEventStore>().AppendAsync(new ProviderCommitBatch
+        {
+            StreamId = new(InstanceId.Parse(Guid.NewGuid().ToString())), ExpectedVersion = StreamVersion.Empty,
+            OutboxRecords = [row]
+        }, token)).IsSuccess);
+        var claim = Assert.Single(await outbox.ClaimAsync(new OutboxClaimRequest(1, default, TimeSpan.FromMinutes(1))
+            { KindSelector = OutboxKindSelector.Including(row.Kind) }, token));
+
+        async Task<string[]> CommandsAsync(OutboxRecordState target, bool applied)
+        {
+            var commands = new List<string>();
+            using var root = new Activity("settlement").Start();
+            using var listener = new ActivityListener
+            {
+                ShouldListenTo = source => source.Name == "Npgsql",
+                Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+                ActivityStopped = activity =>
+                {
+                    if (activity.TraceId == root.TraceId && activity.GetTagItem("db.query.text") is string text) commands.Add(text);
+                }
+            };
+            ActivitySource.AddActivityListener(listener);
+            Assert.Equal(applied, await outbox.MarkAsync(claim.OutboxRecordId, claim.DispatchAttempt, target, token));
+            return [.. commands];
+        }
+
+        var refused = await CommandsAsync((OutboxRecordState)999, false);
+        Assert.Equal(2, refused.Length);
+        Assert.Equal(refused, await CommandsAsync(OutboxRecordState.Dispatched, true));
+    }
+}

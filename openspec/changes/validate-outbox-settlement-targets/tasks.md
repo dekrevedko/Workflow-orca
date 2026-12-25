@@ -12,9 +12,9 @@
 
 ## 3. Settlement enforcement
 
-- [ ] 3.1 Document the allowed outcomes and rejection semantics on the existing port. Add the shared allowlist, align the reusable test store and apply the rule in InMemory and SQL Server within the current authority boundary.
-- [ ] 3.2 Enforce the same policy on both PostgreSQL settlement paths. Prove live rejection writes nothing, expired matching attempts retire correctly, and the ordinary SQL operation adds no round trip.
-- [ ] 3.3 On each database prove lock contention and real database-clock expiry for valid and invalid requests. Inject rollback only after retirement commits. Verify stale refusal and successor progress. Cover worker replacement, reply loss, repeat settlement and database reopen. Reconstruct InMemory over the surviving store. Verify grouped and addressed wake behavior and review implementation evidence.
+- [x] 3.1 Document the allowed outcomes and rejection semantics on the existing port. Add the shared allowlist, align the reusable test store and apply the rule in InMemory and SQL Server within the current authority boundary.
+- [x] 3.2 Enforce the same policy on both PostgreSQL settlement paths. Prove live rejection writes nothing, expired matching attempts retire correctly, and the ordinary SQL operation adds no round trip.
+- [x] 3.3 On each database prove lock contention and real database-clock expiry for valid and invalid requests. Inject rollback only after retirement commits. Verify stale refusal and successor progress. Cover worker replacement, reply loss, repeat settlement and database reopen. Reconstruct InMemory over the surviving store. Verify grouped and addressed wake behavior and review implementation evidence.
 
 ## 4. Historical data and qualification
 

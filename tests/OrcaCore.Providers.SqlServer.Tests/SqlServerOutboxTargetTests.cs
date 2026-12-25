@@ -7,7 +7,7 @@ using Xunit;
 
 namespace OrcaCore.Providers.SqlServer.Tests;
 
-public sealed class SqlServerOutboxTargetStore(SqlServerContainerFixture database) : OutboxTargetStore
+public sealed class SqlServerOutboxTargetStore(SqlServerContainerFixture database) : DatabaseOutboxTargetStore
 {
     public string Schema { get; } = SqlServerContainerFixture.CreateSchemaName();
 
@@ -37,9 +37,55 @@ public sealed class SqlServerOutboxTargetStore(SqlServerContainerFixture databas
         Assert.NotEqual(0, text.Length);
         return text.ToString();
     }
+
+    public override async Task<DateTimeOffset> NowAsync(CancellationToken token)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync(token);
+        await using var command = new SqlCommand("select todatetimeoffset(sysutcdatetime(), '+00:00')", connection);
+        return (DateTimeOffset)(await command.ExecuteScalarAsync(token))!;
+    }
+
+    public override async Task<OutboxRowLock> LockAsync(Guid outboxRecordId, CancellationToken token)
+    {
+        var holder = new RowLock(new SqlConnection(ConnectionString), Schema);
+        await holder.TakeAsync(outboxRecordId, token);
+        return holder;
+    }
+
+    private sealed class RowLock(SqlConnection session, string schema) : OutboxRowLock
+    {
+        private SqlTransaction? transaction;
+
+        internal async Task TakeAsync(Guid id, CancellationToken token)
+        {
+            await session.OpenAsync(token);
+            transaction = (SqlTransaction)await session.BeginTransactionAsync(token);
+            await using var command = new SqlCommand($"""
+                select 1 from [{schema}].orcacore_workflow_records with (updlock, holdlock, rowlock)
+                where family = 'outbox' and key_digest = hashbytes('SHA2_256', @key)
+                """, session, transaction);
+            command.Parameters.AddWithValue("@key", id.ToString("D"));
+            Assert.NotNull(await command.ExecuteScalarAsync(token));
+        }
+
+        public override async Task<bool> HasWaiterAsync(CancellationToken token)
+        {
+            await using var command = new SqlCommand(
+                "select count(*) from sys.dm_exec_requests where blocking_session_id = @@spid and wait_type like 'LCK_M_%'",
+                session, transaction);
+            return (int)(await command.ExecuteScalarAsync(token))! > 0;
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            if (transaction is not null) await transaction.DisposeAsync();
+            await session.DisposeAsync();
+        }
+    }
 }
 
 [Trait(Traits.Container, "SqlServer")]
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerOutboxTargetTests(SqlServerOutboxTargetStore store)
-    : OutboxTargetCertification(store), IClassFixture<SqlServerOutboxTargetStore>;
+    : DatabaseOutboxTargetCertification(store), IClassFixture<SqlServerOutboxTargetStore>;

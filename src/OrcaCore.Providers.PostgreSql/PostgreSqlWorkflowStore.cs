@@ -1564,6 +1564,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 .ConfigureAwait(false);
         // Sample after the row lock, including when another transaction made
         // this statement wait. An expired attempt cannot revive on clock rollback.
+        // A refused target updates no live row but still retires an expired one.
         await using var command = new NpgsqlCommand(
             """
             with locked as materialized (
@@ -1576,15 +1577,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
             )
             update orcacore_outbox o set
                 state = case when d.live then @state else o.state end,
-                claimed_until = case when d.live and @state = @claimed then o.claimed_until else null end,
+                claimed_until = null,
                 poison_code = case when d.live then @code else o.poison_code end,
                 poison_detail = case when d.live then @detail else o.poison_detail end
-            from decision d where o.outbox_record_id = d.outbox_record_id
+            from decision d where o.outbox_record_id = d.outbox_record_id and (@allowed or not d.live)
             returning d.live;
             """, connection, transaction);
         command.Parameters.AddWithValue("id", id.Value);
         command.Parameters.AddWithValue("attempt", attempt);
         command.Parameters.AddWithValue("state", state.ToString());
+        command.Parameters.AddWithValue("allowed", OutboxStoreRules.IsDispatchOutcome(state));
         command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)InstanceAuthorityClock.TestUtcNow?.Invoke() ?? DBNull.Value;
         command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
         command.Parameters.Add("code", NpgsqlDbType.Text).Value = (object?)code ?? DBNull.Value;

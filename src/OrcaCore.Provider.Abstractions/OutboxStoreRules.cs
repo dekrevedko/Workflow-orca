@@ -17,4 +17,8 @@ internal static class OutboxStoreRules
             (state == OutboxRecordState.Claimed &&
                 (claimedUntil is null || claimedUntil <= claimedAt));
     }
+
+    // Pending and Claimed are stored states, not outcomes. A new state stays refused until its settlement is defined.
+    internal static bool IsDispatchOutcome(OutboxRecordState state) =>
+        state is OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned;
 }
