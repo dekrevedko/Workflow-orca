@@ -97,7 +97,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Qualify 329 exact infrastructure and DAG guards
+      - name: Qualify 330 exact infrastructure and DAG guards
         run: python scripts/verification/test_dag_qualification.py --mode guards --output .codex-run/dag-area-guards --expected-source ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()

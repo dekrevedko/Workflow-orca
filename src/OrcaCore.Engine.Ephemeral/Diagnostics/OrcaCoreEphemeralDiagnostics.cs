@@ -15,6 +15,8 @@ internal static class OrcaCoreEphemeralDiagnostics
     internal static ActivitySource ActivitySource { get; } = new(SourceName);
 
     internal static Meter Meter { get; } = new(SourceName);
+    internal static Counter<long> PolicyDecisions { get; } =
+        Meter.CreateCounter<long>("orca.execution_resource.policy_decisions");
 
     private static readonly Counter<long> CommandsProcessed =
         Meter.CreateCounter<long>(OrcaCoreMetrics.CommandsProcessed);

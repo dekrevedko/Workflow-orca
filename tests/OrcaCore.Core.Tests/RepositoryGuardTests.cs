@@ -60,6 +60,8 @@ public sealed partial class RepositoryGuardTests
         ["AC-573"] = "NS-11 retention/drain/shutdown invariants require generated-metadata native execution in tasks 2.3-2.5; no lifecycle acceptance credit is inferred.",
         ["AC-574"] = "NS-12 exact source/API compile controls exist, but public-package bootstrap and all six successful native cells are still pending tasks 2.4-2.5.",
         ["AC-637"] = "FS-19 requires the fresh external public-package resource-owner experiment in issue #16 task 3.4; local unit traits confer no package-consumer credit.",
+        ["AC-705"] = "Stop, rediscovery and unrelated-work progress require add-shared-execution-resource-limits tasks 4.5 and 5.1-5.5. Durable activation remains blocked.",
+        ["AC-706"] = "Packaged samples and provider release evidence require add-shared-execution-resource-limits sections 6-7. The local controls alone give no qualification credit.",
         ["AC-638"] = "FS-20 requires six actual native host/profile jobs plus their aggregate in issue #16 task 3.4; pushes are not authorized and no native credit is inferred from local lanes.",
         ["DR-AC-007"] = "DR-P3 saga driving is still open.",
         ["DR-AC-012"] = "DR-P4 ephemeral/durable parity is still open.",

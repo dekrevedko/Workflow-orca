@@ -206,12 +206,12 @@ internal sealed partial class SqlServerWorkflowRecords(SqlConnection connection,
                 throw new InvalidDataException("Workflow key digest collision.");
     }
 
-    internal async Task LoadAppendAsync(ProviderCommitBatch batch, Func<SqlConnection, SqlTransaction, Task> lockAuthority,
+    internal async Task LoadAppendAsync(ProviderCommitBatch batch, Func<SqlConnection, SqlTransaction, Guid[]?, Task> lockAuthority,
         CancellationToken token)
     {
         var discovery = new SqlServerWorkflowRecords(connection, transaction, prefix);
-        await discovery.ReserveAppendAsync(batch, token).ConfigureAwait(false);
-        await lockAuthority(connection, transaction).ConfigureAwait(false);
+        var witnesses = await discovery.ReserveAppendAsync(batch, token).ConfigureAwait(false);
+        await lockAuthority(connection, transaction, witnesses).ConfigureAwait(false);
         await DiscoverAppendAsync(batch, token).ConfigureAwait(false);
         if (original.Count != discovery.original.Count ||
             original.Any(row => !discovery.original.TryGetValue(row.Key, out var prior) || prior != row.Value))

@@ -18,7 +18,7 @@ public static class ResourceConfirmationLiveCertification
 public static partial class ResourceSettlementCertification
 {
     internal static async Task RunLiveConfirmationAsync(Func<IServiceCollection> services, Type? providerType,
-        bool withDeadline = false)
+        bool withDeadline = false, bool advanceParent = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
@@ -33,7 +33,7 @@ public static partial class ResourceSettlementCertification
             if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult())
                 await resume.Task.WaitAsync(ct);
         };
-        var running = StartOwnerAsync(f, actor);
+        var running = StartOwnerAsync(f, actor, toCompletion: advanceParent);
         try
         {
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R06.LiveChildPhysicalEntry");
@@ -50,6 +50,11 @@ public static partial class ResourceSettlementCertification
             Assert.Equal(f.Original, await f.TicketsAsync(f.Owner)); Assert.Equal(0, f.AfterMergeCalls);
             var priorFailures = (await f.HistoryAsync()).OfType<WorkflowStepFailedEvent>().Select(row => row.EventId).ToArray();
             var confirmation = StopConfirmationId.Create("live-returned-" + f.Partition.Value);
+            if (advanceParent)
+            {
+                await ConfirmAcrossParentProgressAsync(f, services, token, confirmation, checkpoint, resume, running);
+                return;
+            }
             Assert.Equal(ResourcePoolStopConfirmationStatus.Released, await f.Pools.ConfirmAndReleaseAsync(new(f.Owner,
                 f.Lease.HolderKey!, token, confirmation, f.Clock.Now), f.Ct));
             var g = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
@@ -106,5 +111,66 @@ public static partial class ResourceSettlementCertification
             TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new { phase = "R06-live-Q-repaired-after-parent-progress", G = g, f.OwnerCalls, f.AfterMergeCalls }));
         }
         finally { resume.TrySetResult(); }
+    }
+
+    private static async Task ConfirmAcrossParentProgressAsync(Fixture f, Func<IServiceCollection> services,
+        LeaseProtectionToken token, StopConfirmationId confirmation, CheckpointWrite before,
+        TaskCompletionSource resume, Task running)
+    {
+        // Only the pool's checkpoint reader is paused. The caller and the owner both
+        // use the real event store, so neither can trigger the barrier prematurely.
+        var reads = 0;
+        var events = new ConfirmationEventView
+        {
+            Inner = f.EventStore,
+            AfterCheckpointRead = async ct =>
+            {
+                if (Interlocked.Increment(ref reads) != 1) return;
+                Assert.Equal(before.StreamVersion, (await f.CheckpointAsync()).StreamVersion);
+                resume.TrySetResult();
+                await running.WaitAsync(ct);
+                var after = await f.CheckpointAsync();
+                Assert.True(after.StreamVersion.Value > before.StreamVersion.Value);
+                Assert.Equal(WorkflowInstanceStatus.Completed, after.Status);
+                Assert.Equal("Quarantined", ConfirmationLease(after, token).LeasePhase);
+                await AssertRivalBlockedAsync(f);
+                TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
+                {
+                    phase = "R06-parent-advanced-during-confirmation",
+                    before = before.StreamVersion.Value, after = after.StreamVersion.Value
+                }));
+            }
+        };
+        await using var provider = ConfirmationRoot(f, services, null, events);
+        await using var peer = ConfirmationRoot(f, services, provider.GetRequiredService<IResourcePoolStore>(), f.EventStore);
+        var recovery = peer.GetRequiredService<IDurableResourceLeaseRecovery>();
+        Assert.Equal(ProtectedWorkStopConfirmationStatus.Released,
+            await recovery.ConfirmProtectedWorkStoppedAsync(token, confirmation, f.Ct));
+        Assert.True(reads >= 2);
+        var released = (await f.Pools.GetReleaseEvidenceAsync(token, f.Ct)).Value;
+        Assert.Equal(confirmation, released.ConfirmationId);
+        Assert.Equal(f.Original.Select(ConfirmationTicket), released.ReleasedTickets.OrderBy(row => row.PoolName).Select(ConfirmationTicket));
+        var lease = ConfirmationLease(await f.CheckpointAsync(), token);
+        Assert.Equal("Released", lease.LeasePhase);
+        Assert.Equal(confirmation.Value, lease.AcceptedConfirmationId);
+        Assert.Empty(await f.TicketsAsync(f.Owner));
+        Assert.Equal(2, (await f.TicketsAsync(f.Rival)).Length);
+        var version = (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version;
+        Assert.Equal(ProtectedWorkStopConfirmationStatus.AlreadyConfirmed,
+            await recovery.ConfirmProtectedWorkStoppedAsync(token, confirmation, f.Ct));
+        Assert.Equal(version, (await f.Governance.LoadLatestAsync(f.Partition, f.Ct)).Version);
+        var rival = f.Actor();
+        for (var turn = 0; turn < 16 && (await f.EventStore.LoadCheckpointAsync(f.Rival, f.Ct)).Value.Status != WorkflowInstanceStatus.Completed; turn++)
+            await rival.Runtime.DriveAsync(f.Rival, f.Ct);
+        Assert.Equal(WorkflowInstanceStatus.Completed, (await f.EventStore.LoadCheckpointAsync(f.Rival, f.Ct)).Value.Status);
+        Assert.Equal(1, f.RivalCalls);
+        Assert.Empty(await f.TicketsAsync(f.Rival));
+        foreach (var name in new[] { "X", "Y" })
+        {
+            var pool = (await f.Pools.GetPoolAsync(name, f.Ct)).Value;
+            Assert.Equal(pool.Capacity, pool.AvailableCapacity);
+            Assert.Empty(pool.HeldTickets);
+            Assert.Empty(pool.QueuedWaiters);
+        }
     }
 }

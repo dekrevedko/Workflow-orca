@@ -528,3 +528,7 @@ An incompatible SQL Server workflow format SHALL be installed into a fresh isola
 ### PR-092 Confirmation receipt and pending repair
 
 InMemory, PostgreSQL and SQL Server SHALL atomically persist the winning confirmation identity, disposition evidence, exact ticket release, eligible promotions and independently discoverable repair duty. Retain the evidence and duty until the matching owner-fenced workflow commit records the winning ID and clears only its token. Keep accepted evidence through the normal retention window. A volatile store guarantees recovery while its backing state survives. Both databases SHALL support discovery by another eligible host after process loss without caller replay. No new persistent representation or schema is required.
+
+## Ordinary execution resources
+
+A capable provider must bind an admission decision to incarnation, partition, key, owner, occurrence and dispatch. Reserve discovered keys before authority, revalidate before mutation, sample store time under exclusion and signal only after commit. Unknown commits require resolution. Never admit through a fallback scope.

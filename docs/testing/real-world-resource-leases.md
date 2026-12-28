@@ -41,20 +41,19 @@ The workload consists of synthetic warehouse orders and bank postings. A posting
 
 The additional management-read interleaving scenario delays a genuine projection SELECT result while another worker commits the only version-2 payment match. The public snapshot must describe one consistent committed state.
 
-## Verified recovery and the open quarantine regression
+## Protected bank recovery
 
-The default 64-posting test drains four waves across three workers. It confirms a quarantined token only after the ledger has observed its work finish and all its SQL transactions and connections have closed. The test checks all receipts, account balances, operation identities and both pools.
-
-The same workload without confirmations reproduced [#77](https://github.com/dekrevedko/Workflow-orca/issues/77) on the integrated branch. Four quarantined reservations left 14 orders waiting after 34 commits. Run that stricter check separately to test whether workers can drain every wave without intervention.
+Run the [unattended example](../../samples/OrcaCore.Examples/PostgreSql/README.md#run-protected-bank-postings) or run the mandatory PostgreSQL regressions from the repository root. Docker is required.
 
 ~~~powershell
-$env:ORCACORE_RUN_KNOWN_GAPS = "1"
-try {
-    dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualifiedName~LongProtectedTransactionsUnderThreeWorkerLoad"
-} finally {
-    Remove-Item Env:ORCACORE_RUN_KNOWN_GAPS
-}
+dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualifiedName~ProtectedTransactionTests"
 ~~~
+
+The three-worker sample and the separate attested ledger control each reconcile 64 postings without operator intervention. Both register a trusted rollback reader on every worker. The verified-stop control exercises the same load without a reader. For each quarantined token it checks that all token-bound work has ended before confirming the stop. Production integrations must verify every effect channel against an authoritative source.
+
+The [two-host negative regression](../../tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.Quarantine.cs) pauses the first SQL transaction to capture both tickets. Without proof of rollback the retry can succeed while both tickets remain quarantined. Verify the queued successor cannot enter. Only after independent settlement can a peer submit an exact stop confirmation. Repeating that confirmation is idempotent. The test verifies both receipts, balances and complete drain.
+
+The old opt-in [#77](https://github.com/dekrevedko/Workflow-orca/issues/77) workload expected unassisted progress with neither evidence nor confirmations. On `e827b4d9` it stalled at 24 receipts with four quarantines and eight queued per pool. Previously it stalled after 34 commits with 14 waiting. The old environment flag is retired. The bounded control asserts the missing-proof behavior directly and requires successful recovery. No runtime release rule changed.
 
 ## Historical observations
 

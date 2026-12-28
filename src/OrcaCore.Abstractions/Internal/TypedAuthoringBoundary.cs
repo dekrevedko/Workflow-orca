@@ -31,6 +31,9 @@ internal interface ITypedAuthoringOperations
         AuthoringKernelHandle handle,
         Func<StepContext<TState>, CancellationToken, ValueTask> body);
 
+    void UsingResource<TInput, TState, TResult>(
+        AuthoringKernelHandle handle, ExecutionResourceName resource, string? workloadClass);
+
     void WithRetry<TInput, TState, TResult>(
         AuthoringKernelHandle handle,
         int maxAttempts,

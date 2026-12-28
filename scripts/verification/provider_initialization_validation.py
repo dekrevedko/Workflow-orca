@@ -5,15 +5,15 @@ import json
 import re
 import uuid
 
-DIGESTS = {'PostgreSql': '1c23040bc7a6c8d6f891fb723990f958e66c4710f822745f63ebd7a5724aaf1a',
-           'SqlServer': 'fe11115a35ad36bc8f9062765ef550f3ec5568e5f9bd90419ce75850ae7a3dff'}
+DIGESTS = {'PostgreSql': 'bb4c6dab4ad66d95f7f9154f37c739c9228e6036e0d88eee382c67475a9227da',
+           'SqlServer': '78efc52b109cf43765f8c191d599fe6c54faf07801e165b0616d2fd361a141fc'}
 DIAGNOSTICS = {'PostgreSql': "Applied migration '001_initial' content has changed; reset the unreleased provider database or add a new migration id.",
                'SqlServer': "Applied SQL Server migration '001_initial' has a different content digest."}
 # Independently reviewed native catalog semantics for the separately pinned 001 sources.
 # Generated SQL constraint names, namespace and unstable OIDs were normalized by the native
 # fixture; columns, constraints, ordered index membership and sequence ownership remain.
-CATALOGS = {'PostgreSql': 'dcdd36650a71c82a84636bd79563e52cbff0d01bd0f3a08d198e2aed7028528e',
-            'SqlServer': '22871d0d3c54b300e57de26a8fa7774910490fbb375012f8a50c56a261df6299'}
+CATALOGS = {'PostgreSql': '55a4a251d670d3c868be4c5e99dbc63b32d448c6d428279d96eded146b6cdbfe',
+            'SqlServer': '8ef4036c89eaca63930840435e896b09e8e89fd6913f34bd30b486aba7763b91'}
 
 
 def validate_workflow_catalog(catalog, binding, require, case):
@@ -38,7 +38,7 @@ def validate_sql_activation(markers, store, require, case):
     require(len(markers) == 1, f'{case} activation missing')
     marker = markers[0]
     journal = bytes.fromhex(DIGESTS['SqlServer'])
-    shape = bytes.fromhex('66eabd544f937b698592069d1e6a080f234a97f81cc5c2c4c34b9cc4dc70fefb')
+    shape = bytes.fromhex('885887c6967b8c444d9087b20cdc12f9e92de04123ea3fdce844d11c4b4d4650')
     seal = hashlib.sha256(uuid.UUID(store['incarnation']).bytes_le + marker['target_object'].to_bytes(4, 'big', signed=True)
                           + utf16_digest(marker['target_schema']) + utf16_digest(marker['target_database'])
                           + journal + shape + bytes(1)).digest()
@@ -190,7 +190,7 @@ def validate_initialization_output(text, provider, name, require):
         schema, reference = data['schema'], data['reference']
         require(schema == reference and all(isinstance(v, list) for v in schema.values()), 'P03 native schema/reference mismatch')
         required = {'tables', 'columns', 'indexes', 'index_columns', 'identity', 'checks', 'functions', 'foreign_keys', 'sequences'} if sql else {'tables', 'columns', 'constraints', 'indexes', 'sequences'}
-        require(set(schema) == required and len(schema['tables']) == (17 if sql else 34) and len(schema['columns']) > 40 and
+        require(set(schema) == required and len(schema['tables']) == (19 if sql else 36) and len(schema['columns']) > 40 and
                 len(schema['indexes']) >= (7 if sql else 28), 'P03 incomplete native schema')
         require(hashlib.sha256(json.dumps(schema, sort_keys=True, separators=(',', ':')).encode()).hexdigest() == CATALOGS[provider],
                 'P03 reviewed native catalog differs')

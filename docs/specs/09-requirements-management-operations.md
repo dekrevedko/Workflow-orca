@@ -805,3 +805,7 @@ Caller cancellation, observing host stop or owning service provider disposal SHA
 ### MG-086 Confirmed release and workflow visibility
 
 A trusted confirmation SHALL preserve MG-064 precedence. A verified provider acceptance identifies the winner and releases the original tickets at most once. When execution ownership blocks workflow publication and durable repair is established, the winner SHALL receive `Released` and eligible replay SHALL receive `AlreadyConfirmed` without waiting for that owner to yield. A competing token bound to the supplied ID retains `ConfirmationConflict` precedence. Acknowledgement does not imply immediate checkpoint visibility. Uncertain acknowledgement permits safe retry using the same ID and token. Cancellation does not undo a committed release. No failed read or unproven acceptance can manufacture success.
+
+## Ordinary execution resources
+
+Validate immutable resource profiles at host registration. Reject incompatible workers before installation or claim. Local counters belong to one host and reset on replacement. Distributed counts survive replacement. Report faults, capacity, oldest eligible age and possible residual work separately.

@@ -14,5 +14,5 @@
 
 ## 3. Publication
 
-- [ ] 3.1 Bind actual assessment checkpoint/verdict and completed states mechanically through Git under the verdict's authority. Publish conclusions and open a PR only when explicitly authorized; run CI and preserve merge ancestry with a merge commit, never squash or rebase. An assessment result is not a blanket product compatibility badge.
-- [ ] 3.2 After authorized merge and issue #3 closure, synchronize GitHub master before any separately authorized next issue. Preserve unrelated work and keep issue #1 archival/Core lane consolidation separate.
+- [x] 3.1 Bind actual assessment checkpoint/verdict and completed states mechanically through Git under the verdict's authority. Publish conclusions and open a PR only when explicitly authorized; run CI and preserve merge ancestry with a merge commit, never squash or rebase. An assessment result is not a blanket product compatibility badge.
+- [x] 3.2 After authorized merge and issue #3 closure, synchronize GitHub master before any separately authorized next issue. Preserve unrelated work and keep issue #1 archival/Core lane consolidation separate.

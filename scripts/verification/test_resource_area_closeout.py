@@ -82,9 +82,12 @@ def strict_inventory(repo, log):
         'change/optimize-sqlserver-workflow-storage',
         'change/observe-durable-workflow-state',
         'change/serialize-lease-confirmation-outcomes',
+        'change/add-shared-execution-resource-limits',
+        'change/add-managed-resource-integration',
+        'change/plan-resource-aware-scheduling',
     }
     expected = retained | additions
-    require(len(retained) == 49 and len(expected) == 64, 'exact OpenSpec inventory')
+    require(len(retained) == 49 and len(expected) == 67, 'exact OpenSpec inventory')
     rows = re.findall(r'^([\u2713\u2717]) ((?:change|spec)/\S+)$', log, re.MULTILINE)
     passed = {name for status, name in rows if status == '\u2713'}
     require(len(rows) == len(expected) and passed == expected, 'exact strict OpenSpec identities')
@@ -262,7 +265,9 @@ def main():
         'OrcaCore.DeveloperSurface.Guards.OpenSpecCorpusGuards.Section8_UsesCompiledStandaloneAndCombinedAttributes',
         'OrcaCore.DeveloperSurface.Guards.PackageConsumerProductGuards.KubernetesCompanion_HasOneWaySampleProjectReferences',
     ])
-    require(len(names) == len(set(names)) == 329, 'exact current Infrastructure identities')
+    names.append('OrcaCore.DeveloperSurface.Guards.NativeMetadataApiGuards.'
+                 'MetadataContract_IsObservedInAFreshProcess(scenario: "execution-resource")')
+    require(len(names) == len(set(names)) == 330, 'exact current Infrastructure identities')
     infrastructure = assert_trx(out/'guards/guards.trx', names)
     native(['pwsh', '-NoProfile', '-Command', "$ErrorActionPreference = 'Stop'; openspec --version; exit $LASTEXITCODE"], out/'openspec-version.log', repo)
     require((out/'openspec-version.log').read_text(encoding='utf-8-sig').strip() == '2.4.0', 'pinned OpenSpec CLI 2.4.0')

@@ -11,6 +11,26 @@ namespace OrcaCore.Engine.Durable.Tests.Facade;
 public sealed class DurableWorkflowCatalogTests
 {
     [Fact]
+    public void OrdinaryBindingsRequireAtomicAdmissionBeforeInstallation()
+    {
+        var registry = CreateRegistry("configured");
+        var clean = ResultlessDefinition(DefinitionId.New());
+        var bound = Workflow.Durable<CatalogState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<CatalogInput>(i => new CatalogState(i.Value))
+            .Then<CatalogStep>().UsingResource(ExecutionResourceName.Create("db")).End().Build();
+        var failure = Assert.Throws<WorkflowDefinitionHostCompatibilityException>(() =>
+            registry.InstallStagedBatch([new DurableStagedWorkflowDefinition<CatalogInput>(clean),
+                new DurableStagedWorkflowDefinition<CatalogInput>(bound)]));
+        var issue = Assert.Single(Assert.IsType<DefinitionHostCompatibilityFailure.ExecutionResources>(failure.Failure).Issues);
+        Assert.Equal(ExecutionResourceIssueReason.UnsupportedProvider, issue.Reason);
+        Assert.Throws<WorkflowDefinitionNotRegisteredException>(() => registry.GetRequiredHandle(clean.Reference));
+        var dynamicFailure = Assert.Throws<WorkflowDefinitionHostCompatibilityException>(() =>
+            registry.Register(bound).GetHandleOrThrow());
+        Assert.Equal(issue, Assert.Single(Assert.IsType<DefinitionHostCompatibilityFailure.ExecutionResources>(
+            dynamicFailure.Failure).Issues));
+    }
+
+    [Fact]
     public void Builder_StagesBothDefinitionShapesAndExactReferencesResolve()
     {
         var resultless = ResultlessDefinition(DefinitionId.New());

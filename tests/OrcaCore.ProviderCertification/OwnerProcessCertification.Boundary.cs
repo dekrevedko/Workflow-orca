@@ -29,9 +29,10 @@ public static partial class OwnerProcessCertification
 
     private sealed class Boundary(IWorkflowEventStore store, IInstanceAuthorityStore authority,
         IResourcePoolStore pools, Gate gate)
-        : DagEventStoreProbe, IWorkflowStartIdempotencyStore, IInstanceAuthorityStore
+        : DagEventStoreProbe, IWorkflowStartIdempotencyStore, IOrdinaryAdmissionStore
     {
         private int dropped;
+        private int proposals;
         public Task<Option<StartedWorkflowIdempotencyRecord>> GetStartedAsync(string key, CancellationToken token) =>
             ((IWorkflowStartIdempotencyStore)store).GetStartedAsync(key, token);
         public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
@@ -61,8 +62,11 @@ public static partial class OwnerProcessCertification
                     returned = receipt is null;
                     if (returned && gate.Is(Cut.BeforeReceipt))
                         gate.StopAsync(Cut.BeforeReceipt, id).GetAwaiter().GetResult();
-                    if (!returned && gate.Is(Cut.LiveRollback) && dropped == 1 && value is true)
+                    if (!returned && gate.Is(Cut.LiveRollback) && dropped == 1 &&
+                        value is ValueTuple<bool, bool, bool> replay)
                     {
+                        // A repeat acknowledges the original receipt without a new wake or overlap.
+                        Assert.Equal((true, false, false), replay);
                         Assert.Equal(receipt, row.Activity[dispatch.Id].Returned);
                         repeat = true;
                     }
@@ -104,7 +108,11 @@ public static partial class OwnerProcessCertification
             }
             if (terminal) await gate.StopAsync(Cut.BeforePublication, id.Value);
             if (control) await gate.StopAsync(Cut.BeforeControlAppend, id.Value);
+            if (batch.Parking is not null && Interlocked.Increment(ref proposals) == 2)
+                await gate.StopAsync(Cut.BeforeParking, id.Value);
             var result = await base.AppendAsync(batch, token);
+            if (result.IsSuccess && result.Value.Parked is not null)
+                await gate.StopAsync(Cut.AfterParking, id.Value);
             if (step && gate.Is(Cut.SameVersion))
             {
                 Assert.True(result.IsFailure);

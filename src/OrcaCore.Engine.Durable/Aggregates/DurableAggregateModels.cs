@@ -8,6 +8,8 @@ using WorkflowStatus = global::OrcaCore.WorkflowInstanceStatus;
 namespace OrcaCore.Engine.Durable.Aggregates;
 internal sealed record DurableDecision
 {
+    internal OrdinaryAdmission? Ordinary { get; init; }
+    internal (Guid Id, CheckpointWrite Checkpoint, OrdinaryVisitBudget Visit)? Parking { get; init; }
     internal DurableDecision(
         IReadOnlyList<DurableWorkflowEvent> events,
         CheckpointWrite? checkpoint = null,
@@ -285,10 +287,17 @@ internal sealed record DurableYieldCommand(
     string StepPath,
     DurableCheckpointPayload Envelope)
 {
+    internal (Guid Id, DurableCheckpointPayload Envelope, OrdinaryVisitBudget Visit)? Parking { get; init; }
+
     /// <summary>
     /// Gets the stream version the driver observed when deciding this command.
     /// </summary>
     public StreamVersion? ExpectedStreamVersion { get; init; }
+
+    /// <summary>
+    /// Gets the ordinary request authorized atomically with this attempt.
+    /// </summary>
+    internal OrdinaryAdmission? Ordinary { get; init; }
 
     /// <summary>
     /// Gets pending matched-wait resumes this yield's chunk consumed.

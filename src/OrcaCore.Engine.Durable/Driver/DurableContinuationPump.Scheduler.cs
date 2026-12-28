@@ -11,9 +11,75 @@ internal sealed class DurableContinuationWake
         SingleReader = true, FullMode = BoundedChannelFullMode.DropWrite, AllowSynchronousContinuations = false
     });
 
-    internal void Signal() => pending.Writer.TryWrite(0);
+    private int resource;
+    private int continuation;
+    private readonly Lock gate = new();
+    private readonly SortedSet<DateTimeOffset> due = [];
+    private ITimer? timer;
+    private TimeProvider? clock;
+
+    internal void SignalResource()
+    {
+        Interlocked.Exchange(ref resource, 1);
+        pending.Writer.TryWrite(0);
+    }
+
+    internal bool ConsumeResource() => Interlocked.Exchange(ref resource, 0) != 0;
+
+    internal void ScheduleResource(TimeSpan delay)
+    {
+        lock (gate)
+        {
+            // Store and host clocks need not agree. Only elapsed time is local.
+            var now = (clock ?? TimeProvider.System).GetUtcNow();
+            due.Add(delay >= DateTimeOffset.MaxValue - now ? DateTimeOffset.MaxValue : now + delay);
+            // The durable index remains authoritative beyond this local hint page.
+            if (due.Count > 256) due.Remove(due.Max);
+            Arm();
+        }
+    }
+
+    internal void Start(TimeProvider provider)
+    {
+        lock (gate)
+        {
+            clock = provider;
+            timer = provider.CreateTimer(_ => { lock (gate) Arm(); }, null,
+                Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            Arm();
+        }
+    }
+
+    internal void Stop()
+    {
+        lock (gate)
+        {
+            timer?.Dispose();
+            timer = null;
+        }
+    }
+
+    private void Arm()
+    {
+        if (timer is null || due.Count == 0) return;
+        var now = clock!.GetUtcNow();
+        if (due.Min <= now)
+        {
+            while (due.Count != 0 && due.Min <= now) due.Remove(due.Min);
+            SignalResource();
+        }
+        if (due.Count != 0)
+            timer.Change(TimeSpan.FromMilliseconds(Math.Clamp((due.Min - now).TotalMilliseconds, 1, 86400000)),
+                Timeout.InfiniteTimeSpan);
+    }
+
+    internal void Signal()
+    {
+        Interlocked.Exchange(ref continuation, 1);
+        pending.Writer.TryWrite(0);
+    }
     internal Task WaitAsync(CancellationToken token) => pending.Reader.WaitToReadAsync(token).AsTask();
-    internal bool TryConsume() => pending.Reader.TryRead(out _);
+    internal bool TryConsume() => pending.Reader.TryRead(out _) && Interlocked.Exchange(ref continuation, 0) != 0;
 }
 
 internal sealed partial class DurableContinuationPump
@@ -59,6 +125,7 @@ internal sealed partial class DurableContinuationPump
         using var pollTimer = pollInterval is { } interval ? new PeriodicTimer(interval, timeProvider) : null;
         var recoveryTick = recoveryTimer.WaitForNextTickAsync(stop).AsTask();
         var pollTick = pollTimer?.WaitForNextTickAsync(stop).AsTask();
+        wake?.Start(timeProvider);
         var pulse = wake?.WaitAsync(stop);
         try
         {
@@ -113,6 +180,7 @@ internal sealed partial class DurableContinuationPump
                 {
                     await pulse.ConfigureAwait(false);
                     ordinaryDue |= wake!.TryConsume();
+                    recoveryDue |= wake.ConsumeResource();
                     pulse = wake.WaitAsync(stop);
                 }
 
@@ -156,6 +224,7 @@ internal sealed partial class DurableContinuationPump
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         finally
         {
+            wake?.Stop();
             // Visits own their original attempts and hold their permits through
             // cleanup. Observe siblings independently, even if one never returns.
             await Task.WhenAll(active.Values.Select(ObserveAsync)).ConfigureAwait(false);

@@ -247,6 +247,9 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
                 new DefinitionHostCompatibilityFailure.MissingDurableResourcePools(missing));
         }
 
+        if (ResourceFailure(runtimeDefinition) is { } resourceFailure)
+            return new WorkflowRegistrationResult<THandle>.HostIncompatible(resourceFailure);
+
         lock (catalogGate)
         {
             EnsureCatalogInstalled();
@@ -274,6 +277,8 @@ internal sealed partial class DurableWorkflowDefinitionRegistry : IWorkflowDefin
             if (!(runtime.Contracts?.Set ?? localContracts).Contains(candidate) &&
                 BindContracts([candidate]) is { } conflict)
             {
+                if (ResourceFailure(runtimeDefinition, conflict.Path) is { } failure)
+                    return new WorkflowRegistrationResult<THandle>.HostIncompatible(failure);
                 System.Diagnostics.Trace.TraceWarning(conflict.Diagnostic);
                 OrcaCoreDurableDiagnostics.RecordRegistrationConflict();
                 return new WorkflowRegistrationResult<THandle>.Conflict(

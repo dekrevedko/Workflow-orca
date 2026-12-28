@@ -7,6 +7,22 @@ namespace OrcaCore.Engine.Ephemeral.Execution;
 
 internal sealed partial class InMemoryExecutionStateAdapter<TState>
 {
+    private readonly Dictionary<FiberId, CancellationTokenSource> ordinaryWaits = [];
+
+    private void RetireResourceWaits(StructuredExecutionState? state)
+    {
+        if (ordinaryWaits.Count == 0) return;
+        foreach (var (id, source) in ordinaryWaits.ToArray())
+        {
+            if (state is not null && state.Fibers.TryGetValue(id, out var fiber) &&
+                fiber.Phase == FiberPhase.Blocked && fiber.Blocked?.Reason == FiberBlockedReason.Resource)
+                continue;
+            ordinaryWaits.Remove(id);
+            source.Cancel();
+            source.Dispose();
+        }
+    }
+
     private StepTransition BlockForResourceGrant(
         StructuredExecutionState state,
         FiberRecord fiber,
@@ -26,24 +42,36 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
                 fiber.Id,
                 requeueSelected: false)
         };
+        var retirement = CancellationToken.None;
+        if (instruction.Policy.Resource is not null)
+        {
+            var source = new CancellationTokenSource();
+            ordinaryWaits.Add(fiber.Id, source);
+            retirement = source.Token;
+        }
         _ = AwaitResourceGrantAndResumeAsync(
             fiber.Id,
             blockedFiber.Blocked!,
             instruction.StepType,
             instruction.Policy.TransientPoolKey,
+            instruction.Policy.Resource,
+            retirement,
             instance);
         return new StepTransition(blockedState, InstanceTerminated: false);
     }
 
-    private Task AwaitResourceGrantAndResumeAsync(FiberId fiberId, FiberBlock expectedBlock, Type? exactStepType, string? poolKey, WorkflowInstance<TState> instance) =>
+    private Task AwaitResourceGrantAndResumeAsync(FiberId fiberId, FiberBlock expectedBlock, Type? exactStepType,
+        string? poolKey, ExecutionResourceBinding? resource, CancellationToken retirement, WorkflowInstance<TState> instance) =>
         instance.Lifetime.RunAsync(EphemeralWorkKind.ResourceContinuation,
-            () => RunResourceContinuationAsync(fiberId, expectedBlock, exactStepType, poolKey, instance));
+            () => RunResourceContinuationAsync(fiberId, expectedBlock, exactStepType, poolKey, resource, retirement, instance));
 
     private async Task RunResourceContinuationAsync(
         FiberId fiberId,
         FiberBlock expectedBlock,
         Type? exactStepType,
         string? poolKey,
+        ExecutionResourceBinding? resource,
+        CancellationToken retirement,
         WorkflowInstance<TState> instance)
     {
         var obligationId = expectedBlock.ObligationId;
@@ -53,11 +81,11 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
         try
         {
             using var waitingCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-                instanceCancellation.Token, instance.Lifetime.TerminalCancellation);
-            lease = await governance.EnterStepAsync(
-                exactStepType,
-                poolKey,
-                waitingCancellation.Token).ConfigureAwait(false);
+                instanceCancellation.Token, instance.Lifetime.TerminalCancellation, retirement);
+            lease = resource is null
+                ? await governance.EnterStepAsync(exactStepType, poolKey, waitingCancellation.Token).ConfigureAwait(false)
+                : await governance.WaitForOrdinaryAsync(resource, waitingCancellation.Token)
+                    .ConfigureAwait(false);
             if (options.ResourceGrantObserved is { } acquired)
                 await acquired(instance.InstanceId, EphemeralResourceGrantStage.Acquired, instanceCancellation.Token).ConfigureAwait(false);
             if (instance.Lifetime.IsTerminal) return;
@@ -78,6 +106,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
 
                     try
                     {
+                        if (ordinaryWaits.Remove(fiberId, out var source)) source.Dispose();
                         grantedStepLeases[fiberId] = lease;
                         lease = null;
                         if (options.ResourceGrantObserved is { } transferred)

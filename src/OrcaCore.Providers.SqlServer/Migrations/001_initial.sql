@@ -291,3 +291,21 @@ create table {{schema}}.[orcacore_activation] (
         or (source_incarnation is not null and source_incarnation <> incarnation and source_digest is not null and
             ((reconciliation_digest is null and seal is null) or (reconciliation_digest is not null and seal is not null))))
 );
+
+create table {{schema}}.[orcacore_ordinary_budgets] (
+    resource_key binary(32) not null primary key,
+    payload nvarchar(max) not null
+);
+
+create table {{schema}}.[orcacore_ordinary_waits] (
+    wait_id uniqueidentifier not null primary key,
+    instance_id uniqueidentifier not null,
+    resource_key binary(32) not null,
+    class_key binary(32) not null,
+    class_limit integer null,
+    queue_seq bigint not null,
+    due_at datetimeoffset(7) not null
+);
+create unique index ix_ordinary_fifo on {{schema}}.[orcacore_ordinary_waits] (resource_key, class_key, queue_seq);
+create index ix_ordinary_due on {{schema}}.[orcacore_ordinary_waits] (due_at, instance_id);
+create index ix_ordinary_instance on {{schema}}.[orcacore_ordinary_waits] (instance_id, due_at);

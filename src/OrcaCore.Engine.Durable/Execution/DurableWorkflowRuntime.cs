@@ -71,6 +71,7 @@ internal sealed class DurableWorkflowRuntime
                 commandProcessor, this.projectionStore, timeProvider));
     }
 
+    internal DurableDefinitionRegistry Definitions => definitions;
     internal DurableContractBindings? Contracts => definitions.Contracts;
     internal WorkerCapabilities? Capabilities => definitions.Capabilities;
     internal CompiledWorkflowPlan? ResolvePlan(DefinitionId id, DefinitionVersion version) =>

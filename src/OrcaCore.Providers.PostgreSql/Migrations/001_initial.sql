@@ -519,3 +519,21 @@ create index if not exists ix_orcacore_worker_execution
     on orcacore_instance_authority (worker_execution, instance_id) where worker_execution is not null;
 create index if not exists ix_orcacore_worker_repair
     on orcacore_instance_authority (instance_id) where worker_execution is null;
+
+create table if not exists orcacore_ordinary_budgets (
+    resource_key bytea primary key check (octet_length(resource_key)=32),
+    payload text not null
+);
+
+create table if not exists orcacore_ordinary_waits (
+    wait_id uuid not null primary key,
+    instance_id uuid not null,
+    resource_key bytea not null,
+    class_key bytea not null,
+    class_limit integer null,
+    queue_seq bigint not null,
+    due_at timestamp with time zone not null
+);
+create unique index if not exists ix_ordinary_fifo on orcacore_ordinary_waits (resource_key, class_key, queue_seq);
+create index if not exists ix_ordinary_due on orcacore_ordinary_waits (due_at, instance_id);
+create index if not exists ix_ordinary_instance on orcacore_ordinary_waits (instance_id, due_at);

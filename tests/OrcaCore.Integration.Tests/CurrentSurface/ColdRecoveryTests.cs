@@ -95,6 +95,10 @@ public sealed class ColdRecoveryTests
         var instance = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("parked"), ct)).GetHandleOrThrow();
         var projections = first.Services.GetRequiredService<IWorkflowProjectionStore>();
         const string diagnostic = "Continuation advancement failed 5 times; last: NotSupportedException: value refused";
+        // Start acceptance can precede the worker's commit of the delay.
+        var parked = await DurableObservation.ReadUntilAsync(instance,
+            snapshot => snapshot.Status == WorkflowInstanceStatus.Waiting, ct);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, parked.Status);
         // Reproduce an old stored diagnostic. A live managed stream rejects
         // standalone projection imports, so seed the historical row in the fixture database.
         await using (var connection = new Npgsql.NpgsqlConnection(db.GetConnectionString()))

@@ -6,6 +6,19 @@ internal sealed record WorkflowPolicySet(
     bool Cancellation = false,
     string? PoolKey = null)
 {
+    internal ExecutionResourceBinding? Resource { get; init; }
+    internal bool HasResourceDecorator { get; init; }
+
+    internal WorkflowPolicySet WithDefault<TStep>()
+    {
+        var attribute = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<UsesResourceAttribute>(
+            typeof(TStep), inherit: false);
+        return attribute is null ? this : this with
+        {
+            Resource = new ExecutionResourceBinding(attribute.Resource, attribute.WorkloadClass)
+        };
+    }
+
     public static WorkflowPolicySet Empty { get; } = new();
 
     internal WorkflowPolicySet WithRetry(int maxAttempts)
