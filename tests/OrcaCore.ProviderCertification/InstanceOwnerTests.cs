@@ -28,6 +28,15 @@ public sealed class InMemoryInstanceOwnerTests
         await InstanceOwnerTests.VerifyOrdinaryAsync(provider.EventStore, provider.EventStore, TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task RateWindowBeyondCalendarParksSiblingsUntilCancellation()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyWaitingSiblingsAsync(provider.EventStore, provider.EventStore,
+            TestContext.Current.CancellationToken, TimeSpan.FromDays(3_000_000));
+    }
+
     private sealed class CancelledCommand : DbException;
 
     // SqlClient may surface an interrupted command as a DbException rather than
@@ -419,8 +428,8 @@ public static partial class InstanceOwnerTests
         Assert.Null(await authority.UpdateAuthorityAsync(late.Value, (row, _) => row.OrdinaryWaits, token));
     }
 
-    private static async Task VerifyWaitingSiblingsAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
-        CancellationToken token)
+    internal static async Task VerifyWaitingSiblingsAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
+        CancellationToken token, TimeSpan? window = null)
     {
         var step = new OrdinarySave();
         using var services = new ServiceCollection().AddSingleton(step).BuildServiceProvider();
@@ -428,7 +437,7 @@ public static partial class InstanceOwnerTests
         var registry = new DurableDefinitionRegistry(services)
         {
             DistributedResources = ExecutionResourceCatalog.Create(c =>
-                c.For(db).Distributed().MaxStarts(1, TimeSpan.FromMinutes(5)))
+                c.For(db).Distributed().MaxStarts(1, window ?? TimeSpan.FromMinutes(5)))
         };
         var processor = new DurableCommandProcessor(store) { Definitions = registry, DeadlineClock = TimeProvider.System };
         var runtime = new DurableWorkflowRuntime(processor, registry, TimeProvider.System);
@@ -456,6 +465,8 @@ public static partial class InstanceOwnerTests
         Assert.Equal(2, waits.Length);
         Assert.NotEqual(waits[0].Sequence, waits[1].Sequence);
         Assert.NotEqual(waits[0].Request.Occurrence, waits[1].Request.Occurrence);
+        if (window.HasValue)
+            Assert.All(waits, wait => Assert.Equal(DateTimeOffset.MaxValue, wait.Due));
         VerifyWaitRetirement(id, waits);
         Assert.Equal(DurableCommandOutcome.Committed, (await processor.ProcessAsync(new CancelWorkflowCommand
         {

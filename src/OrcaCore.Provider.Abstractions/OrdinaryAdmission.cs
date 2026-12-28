@@ -137,7 +137,9 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
                 reason == OrdinaryBlock.Predecessor ? now.AddSeconds(30) :
                 live.Where(x => reason != OrdinaryBlock.Class || x.Class == policy.Class)
                     .Select(x => owners[x.Dispatch.Grant.Instance].Activity[x.Dispatch.Id].OrdinaryUntil)
-                    .Concat(charges.Select(x => x.At.Add(policy.Window))).Min();
+                    // Keep the charge intact even when its expiry is beyond the provider calendar.
+                    .Concat(charges.Select(x => policy.Window >= DateTimeOffset.MaxValue - x.At
+                        ? DateTimeOffset.MaxValue : x.At + policy.Window)).Min();
             if (owner.Attempts?.GetValueOrDefault(request.Dispatch.Operation)?.Deadline is { } deadline && deadline < due)
                 due = deadline;
             var sequence = checked(Revision + 1);

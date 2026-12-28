@@ -49,8 +49,12 @@ internal sealed partial class SqlServerWorkflowStore : IWorkerInboxSelection, IW
         return engine.Backlog(capabilities, limit);
     }
 
-    public async ValueTask<IReadOnlyList<Guid>> DiscoverEligibleAsync(WorkerCapabilities capabilities,
-        int limit, CancellationToken token, Guid? after = null)
+    public ValueTask<IReadOnlyList<Guid>> DiscoverEligibleAsync(WorkerCapabilities capabilities,
+        int limit, CancellationToken token, Guid? after = null) =>
+        AwaitRecoveryAsync(DiscoverEligibleCoreAsync(capabilities, limit, token, after), token);
+
+    private async ValueTask<IReadOnlyList<Guid>> DiscoverEligibleCoreAsync(WorkerCapabilities capabilities,
+        int limit, CancellationToken token, Guid? after)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         await documents.InitializeAsync(token).ConfigureAwait(false);

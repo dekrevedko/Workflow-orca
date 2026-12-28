@@ -4,9 +4,9 @@
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
     "physicalFiles": 815,
-    "physicalDeclarations": 2798,
+    "physicalDeclarations": 2801,
     "activeFiles": 651,
-    "activeDeclarations": 2069,
+    "activeDeclarations": 2072,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -3701,7 +3701,7 @@
       "source": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/MessageDispatcherCertificationTests.cs",
@@ -4481,7 +4481,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerAdmissionTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerCompanionReplayTests.cs",
