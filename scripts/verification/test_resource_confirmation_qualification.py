@@ -7,9 +7,9 @@ from pathlib import Path
 import argparse, hashlib, json, os, re, subprocess, xml.etree.ElementTree as ET
 from test_resource_settlement_qualification import ROOT, NS, sha, git, native, assert_trx, assert_compile
 
-RUNTIME_SHA = '1528a159e8aec16391cbfc2b2546e23a3ab0bb27862f16ec7098df6da6a6ec0c'
+RUNTIME_SHA = '0e70fd83d56cf079c770c1d8e1459c5f948571e8f8812b84397e384e53b64988'
 MODEL_SHA = '15f68f59d1bcaa22adcefbe3b226a810012facf14ef2abdef02a603e8ced6967'
-CONTROL_SHA = 'c0f91f7e8534f7abccbafb725ff281acf9841e815c6d2b263991167078fd621d'
+CONTROL_SHA = 'a8f8aaab55b6ad697dfd84ec73483f2c5df1931ceb144e6f8b05f41455c9a6d1'
 
 
 def process_proofs(directory, project, trx):
@@ -91,7 +91,7 @@ def process_proofs(directory, project, trx):
 
 def runtime(registry, output):
     results = []
-    assert [len(group['names']) for group in registry['groups']] == [9, 9, 9, 6]
+    assert [len(group['names']) for group in registry['groups']] == [10, 10, 10, 6]
     for group in registry['groups']:
         where = output / group['id']; where.mkdir()
         assert_compile(group['project'], group['compiledSources'], group['excludedSources'], where / 'compile.json')
@@ -125,6 +125,9 @@ def runtime(registry, output):
                         "' but actual stream version is '" + str(race[0]['sentinelW']) + "'.")
                     assert all(type(race[0][key]) is str and race[0][key] for key in ['sentinel', 'winnerId', 'loserId'])
                     assert len({race[0][key] for key in ['sentinel', 'winnerId', 'loserId']}) == 3
+                if 'schedule: ParentAdvancesDuringConfirmation)' in row.get('testName'):
+                    progress = [f for f in facts if f.get('phase') == 'R06-parent-advanced-during-confirmation']
+                    assert len(progress) == 1 and progress[0]['after'] > progress[0]['before']
                 if 'schedule: NoIndependentAuthority)' in row.get('testName'):
                     observations = [f for f in facts if f.get('phase') == 'R06-no-authority-variant']
                     assert len(observations) == 4 and {f['variant'] for f in observations} == {'Missing', 'Ambiguous', 'MalformedCompeting', 'OnlyAfterObservedW'}

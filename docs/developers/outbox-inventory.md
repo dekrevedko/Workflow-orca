@@ -118,6 +118,6 @@ After a reviewed repair, inspection, archive, purge and observer pruning resume 
 
 ## Upgrade and rollback
 
-- There is no schema change and no new enum value. Existing rows are not rewritten. Upgrade every host of a store together under the usual [compatibility rules](../releases/1.0.0-rc.1/compatibility.md).
+- A store on the current layout needs no schema change, and there is no new enum value. An older store still needs its normal upgrade. This change does not rewrite existing rows. Upgrade every host of a store together under the usual [compatibility rules](../releases/1.0.0-rc.1/compatibility.md).
 - A caller that relied on an invalid target now receives `false` and keeps its claim. It can still submit one valid outcome or release the claim before the lease expires.
 - Rolling back restores the old behavior: invalid targets are stored again, and cleanup can delete unrecognized rows. Before a rollback, drain the writers and save this inventory with a backup. Until the current version is running again, do not archive or purge, stop any direct settlement caller, and keep every host that runs DAGs stopped. No setting turns off observer pruning, and an unsubscribe on the earlier version deletes the same groups.

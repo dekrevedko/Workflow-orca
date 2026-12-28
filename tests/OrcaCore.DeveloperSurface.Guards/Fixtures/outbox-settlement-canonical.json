@@ -1,54 +1,54 @@
 {
   "docs/specs/10-provider-model-and-extensibility.md": {
-    "Current": "7f5842b63670078cd8d5087fbcc0a62b3ed1c4a3c6f9531037ab4f9a93828d27",
-    "Original": "9bea34b2fe18b8a5643d237f1e7ad5c6f9db1a966f2b7369936f98c097393814",
+    "Current": "bac97509442d7ce5d980ed4cd584dca37a0a279e547abe83357ed2b9b59f3d80",
+    "Original": "59e1e475c8362b86451b1109f807837bd832981867d6faaf1834efe8df452cee",
     "Edits": [
       {
-        "Start": 54246,
+        "Start": 54249,
         "Length": 2025,
         "Previous": ""
       }
     ]
   },
   "docs/specs/12-acceptance-criteria.md": {
-    "Current": "448db2c39e641763a37995d4e150f283a1bb75bd82366b08af9ba0b3efeac0ba",
-    "Original": "90da393e67761722b72c6cffc860d2740d2d413152fde4f75964d63af4049bc9",
+    "Current": "e3333d2800d86cbe86592c26f59b63a1aa6472d1623d74a67ad20e868df90ec4",
+    "Original": "f1d239180d8f27db79bc85d867eb4988e7821457eaf0964e004d2aa0a5601296",
     "Edits": [
       {
-        "Start": 100478,
+        "Start": 101456,
         "Length": 1108,
         "Previous": ""
       }
     ]
   },
   "docs/normative-source-map.md": {
-    "Current": "6424c3f7cd334d31725cc715e7114bbaf2915048b18ecc333dd79bee6ffbe8d0",
-    "Original": "01c760434ea4a24159d94503a87d97f6d90b4f38419cb1e79ef28439ec85d89f",
+    "Current": "573b20e095f538ddb7423026c6a3cdf40a081693e93eeb841ac09b373ab40fe6",
+    "Original": "a4322d022390901cada127b19b1aeae793fd485ba6e3b5f55e8f13e6e5475efc",
     "Edits": [
       {
-        "Start": 22444,
+        "Start": 22832,
         "Length": 711,
         "Previous": ""
       }
     ]
   },
   "openspec/specs/durable-persistence-and-outbox/spec.md": {
-    "Current": "67014169f1e304b3dc4e9cbcb0fb95aaa25712b9a9dac138b5266a243ed32e20",
-    "Original": "3e0beee850fcaafd5eec714ebbf72726fdb4bea7562129f9aca995fd9b162df6",
+    "Current": "607c59e3e672a0d9d3b66cb6d93f325b0f8e1f395a89d94555f7c053f0807344",
+    "Original": "2dde9b1798a81add1ee5d3478d467946d61065b7007ef7792a7b54b25bec0c60",
     "Edits": [
       {
-        "Start": 76018,
+        "Start": 81223,
         "Length": 4540,
         "Previous": ""
       }
     ]
   },
   "openspec/specs/quality-and-verification/spec.md": {
-    "Current": "301aa3bb8d08c410714e03c95f73e38c9007da36a4b64f997b5932ef16fa9794",
-    "Original": "b73be8583c83d19708e40f8347a5ce2917c098c12ff1e9f370612abe70c8de3b",
+    "Current": "5c81c1322c4360ed9fc1391d981c63b01f770f8641a263fa242baaff25c13cd2",
+    "Original": "3baf3434019be1aa50971c579d57f7b58bdf6f94775375a0fec56bf4aa8419f0",
     "Edits": [
       {
-        "Start": 93859,
+        "Start": 96318,
         "Length": 3168,
         "Previous": ""
       }

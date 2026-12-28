@@ -436,10 +436,9 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         Exception? originalStepFailure = null;
         var updatedFiber = fiber;
         if (!grantedStepLeases.Remove(fiber.Id, out var governanceLease) &&
-            !governance.TryEnterStep(
-                instruction.StepType,
-                instruction.Policy.TransientPoolKey,
-                out governanceLease))
+            !(instruction.Policy.Resource is { } binding
+                ? governance.Budget(binding).TryAcquire(binding.WorkloadClass, out governanceLease)
+                : governance.TryEnterStep(instruction.StepType, instruction.Policy.TransientPoolKey, out governanceLease)))
         {
             return BlockForResourceGrant(state, fiber, instruction, instance);
         }
@@ -448,6 +447,12 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
         if (fiber.RetryNotBefore is { } retryAt && timeProvider.GetUtcNow() < retryAt)
             return BlockUntilRetry(state, fiber, instruction, instance, retryAt);
 
+        if (instruction.Policy.Resource is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!ownedGovernanceLease.Authorize())
+                return BlockForResourceGrant(state, fiber, instruction, instance);
+        }
         irreversibleProgress++;
         var resumedEvent = resumedEvents.Remove(fiber.Id, out var envelope) ? envelope : null;
         var timedOut = 0;
@@ -1065,6 +1070,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
 
     private void CancelTerminalFiberWaits(StructuredExecutionState state)
     {
+        RetireResourceWaits(state);
         var instance = activeInstance ??
             throw new InvalidOperationException("The structured execution instance is not initialized.");
         foreach (var owned in waitsByFiber
@@ -1087,6 +1093,7 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
 
     private void CancelAllStructuredWaits()
     {
+        RetireResourceWaits(null);
         var instance = activeInstance ??
             throw new InvalidOperationException("The structured execution instance is not initialized.");
         foreach (var wait in waitsByFiber.Values)

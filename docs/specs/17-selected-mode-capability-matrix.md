@@ -49,6 +49,7 @@ that mode.
 | Public child-workflow members | Absent | Absent | `RunChild`/`RunChildren` are deferred public APIs. `OrcaCore.Dag` uses an internal child-start/join protocol. |
 | Public external-job composite | Absent | Absent | `RunExternalJob` is deferred. A typed durable step may make a bounded idempotent create-or-observe call using `StepOperationId`, then use normal `Wait`. |
 | Durable resource lease | Absent | Durable root, root-nested `If`/`While`, and independent durable root-`Parallel` branch/root-`ForEach` item bodies | Scoped-only `AcquireResources(request, body)` when no live ancestor lease exists. A leased body exposes sequencing, nested `If`, `Wait`, and `Delay`, but no fan-out, nested acquisition, or `ContinueAsNew`. Retryable ambiguity remains capacity-reserving `AmbiguousHeld`; quarantine occurs only before progress from an ambiguous exit/terminal path. |
+| Ordinary named step resource | Host-local | Host-local or distributed on capable stores | One normalized requirement per occurrence. Reject unsupported scope before work. |
 | Named transient pool | Ephemeral only | Absent | Host-local capacity identified by `TransientPoolName`; never confused with a durable lease. |
 | Saga | Absent | Absent | Deferred and documented as future work; no public builder, definition, adapter, or placeholder member ships in v1. |
 | DAG planning | Separate `OrcaCore.Dag` project | Separate `OrcaCore.Dag` project | Typed immutable DAG input, node references, dependency mapping, and validation. V1 makes no visualization promise. |
@@ -2814,6 +2815,9 @@ public abstract record DefinitionHostCompatibilityFailure
     public sealed record MissingDurableResourcePools(
         IReadOnlyList<ResourcePoolName> PoolNames) : DefinitionHostCompatibilityFailure;
 
+    public sealed record ExecutionResources(
+        IReadOnlyList<ExecutionResourceIssue> Issues) : DefinitionHostCompatibilityFailure;
+
     public sealed record MissingWorkflowEventDispatcher
         : DefinitionHostCompatibilityFailure;
 }
@@ -3658,3 +3662,7 @@ Ephemeral retains at most 4096 unresolved shared route receipts per host. Check 
 The protected-disposition protocol is a breaking Durable deployment change. An engine-only synchronous protected path needs no new registration. Register external lifetimes under DR-082, including create-or-observe calls that return successfully before the external job stops. A pure wait needs no such registration. After entry, an unclassified failure can quarantine tickets even when application code knows it rejected before submission. Migrate integrations requiring automatic clean failure or retry to a newly versioned definition with a trusted DR-082 evidence source. An absent required source defers execution. A configured source that cannot establish a disposition yields uncertainty. Neither situation permits an optimistic fallback.
 
 Only trusted Durable hosting may register or query a source. Provide the integration an opaque correlation without exposing provider authority, grant handles or raw dispatch credentials to authored code. Keep the existing public step result, DSL, control and stop-confirmation contracts. No evidence supplied through workflow state, event payloads, ordinary handles, exceptions or caller flags is trusted. No new public signature, package export, dependency on a particular database SDK or automatic trust in an integration is authorized here. A new public adapter surface would require separate review before use. Preserve Ephemeral behavior.
+
+## Ordinary execution resources
+
+The [admission contract](../../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-contract.md#public-contract) defines the name, exact-type attribute, catalog, bounded policy interface and diagnostics. Both roles expose an empty-by-default ExecutionResources catalog. On the eight non-leased builders UsingResource may decorate a named step once, in either order with timeout or retry. Identical defaults coalesce. Legacy throttle conflicts fail preflight. After mode, dispatcher and pool checks, return HostIncompatible with a sorted immutable ExecutionResources failure before fingerprint comparison. Reject unsupported provider protocols before mutation.

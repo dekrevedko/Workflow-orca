@@ -451,3 +451,7 @@ delivery work. Neither confers permission to advance a workflow. See CR-040, DU-
 - **Subscription** — named instance interest in a fixed set of typed concrete events, optionally filtered by one exact correlation. The declaration can exist without a waiting fiber.
 - **Delivery** — one independently settled obligation to one recipient. An unresolved exclusive reply can await a recipient by key.
 - **Capability** — verified boot-local ability to execute a definition or read or write a concrete event. The execution grant remains necessary for authoritative progression.
+
+## Ordinary execution resources
+
+An ordinary resource is an ordinal key attached to one named step occurrence. A grant covers one physical invocation. A start is a single authorization. A logical lane has its own start history and has no connection affinity. A class shares the parent budget.

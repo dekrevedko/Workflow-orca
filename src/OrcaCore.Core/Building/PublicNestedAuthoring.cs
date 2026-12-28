@@ -33,6 +33,12 @@ internal sealed class EphemeralNestedBuilder<TInput, TState>
         return this;
     }
 
+    public EphemeralNestedBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        builder.DecoratePreviousWithResource(resource, workloadClass);
+        return this;
+    }
+
     public EphemeralNestedBuilder<TInput, TState> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null)
     {
         builder.DecoratePreviousWithRetry(maxAttempts, fixedDelay);
@@ -122,6 +128,12 @@ internal sealed class DurableNestedBuilder<TInput, TState>
     public DurableNestedBuilder<TInput, TState> Then<TStep>() where TStep : IStep<TState>
     {
         builder.AddNamedStep<TStep>();
+        return this;
+    }
+
+    public DurableNestedBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        builder.DecoratePreviousWithResource(resource, workloadClass);
         return this;
     }
 

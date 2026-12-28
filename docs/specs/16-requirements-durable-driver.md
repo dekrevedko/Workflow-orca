@@ -922,3 +922,7 @@ Every worker entry and resumption SHALL derive its normal budget from `MaxComman
 ### DR-089 Consecutive continuation failures
 
 For each attributable failed drive under DR-036, apply the handling worker's `ContinuationMaxDriveAttemptsBeforePark` to the resulting consecutive count n at the unresolved position. Count one grouped visit once. Quarantine at or above the threshold. Below threshold persist the delay `min(60 seconds, ContinuationInitialFailureBackoff × 2^(n − 1))` from the failure decision, with saturating arithmetic. Use authoritative provider time under exclusion per DR-015 for the durable failure decision and eligibility recheck at the current position on every entry path. A local clock SHALL NOT set the recorded date or authorize or indefinitely suppress a drive. Honor the existing due time and count before the next eligible attempt. Never quarantine merely because a new worker has a lower threshold. Preserve the DR-036 classification and reset rules, stale-write checks, workflow-level retries, inbox handoff policy, publication limits and prior quarantine.
+
+## Ordinary execution resources
+
+Select the oldest eligible occurrence without barging. A denial relinquishes its path, turn and worker after committing durable intent. Preserve existing absolute deadlines. Recheck timed eligibility and release hints under authority with periodic recovery. Retire exact waits before branch removal.

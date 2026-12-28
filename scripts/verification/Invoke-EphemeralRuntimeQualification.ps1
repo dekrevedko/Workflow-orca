@@ -136,6 +136,34 @@ try {
                 throw 'Core discovery differs from the grouping inventory plus the PostgreSQL control evidence case.'
             }
         }
+        # Execution resources add host-local admission, one shared host budget and
+        # the ordinary rows of the governed retry matrix. The 739 cases stay checked above.
+        if ($name -ceq 'ephemeral') {
+            foreach ($case in @(
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.CatalogRejectsAmbiguityAndPreflightReportsMissingBinding'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.CombinedClassCeilingSkipsOnlyBlockedWorkAndPreservesQueueOrder'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.EarlierReviewDuringPolicyCallbackPreventsBarging'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.ExactDefaultCoalescesAndIllegalCompositionsFail'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.ExactRollingBoundaryAndCancellation(lanes: False, starts: 10)'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.ExactRollingBoundaryAndCancellation(lanes: True, starts: 40)'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.ExpiredProvisionalDecisionCannotConsumeTheOnlyStart'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.FaultsAndInvalidDecisionsDoNotSpendStarts'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.StaleEligibilityIsDiscardedAndCancellationWakesDemandWaiter'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.ExecutionResourceTests.UnusedReservationDoesNotChargeAndAnotherHostIsIndependent'
+                'OrcaCore.Engine.Ephemeral.Tests.Governance.HostGovernanceExecutionTests.OrderAndInvoiceShareOneHostBudgetWithoutListingStepTypes'
+                'OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: "ordinary", delayed: False, throws: False)'
+                'OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: "ordinary", delayed: False, throws: True)'
+                'OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: "ordinary", delayed: True, throws: False)'
+                'OrcaCore.Engine.Ephemeral.Tests.Ownership.RetryCapacityTests.GovernedRetry_CannotEnterUntilOldLifetimeWrappedTaskSettles(capacity: "ordinary", delayed: True, throws: True)'
+            )) {
+                if (!$unique.Add($case)) { throw "Duplicate execution resource case '$case'." }
+            }
+            $current = [string[]]$unique
+            $digest = NameDigest $current
+            if ($current.Count -ne 754 -or $digest -cne 'd7df19292115a1d52672abb23eb948c15a3448b34c64da50ddbbbc48507b6560') {
+                throw 'Ephemeral discovery differs from the contract inventory plus the execution resource cases.'
+            }
+        }
         $required.$name.names = $current
         $record[$name+'NamesSha256'] = $digest
     }

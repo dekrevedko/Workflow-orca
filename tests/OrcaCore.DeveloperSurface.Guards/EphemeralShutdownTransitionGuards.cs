@@ -117,7 +117,7 @@ public sealed class EphemeralShutdownTransitionGuards
                     tasks.Should().Contain("`" + path.GetString() + "`");
         }
         Regex.Matches(Read(Prefix + "tasks.md"), @"(?m)^- \[x\] (\d+\.\d+) ")
-            .Select(x => x.Groups[1].Value).Should().Equal("1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "3.1", "3.2", "3.3", "3.4", "3.5");
+            .Select(x => x.Groups[1].Value).Should().Equal("1.1", "1.2", "1.3", "1.4", "2.1", "2.2", "3.1", "3.2", "3.3", "3.4", "3.5", "4.1", "4.2");
         Git("diff", "--name-only", CanonicalVerdictCommit, SourceCheckpoint, "--", "Directory.Packages.props", "global.json",
             "docs/specs/17-public-authoring-contract.cs").Trim().Should().BeEmpty();
         Git("diff", "--name-only", CanonicalVerdictCommit, SourceCheckpoint, "--", "src").Split('\n', StringSplitOptions.RemoveEmptyEntries)

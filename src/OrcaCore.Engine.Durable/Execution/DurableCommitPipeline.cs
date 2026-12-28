@@ -2,6 +2,7 @@ using OrcaCore.Engine.Durable.Outbox;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
+using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Aggregates;
 using OrcaCore.Engine.Durable.Dag;
@@ -40,14 +41,26 @@ internal sealed class DurableCommitPipeline(
         var batch = commitMaterializer.CreateBatch(instanceId, aggregate.StreamVersion, decision, aggregate, inboxDelivery, lifecycleContext);
         var dagJoin = await DurableDagTerminalNotice.CreateAsync(eventStore, aggregate, decision, cancellationToken).ConfigureAwait(false);
         if (dagJoin is not null) batch = batch with { OutboxRecords = batch.OutboxRecords.Concat([dagJoin]).ToArray() };
-        var appendResult = await eventStore
-            .AppendAsync(
-                batch,
-                cancellationToken)
-            .ConfigureAwait(false);
+        Result<AppendEventsResult> appendResult;
+        try
+        {
+            appendResult = await eventStore.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception) when (batch.Ordinary is not null && !cancellationToken.IsCancellationRequested)
+        {
+            // Resolve only after taking the same authority lock as the original writer.
+            // Even a proven commit cannot authorize entry from the lost-reply path.
+            if (eventStore is not IOrdinaryAdmissionStore store ||
+                !await store.UpdateAuthorityAsync(instanceId.Value, (row, _) => row.ResolveOrdinary(batch) ||
+                    batch.Parking is { } option && row.OrdinaryWaits?.GetValueOrDefault(option.Id)?.Request == batch.Ordinary,
+                    cancellationToken).ConfigureAwait(false)) throw;
+            return new DurableCommandResult(DurableCommandOutcome.Conflict,
+                "Ordinary decision committed without acknowledgement. Reload its checkpoint.", batch.Checkpoint!.StreamVersion);
+        }
 
         if (appendResult.IsFailure)
         {
+            if (batch.Ordinary is not null) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("stale");
             // A scoped reservation belongs to the durable occurrence. Another worker may
             // already have committed this very ticket, or may recover it after host loss.
             if (!decision.HasScopedReservation)
@@ -61,6 +74,19 @@ internal sealed class DurableCommitPipeline(
                 appendResult.Error.Message,
                 aggregate.StreamVersion);
         }
+
+        var parked = appendResult.Value.Parked;
+        if (appendResult.Value.ResourceWake) wake?.SignalResource();
+        if (parked is not null)
+        {
+            Diagnostics.OrcaCoreDurableDiagnostics.RecordResource(parked.Reason.ToString(),
+                parked.Due - parked.CheckedAt, parked.CompetingClasses);
+            wake?.ScheduleResource(parked.Due - parked.CheckedAt);
+            return new DurableCommandResult(DurableCommandOutcome.Committed, null, appendResult.Value.NewVersion)
+                { Parked = parked };
+        }
+
+        if (batch.Ordinary is not null) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("admitted");
 
         // Notify only after the provider committed an actual runnable obligation.
         // A deferred timer, duplicate delivery or elected workflow timeout cannot wake

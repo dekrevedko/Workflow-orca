@@ -1,0 +1,79 @@
+# Atomic admission and provider handoff
+
+The agreed recovery rule freezes the ordinary permit horizon on an irreversible stop of that dispatch. Physical observations can continue for other protocols. An earlier physical return releases capacity. After expiry another worker can proceed, even if the old process is still alive. This decision applies only to ordinary distributed limits. Implementation and release approval remain pending.
+
+## Integration with keyed storage
+
+Review baseline `d2affd49` includes the [storage refactor](../../isolate-workflow-storage-contention/artifacts/candidate.md) through `739d9585` and the original Stage 1 changes from `e827b4d9`. The [access map](../../isolate-workflow-storage-contention/artifacts/access.md), [offline conversion](../../isolate-workflow-storage-contention/artifacts/cutover.md) and separate [PostgreSQL](../../optimize-postgresql-workflow-storage/artifacts/decision.md) and [SQL Server](../../optimize-sqlserver-workflow-storage/tasks.md) qualification records take precedence over any lab layout below. Keep PostgreSQL the production target and SQL Server experimental.
+
+| Logical state | Owning boundary and required integration |
+|---|---|
+| Store incarnation, catalog and identity | Use the provider's shared store pin, seal and exact-key reservations. Validate the same store and policy revision on admission, recovery and rollback. Do not enter schema bootstrap on every request. |
+| Workflow head, checkpoint, dispatch and activity | Extend the existing provider transaction and exact execution authority. Use a typed provider operation to read current activity, return and stop fence. Avoid shadow authorities, a second time source or parsing internal envelopes. |
+| Ordinary budget | Coordinate only the matching partition and canonical resource key. Keep charge history, grant identity, frozen horizon, revision and replay identity queryable by exact keys. Never put all resources into one mutable document or take an unrelated resource lock. |
+| Waiting occurrences | Checkpoint the exact branch or item, retain queue order and index by scope, key, class, time and occurrence. Route ready work through existing continuation selection, including capability and per-owner guards. Preserve independent recovery when a signal is lost. |
+| Protected obligations and pools | Preserve the existing separate governance transaction boundaries, protected ticket sets, release proofs and read-only inspections. Ordinary reclamation may never change those records. |
+
+Discover dependencies first. Add the ordinary resource reservation to the provider's single sorted reservation set before authority acquisition. Recheck the dependency set, incarnation, stream version and stop state under exclusion. Restart a changed dependency only before mutation within the original budget. Reconcile unknown commits by identity. Inspect the combined lock graph for stop, return, expiration, append, wait repair and activation. In particular, a cleanup path must never take a resource lock while holding authority if admission takes them in the other order.
+
+Before activation, exercise cold missing keys as well as pre-existing rows, aliases and exact byte identity, mixed old and new workers, missing or corrupt indexes and incompatible stores. Add admission state to offline conversion, backup, restore, history retention and rollback proofs if it can exist at the cutover. A predecessor without the feature starts with an empty ordinary catalog. Never convert quarantined obligations into ordinary permits. Preserve distinct grants and starts during failover. Confirm a blocked resource does not block unrelated workflow appends or a control action on another key.
+
+### Transaction review
+
+| Operation | Required behavior |
+|---|---|
+| Decide | Accept a stable decision ID and payload digest, expected instance and policy versions, exact occurrence, dispatch identity, current owner and execution budget. Check replay first. Return one of granted, parked, rejected or unresolved. Only a newly confirmed current grant can enter the body. A parked result commits a recoverable waiter and delivery disposition in place of a new attempt. |
+| Resolve | Read the same identity under the pinned store. Reject mismatched payloads. A missing result during uncertain commit requires exclusion against the original writer before classifying rollback. Never allocate a second ID simply because the connection failed. |
+| Observe and stop | Continue the existing activity writer. A committed irreversible fence records the exact dispatch and its last valid deadline once, even when the worker remains responsive. An accepted request alone is insufficient. Recheck the effective horizon as the earlier of the frozen deadline, if present, and valid activity expiry. Honor an earlier confirmed return. |
+| Return or reclaim | Compare exact dispatch, incarnation and grant. Record the disposition, release once, advance resource revision and mark eligible candidates due in one transaction. Signal after commit. A late return can update history without releasing replacement capacity. Keep start charges for the full window. |
+| Discover and cancel | Select bounded pages of due occurrences. Verify identity and existing continuation guards before dispatch. Invalidate retired requests and wakes in the same transaction as cancellation or branch retirement. Preserve unrelated siblings. Rebuild derived indexes from authoritative waits. |
+
+**SQL Server.** Extend [LoadAppendAsync](../../../../src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.cs) and its reservation discovery. Reserve an absent ordinary key by exact transaction lock before the first insert. The cold-key study allowed unrelated progress in 3/3 keyed trials and 0/3 missing-range trials. Retain the unique constraint. Include relevant budget, routing and aggregate keys in the existing sorted reservations. Preserve the five-second statement limit and original ten-second write budget across retries.
+
+**PostgreSQL.** Extend the [append transaction](../../../../src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs). Resolve a cold key with a unique insert and conflict recheck, then lock the exact budget before authority. Include existing inbox and start dependencies in the documented order. On conflict re-read the committed row and validate its incarnation and policy. Use the transaction's connection and [authority lock](../../../../src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs). Calling the standalone authority update from inside append opens a second transaction.
+
+**Both providers.** A contender for instance B may need to inspect instance A's expired grant. Discover the affected set first, pin the store, acquire all required reservations in provider order, then lock distinct authority rows in stable instance order. Recheck the set, revisions, heads, controls and floors. On a changed set roll back before mutation and rediscover. A return, cancellation or fence starting from A must discover the same resource dependency first. An activity-only write may lock A alone only if it never waits for a budget lock. Exercise simultaneous A-to-B and B-to-A reclamation, return versus expiry, and unrelated C progress. Bound the number of owners inspected per decision. If more are needed, use separate bounded maintenance turns before retrying admission.
+
+Sample provider time after exclusion and advance the budget floor across different workflow owners. Re-evaluate any elapsed window or expired custom decision before charging. Retain decision evidence through unresolved replies, references and applicable retention horizons. Purge and restore must preserve proof for all remaining grants. A missing authority row for an existing grant blocks that decision and triggers repair. Never initialize a missing row as proof of expiry.
+
+## Disposable provider experiment
+
+The .NET 10 lab used PostgreSQL 17.10 and SQL Server 2022 (16.00.4255) in disposable containers. It modeled one resource slot, a rolling charge, simplified checkpoint/version and exact activity in one transaction. A pre-existing key uses PostgreSQL row exclusion or SQL Server update and serializable locks. A local TCP relay can drop a commit response or sever one worker's store connection. Separate direct connections to the same database simulate a downstream service that stays reachable. The test horizon was 1.8 seconds. It was deliberately short.
+
+For 96 contending decisions per provider the final run measured median and p95 of 28 and 47 ms on PostgreSQL, 214 and 458 ms on SQL Server. These include serial waiting and several individual client commands per decision. The shared machine was running other work. Measure a batched implementation against the actual keyed providers before setting any budget or ranking providers.
+
+| Injection | Observed on each provider |
+|---|---|
+| Eight independent connections race for the last slot and last start, twelve rounds | Exactly one grant, charge and checkpoint advance per round. Seven waiters. Immediate return did not refund the start. |
+| Abort after each of five staged changes | No partial activity, permit, charge or checkpoint. A separate failure after deleting a real due waiter restored the waiter. Re-entry completed. |
+| Suppress the commit response, confirm the commit on a second connection, then cut the socket | The client saw a provider exception. Re-reading the decision left one charge. A later fresh dispatch spent a second start. A stale return had no authority. |
+| Hold the first budget key and admit an independent key | The unrelated operation finished while same-key admission was pending. The full workflow append lock graph remains untested. |
+| Extend activity beyond the initial deadline, then commit stop while activity continues | The healthy operation held its slot. The frozen horizon stayed constant. Replacement became possible only at or after that horizon. Missing activity blocked reclamation. |
+| Kill three successive worker processes with open transactions | All three transactions rolled back. The fourth dispatch completed with one result and one business receipt. |
+| Cut three successive worker routes while leaving their downstream transactions open | One valid permit coexisted with four physical bodies. All three old workers committed their unguarded writes after replacement. Their duplicate business receipts, stale renewals, returns and publications were rejected. The replacement retained its slot and published once. |
+
+An earlier timing check waited for a failed reconnect before checking pre-expiry admission. Another assumed a fixed number of sleeps would fit before expiry. Both could run after the deadline. Probe the early case immediately and compare each subsequent decision with database time sampled inside admission.
+
+**Implication.** An ordinary quota cannot bound residual physical concurrency during repeated partitions. A unique operation key suppresses a duplicate receipt only where the downstream service enforces it. Use a downstream fence covering every mutation, or keep protected capacity until there is trusted proof. A transaction spanning arbitrary application code is outside this design.
+
+This is a store-level experiment. The synthetic checkpoint, test waiter flag, process orchestration, simulated dispatch identities and shortened clocks do not certify actual Orca scheduling, integrated authority, cancellation, fairness, recovery scanning, conversion, cloud network behavior or endurance. Keep the [full qualification matrix](qualification.md) open.
+
+## #77 and advanced integrations
+
+Use the existing [protected effect contract](../../../../src/OrcaCore.Durable.Hosting/ResourceLeases/ProtectedEffects.cs) for a trusted SQL-only integration. The ordinary policy can defer admission. It has no settlement authority.
+
+1. Bind a stable issuer and policy to the protected step on every eligible host. Record the exact correlation from the protected dispatch. Permit the adapter to attest rollback only when it exclusively controls all effect channels and has acknowledged full rollback. An exception type or absence of a ledger row cannot establish this.
+2. Write a durable, immutable disposition with its own evidence ID. The bounded, read-only reader returns an exact correlated receipt. Allow a replacement worker to read the same proof. A crash between rollback and recording the disposition leaves an unknown result.
+3. For a lost commit response, independent send, missing proof or wrong correlation retain uncertainty. Use the protected reconciliation and verified-stop path when applicable. A subsequent successful retry alone cannot prove an earlier effect stopped.
+
+A standalone implementation of `IProtectedEffectReader` against both engines returned `RolledBack` only for the recorded full rollback. It returned unknown for a missing receipt after rollback, an escaped send and a simulated lost business commit response. These direct reader tests used synthetic correlations. Actual protected workflow integration was replayed on PostgreSQL.
+
+- Two-host invoice replay from the [repository reconstruction](../../../../verification/protected-lifecycle/replay_invoice.py) produced 16 distinct protected invoices and event IDs in four batches. Reserved and queued units ended at zero.
+- The [unassisted bank control](../../../../tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.cs) stalled at 26 receipts. Four quarantines retained all four slots in each pool. Six requests waited per pool. The attested and verified-stop paths each drained 64 postings and reconciled balances. The attested path required eight rollback receipts and no operator confirmations.
+- The ten [retry variants](../../../../tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.Evidence.cs), four #128 controls, cancellation and lost-reply controls passed alongside both load variants. The separate owner and lease suite passed 22 cases including deterministic alternating pumps. The protected evidence certification suite passed 16.
+
+For [#77](https://github.com/dekrevedko/Workflow-orca/issues/77), separate the historic competing-owner defect from missing evidence in the later bank sample. The [protected lifecycle investigation](../../define-protected-execution-lifecycle/artifacts/requirements-audit.md) identified a worker-local witness at retry handoff. [Alternating owner tests](../../../../tests/OrcaCore.Engine.Durable.Tests/Driver/DurableContinuationFairnessTests.cs) exercise a live handoff. This run did not reproduce the original invoice stall. It cannot identify historical worker IDs from a new successful run.
+
+A new scratch regression on PostgreSQL with two real Orca hosts and one slot in each of two pools passed. After an unproven rollback and successful retry, the original two tickets remained quarantined. A queued second posting could not enter. The controlled ledger independently established physical settlement. Confirmation from the peer released both tickets. Repeating the confirmation returned AlreadyConfirmed. Both receipts, account balances and the empty final queues were verified. This test was injected into the test build only.
+
+**Stage 1 integration.** The [unattended sample](../../../../samples/OrcaCore.Examples/PostgreSql/ProtectedBank.cs) and [mandatory negative regression](../../../../tests/OrcaCore.Integration.Tests/RealWorld/ProtectedTransactionTests.Quarantine.cs) now replace the prototype-only arrangement. Keep the raw failure reproducible on its original revision, alongside the separate attested and verified-stop loads. See [current controls](qualification.md#existing-controls-and-new-paired-workloads). Preserve unresolved failures and verify the protected contract independently before any issue disposition.

@@ -2,7 +2,7 @@ using OrcaCore.Abstractions.Providers;
 
 namespace OrcaCore.Providers.PostgreSql;
 
-internal sealed partial class PostgreSqlWorkflowStore : IInstanceAuthorityStore
+internal sealed partial class PostgreSqlWorkflowStore : IOrdinaryAdmissionStore
 {
     // All ports on this host stay bound to the first observed store,
     // even when governance has only performed reads before a restore.

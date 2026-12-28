@@ -538,3 +538,7 @@ A provider SHALL preserve records containing undefined historical states, suppor
 When an undefined instance outbox state is the deciding blocker, inspection SHALL report PendingOutboxDispatch and provider archive and purge SHALL atomically recheck and return Rejected with that blocker without reclassifying or deleting evidence. Preserve earlier blockers. Decoding errors SHALL prevent destructive changes.
 
 An unknown addressed DAG notice SHALL protect its entire run, subscription and recipient coordinate from deletion on unsubscribe and expiry pruning. Allow logical expiry without renewal, live capacity use or removal credit. This is a protected-evidence exception to physical pruning only. Bounded maintenance SHALL continue for unrelated eligible coordinates and resume for the affected coordinate once reconciled.
+
+## Ordinary execution resources
+
+A capable provider must bind an admission decision to incarnation, partition, key, owner, occurrence and dispatch. Reserve discovered keys before authority, revalidate before mutation, sample store time under exclusion and signal only after commit. Unknown commits require resolution. Never admit through a fallback scope.
