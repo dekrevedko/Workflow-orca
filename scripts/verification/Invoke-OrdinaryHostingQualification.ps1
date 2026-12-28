@@ -28,7 +28,7 @@ if(!$union.SetEquals($all)){throw 'Ordinary routing leaves missing cases'}
 # expansion and new ordinary rows, keeping process-only cases excluded.
 $successorPath = Join-Path $repo 'verification/tla/durable-coverage/probes/D07/hosting-ownership-successor.json'
 $successorSha = Get-LfSha256 $successorPath
-if ($successorSha -cne 'c230e57049a8030999092774df8cf5b64c1f7ac5b75c36ce64b6d5a929df0324') {
+if ($successorSha -cne '8c73c0297b1b0355a30228a28c944173fd771523bc486d804c8a82b42c9273b9') {
     throw 'Unreviewed Hosting ownership projection.'
 }
 $successor = Get-Content $successorPath -Raw | ConvertFrom-Json

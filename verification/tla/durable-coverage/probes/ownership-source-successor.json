@@ -169,7 +169,7 @@
   },
   "additionalInputs": {
     "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs": {
-      "sha256": "c48902c13c4fd1ba0bc2bb89f5c3d372f1fe3aaddec466ec59195ed7567dae6e",
+      "sha256": "219d3e2f344a10728248cbae0471a471793f54038cb543729396a40b0b07c8e1",
       "fixtures": [
         "verification/tla/durable-coverage/probes/D02/expected-InMemory.json",
         "verification/tla/durable-coverage/probes/D02/expected-PostgreSQL.json",
