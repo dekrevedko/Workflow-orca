@@ -153,10 +153,15 @@ public sealed class DurablePostgreSqlApplicationJourneyTests : IAsyncLifetime
                 TestContext.Current.CancellationToken);
             start.Should().BeOfType<WorkflowStartResult<WorkflowInstanceHandle<JourneyOutput>>.Accepted>()
                 .Which.WasExisting.Should().BeFalse();
-            firstInstanceId = start.GetHandleOrThrow().InstanceId;
-            (await start.GetHandleOrThrow().GetSnapshotAsync(
-                    TestContext.Current.CancellationToken))
-                .Status.Should().Be(WorkflowInstanceStatus.Waiting);
+            var instance = start.GetHandleOrThrow();
+            firstInstanceId = instance.InstanceId;
+            // The worker can still be registering the wait when the start is accepted.
+            var parked = await DurableObservation.ReadUntilAsync(instance,
+                snapshot => snapshot.Status == WorkflowInstanceStatus.Waiting, TestContext.Current.CancellationToken);
+            parked.Status.Should().Be(WorkflowInstanceStatus.Waiting);
+            var wait = parked.ActiveWaits.Should().ContainSingle().Which;
+            wait.EventContract.Should().Be(resume);
+            wait.CorrelationId.Should().Be(correlation);
         }
 
         await using var replacementHost =

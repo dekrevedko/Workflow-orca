@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Providers;
@@ -13,6 +14,90 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerAdmissionTests(SqlServerContainerFixture database)
 {
+    // SqlClient may send this acknowledgement as an InvalidOperationException before
+    // the server sees the query. Exercise that path even if the live command returns a cancelled task.
+    [Theory]
+    [Trait("AC", "AC-698")]
+    [InlineData("fr-FR", "Opération annulée par l'utilisateur.")]
+    [InlineData("en-US", "Operation cancelled by user.")]
+    public void RecognizesOnlyCancellationAcknowledgements(string culture, string acknowledgement)
+    {
+        var prior = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            Assert.True(SqlServerWorkflowStore.IsCancellation(new InvalidOperationException(acknowledgement)));
+            Assert.False(SqlServerWorkflowStore.IsCancellation(new InvalidOperationException("Connection is closed.")));
+            Assert.False(SqlServerWorkflowStore.IsCancellation(new TimeoutException(acknowledgement)));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = prior;
+        }
+    }
+
+    [Theory]
+    [Trait("AC", "AC-698")]
+    [InlineData(false, "en-US")]
+    [InlineData(false, "fr-FR")]
+    [InlineData(true, "en-US")]
+    [InlineData(true, "fr-FR")]
+    public async Task BlockedRecoveryHonorsCancellationAcrossCultures(bool eligible, string culture)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(1));
+        var token = timeout.Token;
+        var schema = SqlServerContainerFixture.CreateSchemaName();
+        var options = new SqlConnectionStringBuilder(database.ConnectionString)
+            { ApplicationName = schema, MaxPoolSize = 1, ConnectTimeout = 5 };
+        await using var root = new ServiceCollection()
+            .AddOrcaCoreSqlServerDurableProvider(new(options.ConnectionString, schema)).BuildServiceProvider();
+        var discover = RecoveryScanProbe.Create(root, eligible);
+        Assert.Empty(await discover(token));
+        await using var holder = new SqlConnection(database.ConnectionString);
+        await using var observer = new SqlConnection(database.ConnectionString);
+        await holder.OpenAsync(token);
+        await observer.OpenAsync(token);
+        await using var transaction = (SqlTransaction)await holder.BeginTransactionAsync(token);
+        await LockAdmissionAsync(holder, transaction, schema, token);
+
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var scan = discover(stop.Token);
+        await WaitForAdmissionBlockAsync(scan, observer, holder, schema, token);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scan);
+        await transaction.RollbackAsync(token);
+        Assert.Empty(await discover(token));
+    }
+
+    private static async Task LockAdmissionAsync(SqlConnection holder, SqlTransaction transaction,
+        string schema, CancellationToken token)
+    {
+        await using var lookup = new SqlCommand("select object_id(@table, N'U')", holder, transaction);
+        lookup.Parameters.AddWithValue("@table", $"[{schema}].orcacore_execution_store");
+        var physical = Assert.IsType<int>(await lookup.ExecuteScalarAsync(token));
+        await SqlServerSchema.AcquireTransactionLockAsync(holder, transaction,
+            $"orcacore:{physical}:admission:store", token);
+    }
+
+    private static async Task WaitForAdmissionBlockAsync(Task pending, SqlConnection observer,
+        SqlConnection holder, string schema, CancellationToken token)
+    {
+        await using var wait = new SqlCommand(
+            """
+            select 1 from sys.dm_exec_requests r join sys.dm_exec_sessions s on r.session_id=s.session_id
+            where s.program_name=@tag and r.blocking_session_id=@holder and r.wait_type='LCK_M_S'
+            """, observer);
+        wait.Parameters.AddWithValue("@tag", schema);
+        wait.Parameters.AddWithValue("@holder", holder.ServerProcessId);
+        while (await wait.ExecuteScalarAsync(token) is null)
+        {
+            Assert.False(pending.IsCompleted);
+            await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
+        }
+    }
+
     [Fact]
     [Trait("AC", "AC-698")]
     public async Task SharedAdmission_RejectsBlockedCatalogAndCancelledAuthorityWithoutLeakingTheOnlyPoolSlot()
@@ -36,42 +121,24 @@ public sealed class SqlServerAdmissionTests(SqlServerContainerFixture database)
         await holder.OpenAsync(token);
         await observer.OpenAsync(token);
         await using var transaction = (SqlTransaction)await holder.BeginTransactionAsync(token);
-        await using var lookup = new SqlCommand("select object_id(@table, N'U')", holder, transaction);
-        lookup.Parameters.AddWithValue("@table", $"[{schema}].orcacore_execution_store");
-        var physical = Assert.IsType<int>(await lookup.ExecuteScalarAsync(token));
-        await SqlServerSchema.AcquireTransactionLockAsync(holder, transaction,
-            $"orcacore:{physical}:admission:store", token);
+        await LockAdmissionAsync(holder, transaction, schema, token);
 
         var failure = Assert.Throws<SqlException>(ReadCatalog);
         Assert.Equal(51000, failure.Number);
+        Assert.False(SqlServerWorkflowStore.IsCancellation(failure));
         Assert.Contains("admission", failure.Message);
         Assert.Contains("result -1", failure.Message);
 
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token);
         var blocked = StorageReservationProbe.TakeAsync(store, unopened, cancel.Token);
-        await using var wait = new SqlCommand(
-            """
-            select 1 from sys.dm_exec_requests r join sys.dm_exec_sessions s on r.session_id=s.session_id
-            where s.program_name=@tag and r.blocking_session_id=@holder and r.wait_type='LCK_M_S'
-            """, observer);
-        wait.Parameters.AddWithValue("@tag", schema);
-        wait.Parameters.AddWithValue("@holder", holder.ServerProcessId);
-        async Task WaitForAdmissionBlockAsync(Task pending)
-        {
-            while (await wait.ExecuteScalarAsync(token) is null)
-            {
-                Assert.False(pending.IsCompleted);
-                await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
-            }
-        }
-        await WaitForAdmissionBlockAsync(blocked);
+        await WaitForAdmissionBlockAsync(blocked, observer, holder, schema, token);
         cancel.Cancel();
         // SqlClient can surface the server attention acknowledgement as a
         // native cancellation error instead of a cancelled task.
         var aborted = await Record.ExceptionAsync(() => blocked);
         if (aborted is SqlException native)
         {
-            Assert.Contains("Operation cancelled by user", native.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.True(SqlServerWorkflowStore.IsCancellation(native));
             Assert.All(native.Errors.Cast<SqlError>(), error => Assert.Equal(0, error.Number));
         }
         else
@@ -80,7 +147,7 @@ public sealed class SqlServerAdmissionTests(SqlServerContainerFixture database)
         // A blocked scan must surface cancellation even if SqlClient reports attention.
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
         var scan = Assert.IsType<SqlServerWorkflowStore>(store).DiscoverExpiredAsync(10, stop.Token).AsTask();
-        await WaitForAdmissionBlockAsync(scan);
+        await WaitForAdmissionBlockAsync(scan, observer, holder, schema, token);
         stop.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => scan);
 

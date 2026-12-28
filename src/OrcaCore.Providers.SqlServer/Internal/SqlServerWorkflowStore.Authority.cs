@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Resources;
 using OrcaCore.Abstractions.Providers;
 using Microsoft.Data.SqlClient;
 
@@ -30,11 +32,15 @@ internal sealed partial class SqlServerWorkflowStore : IOrdinaryAdmissionStore
     public ValueTask<T> UpdateAuthorityAsync<T>(Guid instance, Func<InstanceAuthority, DateTimeOffset, T> apply,
         CancellationToken token) => Authority.UpdateAsync(instance, apply, token);
 
-    public async ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null)
+    public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
+        AwaitRecoveryAsync(Authority.DiscoverAsync(limit, token, after), token);
+
+    private static async ValueTask<IReadOnlyList<Guid>> AwaitRecoveryAsync(
+        ValueTask<IReadOnlyList<Guid>> scan, CancellationToken token)
     {
         try
         {
-            return await Authority.DiscoverAsync(limit, token, after).ConfigureAwait(false);
+            return await scan.ConfigureAwait(false);
         }
         catch (Exception error) when (token.IsCancellationRequested && IsCancellation(error))
         {
@@ -42,11 +48,23 @@ internal sealed partial class SqlServerWorkflowStore : IOrdinaryAdmissionStore
         }
     }
 
-    // SqlClient does not always report a cancelled command as a cancelled task. It can throw
-    // InvalidOperationException while sending the command, or SqlException with its own error 0.
-    // SQL Server adds error 3980 when the attention signal reaches it before the batch starts.
-    private static bool IsCancellation(Exception error) =>
-        (error is SqlException or InvalidOperationException) &&
-        error.Message.Contains("Operation cancelled by user", StringComparison.OrdinalIgnoreCase) &&
-        (error is not SqlException native || native.Errors.Cast<SqlError>().All(item => item.Number is 0 or 3980));
+    // SqlClient can report attention as InvalidOperationException while sending or as
+    // SqlException with error 0, sometimes alongside server error 3980. Error 0 alone
+    // is ambiguous, so require the driver's own localized cancellation acknowledgement.
+    private static readonly ResourceManager ClientMessages =
+        new("Microsoft.Data.SqlClient.Resources.Strings", typeof(SqlException).Assembly);
+
+    internal static bool IsCancellation(Exception error)
+    {
+        if (error is not (SqlException or InvalidOperationException) ||
+            error is SqlException native && native.Errors.Cast<SqlError>().Any(item => item.Number is not (0 or 3980)))
+            return false;
+
+        // A completion on a driver thread can use the neutral culture.
+        bool Matches(CultureInfo culture) =>
+            ClientMessages.GetString("SQL_OperationCancelled", culture) is { Length: > 0 } marker &&
+            error.Message.Contains(marker, StringComparison.Ordinal);
+
+        return Matches(CultureInfo.CurrentUICulture) || Matches(CultureInfo.InvariantCulture);
+    }
 }

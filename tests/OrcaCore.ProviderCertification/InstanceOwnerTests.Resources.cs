@@ -507,19 +507,27 @@ public static partial class InstanceOwnerTests
 // The two recovery scans a worker runs, over one executable instance.
 public static class RecoveryScanProbe
 {
+    public static Func<CancellationToken, Task<IReadOnlyList<Guid>>> Create(IServiceProvider services, bool eligible)
+    {
+        var store = services.GetRequiredService<IWorkflowEventStore>();
+        if (!eligible)
+        {
+            var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(store);
+            return token => authority.DiscoverExpiredAsync(10, token).AsTask();
+        }
+        var worker = GroupedContinuationProbe.Request(services, "plan", 1, 0, 1, 1).Capabilities!;
+        var selection = Assert.IsAssignableFrom<IWorkerRecoverySelection>(store);
+        return token => selection.DiscoverEligibleAsync(worker, 10, token).AsTask();
+    }
+
     public static async Task<IReadOnlyList<Func<Task<IReadOnlyList<Guid>>>>> PrepareAsync(IServiceProvider services,
         Guid instance, CancellationToken token)
     {
-        var store = services.GetRequiredService<IWorkflowEventStore>();
-        var worker = GroupedContinuationProbe.Request(services, "plan", 1, 0, 1, 1).Capabilities!;
-        var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(store);
-        var selection = Assert.IsAssignableFrom<IWorkerRecoverySelection>(store);
+        var authority = Assert.IsAssignableFrom<IInstanceAuthorityStore>(services.GetRequiredService<IWorkflowEventStore>());
         Assert.NotNull(await authority.UpdateAuthorityAsync(instance,
             (row, _) => row.Activation = new WorkerActivation("plan", "plan", []), token));
-        return
-        [
-            async () => await authority.DiscoverExpiredAsync(10, token),
-            async () => await selection.DiscoverEligibleAsync(worker, 10, token)
-        ];
+        var expired = Create(services, eligible: false);
+        var eligible = Create(services, eligible: true);
+        return [() => expired(token), () => eligible(token)];
     }
 }
