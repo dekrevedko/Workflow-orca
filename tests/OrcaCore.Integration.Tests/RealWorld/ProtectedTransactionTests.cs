@@ -6,7 +6,9 @@ using OrcaCore.Durable.Hosting;
 using OrcaCore.Examples.PostgreSql;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
+using OrcaCore.ProviderCertification;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
+using OrcaCore.TestSupport;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
 
@@ -483,9 +485,11 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         await AssertReserved(second, 0, ct);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("KnownIssue", "77")]
-    public async Task OfflineBankCommitOrderResumesHeldTwoPoolTicketOnReplacement()
+    public async Task OfflineBankCommitOrderResumesHeldTwoPoolTicketOnReplacement(bool competingOwner)
     {
         using var budget = Budget();
         var ct = budget.Token;
@@ -497,14 +501,37 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
                 .Wait(CommitOrder, s => CorrelationId.Create(s.Value.Reference))
                 .Then<BookPosting>())
             .End(s => s.Value.Applied).Build();
-        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, Configure(ledger), Pools(1));
+        var handoff = competingOwner ? new StorageReservationProbe.StartHandoff() : null;
+        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, services =>
+        {
+            Configure(ledger)(services);
+            handoff?.Register(services);
+        }, Pools(1));
         var first = await cluster.AddAsync(ct);
         var instance = await cluster.StartAsync(first, new("offline-transfer", 2, 1800, "long-hold"), "offline-transfer", ct);
-        var diagnostics = new List<DurableResourceLeaseObligationSnapshot>();
-        await foreach (var obligation in Diagnostics(first).EnumerateOutstandingAsync(ct))
-            diagnostics.Add(obligation);
-        var held = Assert.Single(diagnostics);
+        if (handoff is not null)
+        {
+            var started = await instance.GetSnapshotAsync(ct);
+            Assert.Equal(WorkflowInstanceStatus.Running, started.Status);
+            Assert.Empty(started.ActiveWaits);
+            Assert.Empty(await OutstandingAsync());
+            await AssertReserved(first, 0, ct);
+            await handoff.ReleaseAsync(instance.InstanceId, first.Services, ct);
+        }
+
+        // Waiting for capacity can precede registration of the bank event.
+        var parked = await DurableObservation.ReadUntilAsync(instance,
+            snapshot => snapshot.ActiveWaits.Count != 0, ct);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, parked.Status);
+        var wait = Assert.Single(parked.ActiveWaits);
+        Assert.Equal(CommitOrder, wait.EventContract);
+        Assert.Equal(CorrelationId.Create("offline-transfer"), wait.CorrelationId);
+
+        var held = Assert.Single(await OutstandingAsync());
+        Assert.Equal(instance.InstanceId, held.InstanceId);
         Assert.Equal(DurableResourceLeaseObligationStatus.Held, held.Status);
+        Assert.Equal(2, held.Tickets.Count);
+        await AssertReserved(first, 1, ct);
         await cluster.RemoveAsync(first);
         var ingress = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(CommitOrder));
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(
@@ -522,6 +549,14 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         Assert.True(remaining is null or { Status: DurableResourceLeaseObligationStatus.Released },
             $"Completed offline posting retained lease status {remaining?.Status}.");
         await AssertReserved(replacement, 0, ct);
+
+        async Task<List<DurableResourceLeaseObligationSnapshot>> OutstandingAsync()
+        {
+            var obligations = new List<DurableResourceLeaseObligationSnapshot>();
+            await foreach (var obligation in Diagnostics(first).EnumerateOutstandingAsync(ct))
+                obligations.Add(obligation);
+            return obligations;
+        }
     }
 
     private async Task<string> Describe(IHost host, IEnumerable<WorkflowInstanceHandle<int>> handles, BankLedger ledger,
