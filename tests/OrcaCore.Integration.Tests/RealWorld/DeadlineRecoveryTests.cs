@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 
@@ -68,8 +69,10 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(result);
     }
 
-    [Fact]
-    public async Task OfflineScheduledRenewalBacklogCompletesEachAccountOnce()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OfflineScheduledRenewalBacklogCompletesEachAccountOnce(bool firstPairRunsLive)
     {
         using var budget = Budget();
         var ct = budget.Token;
@@ -81,19 +84,77 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
             .End(s => s.Value.Total).Build();
         await using var cluster = new RecoveryWorkers<string, int>(database, definition, Configure(journal));
         var first = await cluster.AddAsync(ct);
+        var prefix = firstPairRunsLive ? "live-renewal" : "renewal";
+        var accounts = Enumerable.Range(0, 32).Select(i => $"{prefix}-{i}").ToArray();
         var renewals = new List<WorkflowInstanceHandle<int>>();
-        for (var i = 0; i < 32; i++)
-            renewals.Add(await cluster.StartAsync(first, $"renewal-{i}", $"renewal-{i}", ct));
-        await cluster.RemoveAsync(first);
-        await Task.Delay(TimeSpan.FromSeconds(5.2), TimeProvider.System, ct);
-        Assert.Empty(journal.Posts);
+        if (firstPairRunsLive)
+        {
+            // Independent renewals can finish while the producer is still submitting the batch.
+            foreach (var account in accounts.Take(2))
+                renewals.Add(await cluster.StartAsync(first, account, account, ct));
+            foreach (var renewal in renewals) Assert.Equal(1, await renewal.WaitForOutputAsync(ct));
+        }
+
+        var completed = accounts[..renewals.Count];
+        renewals.AddRange(await StageBacklogAsync(cluster, first, accounts[renewals.Count..],
+            slowProducer: !firstPairRunsLive, ct));
+        Assert.Equal(completed, journal.Posts.Select(post => post.Order).Order(StringComparer.Ordinal));
         var replacement = await cluster.AddAsync(ct);
         var peer = await cluster.AddAsync(ct);
         var outputs = await Task.WhenAll(renewals.Select(async (handle, i) =>
             await (await cluster.ReopenAsync(i % 2 == 0 ? replacement : peer, handle.InstanceId, ct)).WaitForOutputAsync(ct)));
         Assert.All(outputs, result => Assert.Equal(1, result));
-        Assert.Equal(32, journal.Posts.Select(post => post.Order).Distinct().Count());
+        Assert.Equal(32, journal.Posts.Count);
+        Assert.Equal(accounts.Order(StringComparer.Ordinal), journal.Posts.Select(post => post.Order).Order(StringComparer.Ordinal));
         Assert.Equal(32, journal.Posts.Select(post => post.Operation).Distinct().Count());
+    }
+
+    private async Task<List<WorkflowInstanceHandle<int>>> StageBacklogAsync(
+        RecoveryWorkers<string, int> cluster, IHost producer, string[] accounts, bool slowProducer, CancellationToken ct)
+    {
+        // Hold only this producer's provider clock. Replacement workers use normal PostgreSQL time.
+        ProviderCertification.OutcomeProviderClock.Set(producer.Services.GetRequiredService<IWorkflowEventStore>(),
+            DateTimeOffset.UtcNow);
+        var pending = new List<WorkflowInstanceHandle<int>>();
+        foreach (var account in accounts)
+        {
+            pending.Add(await cluster.StartAsync(producer, account, account, ct));
+            // Force the original race by letting the first two deadlines pass during setup.
+            if (slowProducer && pending.Count == 2) await ObserveTimersAsync(pending, requireDue: true, ct);
+        }
+
+        await ObserveTimersAsync(pending, requireDue: false, ct);
+        await cluster.RemoveAsync(producer);
+        await ObserveTimersAsync(pending, requireDue: true, ct);
+        return pending;
+    }
+
+    private async Task ObserveTimersAsync(List<WorkflowInstanceHandle<int>> pending, bool requireDue, CancellationToken ct)
+    {
+        var ids = pending.Select(handle => handle.InstanceId.Value).ToArray();
+        await using var query = database.Data.CreateCommand("""
+            SELECT count(*), count(DISTINCT instance_id), count(*) FILTER (WHERE claimed),
+                   max(fire_at) - statement_timestamp()
+            FROM orcacore_timers WHERE instance_id = ANY($1)
+            """);
+        query.Parameters.AddWithValue(ids);
+        while (true)
+        {
+            var delay = TimeSpan.FromMilliseconds(25);
+            await using (var rows = await query.ExecuteReaderAsync(ct))
+            {
+                Assert.True(await rows.ReadAsync(ct));
+                Assert.Equal(0L, rows.GetInt64(2));
+                Assert.Equal(rows.GetInt64(0), rows.GetInt64(1));
+                if (rows.GetInt64(0) == ids.Length)
+                {
+                    if (!requireDue) return;
+                    delay = rows.GetTimeSpan(3);
+                    if (delay <= TimeSpan.Zero) return;
+                }
+            }
+            await Task.Delay(delay, TimeProvider.System, ct);
+        }
     }
 
     [Fact]
@@ -305,11 +366,9 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
             .End(s => s.Value.Total).Build();
         await using var cluster = new RecoveryWorkers<string, int>(database, definition, Configure(journal));
         var first = await cluster.AddAsync(ct);
-        var renewals = new List<WorkflowInstanceHandle<int>>();
-        for (var i = 0; i < 12; i++)
-            renewals.Add(await cluster.StartAsync(first, $"handoff-renewal-{i}", $"handoff-renewal-{i}", ct));
-        await cluster.RemoveAsync(first);
-        await Task.Delay(TimeSpan.FromSeconds(5.2), TimeProvider.System, ct);
+        var accounts = Enumerable.Range(0, 12).Select(i => $"handoff-renewal-{i}").ToArray();
+        var renewals = await StageBacklogAsync(cluster, first, accounts, slowProducer: false, ct);
+        Assert.Empty(journal.Posts);
         var ids = renewals.Select(instance => instance.InstanceId.Value).ToArray();
 
         // A real database write lock represents a temporarily unavailable event journal.
