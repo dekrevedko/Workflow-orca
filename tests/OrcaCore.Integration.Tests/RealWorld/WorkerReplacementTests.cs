@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Examples;
 using OrcaCore.Hosting;
+using OrcaCore.TestSupport;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
 
@@ -25,7 +26,12 @@ public sealed class WorkerReplacementTests(JobDatabase database) : IClassFixture
             {
                 var workflow = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
                 var parcel = (await workflow.StartOrGetAsync("box-17", key, ct)).GetHandleOrThrow();
-                Assert.Equal(WorkflowInstanceStatus.Waiting, (await parcel.GetSnapshotAsync(ct)).Status);
+                var parked = await DurableObservation.ReadUntilAsync(parcel,
+                    snapshot => snapshot.Status == WorkflowInstanceStatus.Waiting, ct);
+                Assert.Equal(WorkflowInstanceStatus.Waiting, parked.Status);
+                var wait = Assert.Single(parked.ActiveWaits);
+                Assert.Equal(DeliveryProof.Signed, wait.EventContract);
+                Assert.Equal(CorrelationId.Create("box-17"), wait.CorrelationId);
                 id = parcel.InstanceId;
             }
             finally { await first.StopAsync(CancellationToken.None); }

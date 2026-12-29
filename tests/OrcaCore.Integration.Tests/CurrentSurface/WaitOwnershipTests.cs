@@ -5,6 +5,7 @@ using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Providers.InMemory;
 using OrcaCore.Providers.PostgreSql;
+using OrcaCore.TestSupport;
 using Testcontainers.PostgreSql;
 
 namespace OrcaCore.Integration.Tests.CurrentSurface;
@@ -60,9 +61,15 @@ public sealed class WaitOwnershipTests
         for (var i = 0; i < (concurrent ? 8 : 1); i++)
         {
             var invoice = (await definition.StartOrGetAsync($"invoice-{i}", StartIdempotencyKey.Create($"key-{i}"), ct)).GetHandleOrThrow();
-            while ((await invoice.GetSnapshotAsync(ct)).ActiveWaits.Count == 0) await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
+            var initial = await DurableObservation.ReadUntilAsync(invoice,
+                snapshot => snapshot.Status == WorkflowInstanceStatus.Waiting, ct);
+            Assert.Equal(WorkflowInstanceStatus.Waiting, initial.Status);
+            var wait = Assert.Single(initial.ActiveWaits);
+            Assert.Equal(concurrent ? gate : pay, wait.EventContract);
+            Assert.Equal(concurrent ? CorrelationId.Create($"invoice-{i}") : shared, wait.CorrelationId);
             invoices.Add(invoice);
         }
+        InstanceId? expectedOwner = null;
         var rejectedKey = StartIdempotencyKey.Create("rejected");
         if (concurrent)
         {
@@ -74,24 +81,31 @@ public sealed class WaitOwnershipTests
             }));
             foreach (var invoice in invoices)
             {
-                var snapshot = await invoice.GetSnapshotAsync(ct);
-                for (var i = 0; i < 40 && snapshot.Status == WorkflowInstanceStatus.Running; i++)
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(25), TimeProvider.System, ct);
-                    snapshot = await invoice.GetSnapshotAsync(ct);
-                }
+                // Inbox acceptance can leave the original signed wait visible until the event is consumed.
+                var snapshot = await DurableObservation.ReadUntilAsync(invoice,
+                    s => s.Status == WorkflowInstanceStatus.Waiting && s.ActiveWaits.Any(w => pay.Equals(w.EventContract)), ct);
                 if (snapshot.Status == WorkflowInstanceStatus.Failed)
+                {
                     Assert.Equal("WF-WAIT-AMBIGUOUS", snapshot.Failure?.Code);
-                else
-                    Assert.Equal(shared, Assert.Single(snapshot.ActiveWaits).CorrelationId);
+                    continue;
+                }
+
+                Assert.Equal(WorkflowInstanceStatus.Waiting, snapshot.Status);
+                var wait = Assert.Single(snapshot.ActiveWaits);
+                Assert.Equal(pay, wait.EventContract);
+                Assert.Equal(shared, wait.CorrelationId);
+                Assert.Null(expectedOwner);
+                expectedOwner = invoice.InstanceId;
             }
         }
         else
         {
+            expectedOwner = Assert.Single(invoices).InstanceId;
             await Assert.ThrowsAsync<AmbiguousWaitRegistrationException>(async () =>
                 await definition.StartOrGetAsync("rejected", rejectedKey, ct));
         }
 
+        Assert.NotNull(expectedOwner);
         using var replacement = postgres ? Worker() : null;
         if (replacement is not null)
         {
@@ -101,6 +115,7 @@ public sealed class WaitOwnershipTests
         var worker = replacement ?? first;
         var projections = worker.Services.GetRequiredService<IWorkflowProjectionStore>();
         var owner = Assert.Single(await projections.FindActiveWaitsAsync(id, pay.EventName, pay.Version, shared, ct));
+        Assert.Equal(expectedOwner, owner.InstanceId);
         ingress = worker.Services.GetRequiredService<IWorkflowEventIngress>();
         definition = worker.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         WorkflowInboundEvent Payment(string value) => WorkflowInboundEvent.Create(pay, EventId.Create(value),
