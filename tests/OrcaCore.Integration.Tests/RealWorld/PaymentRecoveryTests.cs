@@ -145,7 +145,11 @@ public sealed class PaymentRecoveryTests(JobDatabase database) : IClassFixture<J
         await using var cluster = new RecoveryWorkers<string, Settlement>(database, definition, Configure(journal));
         var first = await cluster.AddAsync(ct);
         var instance = await cluster.StartAsync(first, "dynamic-1", "dynamic-1", ct);
-        Assert.Equal(WorkflowInstanceStatus.Waiting, (await instance.GetSnapshotAsync(ct)).Status);
+        var parked = await Observe(instance, snapshot => snapshot.Status == WorkflowInstanceStatus.Waiting, ct);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, parked.Status);
+        var wait = Assert.Single(parked.ActiveWaits);
+        Assert.Equal(Payment, wait.EventContract);
+        Assert.Equal(CorrelationId.Create("dynamic-1"), wait.CorrelationId);
         Assert.Equal(2, (await instance.GetStateAsync<Settlement>(ct)).Period);
         await cluster.RemoveAsync(first);
         var receiver = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(Payment));
