@@ -1,6 +1,9 @@
+using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Driver;
+using OrcaCore.Engine.Durable.Execution;
 using Xunit;
 
 namespace OrcaCore.ProviderCertification;
@@ -16,6 +19,53 @@ public static class StorageReservationProbe
     public static Task<bool> TakeAsync(IWorkflowEventStore store, Guid instance, CancellationToken token) =>
         Assert.IsAssignableFrom<IInstanceAuthorityStore>(store).UpdateAuthorityAsync(instance,
             (row, now) => row.Take(Guid.NewGuid(), "test", now, InstanceControl.None) is not null, token).AsTask();
+
+    // Hold a real grant across the gap between recording cancellation and finalizing it.
+    public sealed class CancellationHandoff(InstanceId instance)
+    {
+        private readonly Guid instanceId = instance.Value;
+        private readonly Guid boot = Guid.CreateVersion7();
+        private volatile bool armed = true;
+
+        public void Register(IServiceCollection services) =>
+            services.AddSingleton(provider =>
+            {
+                var events = provider.GetRequiredService<IWorkflowEventStore>();
+                return new DurableCommandRuntime(events, provider.GetRequiredService<IResourcePoolStore>())
+                {
+                    ContinuationWake = provider.GetService<DurableContinuationWake>(),
+                    AuthorityPort = new HandoffPort(this, (IInstanceAuthorityStore)events)
+                };
+            });
+
+        public async Task ReleaseAsync(IServiceProvider services, CancellationToken token)
+        {
+            armed = false;
+            var store = (IInstanceAuthorityStore)services.GetRequiredService<IWorkflowEventStore>();
+            Assert.True(await store.UpdateAuthorityAsync(instanceId, (row, now) =>
+                row.Current is { } grant && grant.Boot == boot && row.Release(grant, now, retry: true), token));
+        }
+
+        private sealed class HandoffPort(CancellationHandoff peer, IInstanceAuthorityStore inner) : IInstanceAuthorityStore
+        {
+            public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => inner.UtcNowAsync(token);
+            public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
+                inner.DiscoverExpiredAsync(limit, token, after);
+
+            public ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply,
+                CancellationToken token) =>
+                inner.UpdateAuthorityAsync(id, (row, now) =>
+                {
+                    var before = row.Current;
+                    var result = apply(row, now);
+                    // Take ownership under the same provider lock, before any pump can start cleanup.
+                    if (peer.armed && id == peer.instanceId && before?.Control == InstanceControl.Cancellation &&
+                        row.Current is null && !row.Terminal)
+                        Assert.NotNull(row.Take(peer.boot, Assert.IsType<string>(row.Partition), now, InstanceControl.None));
+                    return result;
+                }, token);
+        }
+    }
 
     public static async Task VerifyBlockedStoreAsync(IWorkflowEventStore store, Func<Task> damage, CancellationToken token)
     {
