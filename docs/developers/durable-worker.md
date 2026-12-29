@@ -335,6 +335,23 @@ failures and external delivery attempts have separate counters.
 | `StuckDetectionThreshold` | 5 min | Duration | Inactivity threshold for hosted observations and diagnostics. Short thresholds can flag healthy long-running work. |
 | `TransientFailureBackoff` | 1 s | Duration | Cancellable delay after a failed guarded service cycle, including hosted DAG loops. Stored retry dates remain in force. |
 
+#### Renewals submitted in a batch
+
+Each renewal has its own due time. If submitting 10,000 renewals takes
+longer than the first delay, a worker can charge the first account while
+the producer is still submitting the rest. If the whole batch must be
+ready first, persist a batch-ready decision and require it before charging.
+A longer delay cannot guarantee that ordering.
+
+When all workers are offline, pending timers can become due together.
+Limit concurrency and starts on the payment step to control the catch-up
+burst. A worker can also die after the provider accepts a charge and
+before Orca records the result. Reuse a stable payment key such as
+`(subscription_id, billing_period)` across retries and replacements.
+If the provider cannot deduplicate requests, reconcile an uncertain
+outcome before resubmitting. For a local ledger, insert a unique receipt
+and apply the charge in the same transaction only for a new receipt.
+
 ### Keep the other controls separate
 
 | Control | Required value or default | Scope |

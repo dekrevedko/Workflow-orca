@@ -42,7 +42,8 @@ Run the happy path, force a deterministic failure or scheduling boundary, and ch
 
 | Scenario | Observable expectation |
 |---|---|
-| Offline renewal backlog | 32 due timers survive worker shutdown and produce one logical renewal per account. |
+| Offline renewal backlog | Hold the producer's test clock while PostgreSQL time passes the first two deadlines. All 32 timers must be unclaimed and due before replacement, with no posts yet. |
+| Renewals during submission | Let two accounts finish on a live worker before staging the other 30. In both schedules, two replacement hosts use normal PostgreSQL time and the journal must end with exactly one post per account. |
 | Approval followed by delay | A pending typed event survives structural Delay and worker replacement. |
 | Workflow deadline while offline | An expired whole-workflow deadline beats its later renewal timer. |
 | Rolling billing | An idle ContinueAsNew generation independently times out at the original deadline. |
