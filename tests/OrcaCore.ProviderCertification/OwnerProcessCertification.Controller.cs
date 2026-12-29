@@ -21,15 +21,19 @@ public static partial class OwnerProcessCertification
         var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
         var root = Environment.GetEnvironmentVariable("ORCA_OWNER_PROCESS_OUTPUT") ??
             Path.Combine(Path.GetTempPath(), "orca-owner-process");
-        var p = new Scenario(cut, schema, Path.Combine(root, $"{providerType.Name}-{cut}-{schema}"), Guid.NewGuid());
+        // Both transfers suspend the old worker at the same append. Limit only the successor.
+        var singleCommand = cut == Cut.SameVersionBudgetExhausted;
+        var p = new Scenario(singleCommand ? Cut.SameVersion : cut, schema,
+            Path.Combine(root, $"{providerType.Name}-{cut}-{schema}"), Guid.NewGuid());
         Directory.CreateDirectory(p.Directory);
         if (createSchema is not null) await createSchema(schema, token);
-        await using var host = new Host(services(connection, schema), p, false, token);
+        await using var host = new Host(services(connection, schema), p, false, token,
+            singleCommand ? DurableDriverBudget.Default with { MaxCommandsPerSegment = 1 } : null);
         await host.InitializeAsync(providerType, token);
         await using var worker = new Worker(workerType, connection, p);
         await worker.ExpectAsync("cut", token);
         var marker = Read<Marker>(p.FileName("cut"));
-        Assert.Equal((worker.Id, p.Definition, cut), (marker.Pid, marker.Definition, marker.Cut));
+        Assert.Equal((worker.Id, p.Definition, p.Cut), (marker.Pid, marker.Definition, marker.Cut));
         var id = InstanceId.Parse(marker.Instance.ToString());
 
         if (p.Parking)
@@ -60,7 +64,7 @@ public static partial class OwnerProcessCertification
             return;
         }
 
-        if (cut == Cut.SameVersion) await TransferAsync(host, worker, p, id, token);
+        if (p.Cut == Cut.SameVersion) await TransferAsync(host, worker, p, id, singleCommand, token);
         else if (p.Control) await ControlAsync(host, worker, p, id, token);
         else await CrashAsync(host, worker, p, marker, id, token);
 
@@ -93,11 +97,11 @@ public static partial class OwnerProcessCertification
         if (expected == WorkflowInstanceStatus.Completed)
         {
             Assert.Single(entries.Select(e => e.Operation).Distinct());
-            Assert.Equal(cut is Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or Cut.AfterReceipt or
+            Assert.Equal(p.Cut is Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or Cut.AfterReceipt or
                 Cut.BeforeResult or Cut.SameVersion ? 2 : 1, entries.Length);
             Assert.Equal(cut == Cut.BeforeSubmission ? 1 : entries.Length, submits.Length);
             Assert.Equal(entries[0].Operation, Read<Submission>(p.FileName("effect")).Operation);
-            if (cut is Cut.AfterDispatch or Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or
+            if (p.Cut is Cut.AfterDispatch or Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or
                 Cut.AfterReceipt or Cut.BeforeResult or Cut.SameVersion)
             {
                 Assert.Equal(2, final.Activity.Count);
@@ -206,7 +210,8 @@ public static partial class OwnerProcessCertification
         Assert.Empty(failures);
     }
 
-    private static async Task TransferAsync(Host host, Worker worker, Scenario p, InstanceId id, CancellationToken token)
+    private static async Task TransferAsync(Host host, Worker worker, Scenario p, InstanceId id,
+        bool singleCommand, CancellationToken token)
     {
         await worker.SuspendAsync(true, token);
         var old = await host.ReadAsync(id, token);
@@ -234,7 +239,31 @@ public static partial class OwnerProcessCertification
             await worker.ExpectAsync("resumed", token);
         }
         host.AdvanceTo(old.Until.AddSeconds(1));
-        await host.Runtime.DriveAsync(id, token);
+        var result = await host.Runtime.DriveAsync(id, token);
+        // A bounded turn can commit the replay result before it can finish the lease scope.
+        // Use actual queued continuations so a missing recovery signal fails the test.
+        if (singleCommand || !(await host.ReadAsync(id, token)).Terminal)
+        {
+            Assert.Equal(DurableSegmentOutcome.BudgetExhausted, result.Outcome);
+            Assert.True(result.CommittedProgress);
+            var pump = new DurableContinuationPump(host.Outbox, host.Runtime, host.Processor);
+            var expectPendingResult = singleCommand;
+            while (!(await host.ReadAsync(id, token)).Terminal)
+            {
+                Assert.Equal(ticket, Assert.Single((await host.Pools.GetPoolAsync("X", token)).Value.HeldTickets));
+                // The next turn can quarantine the ticket before terminal publication.
+                if (expectPendingResult && (await host.HistoryAsync(id, token)).OfType<WorkflowStepCompletedEvent>().Any())
+                {
+                    var pending = (await host.Events.LoadCheckpointAsync(id, token)).Value;
+                    Assert.Equal("AmbiguousHeld",
+                        Assert.Single(DurableExecutionEnvelopeV2.Deserialize(pending.Payload).OwnedObligations).LeasePhase);
+                    expectPendingResult = false;
+                }
+                var request = Request(await host.Authority.UtcNowAsync(token));
+                Assert.True(await pump.PumpOnceAsync(request, token) > 0, "Missing recovery continuation.");
+            }
+            Assert.False(expectPendingResult, "Missing the nonterminal checkpoint after replay.");
+        }
         await worker.ExpectPassAsync(token);
         var successor = Read<Guid>(p.FileName("substitution-rejected"));
         Assert.Equal(successor, Read<Guid>(p.FileName($"result-{Environment.ProcessId}")));

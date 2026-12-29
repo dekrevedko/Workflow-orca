@@ -25,7 +25,7 @@ public static partial class OwnerProcessCertification
         BeforePublication, AfterPublication, BeforeAcknowledgement, AfterAcknowledgement,
         BeforeControlAppend, AfterControlAppend, ExpiredBeforeEntry,
         SameVersion, LiveRollback, Killed, Paused, Forced, StaleAcknowledgement,
-        BeforeParking, AfterParking
+        BeforeParking, AfterParking, SameVersionBudgetExhausted
     }
 
     private const string WorkerParameters = "ORCA_OWNER_PROCESS";
@@ -58,7 +58,8 @@ public static partial class OwnerProcessCertification
         internal readonly IWorkflowOutboxStore Outbox;
         internal readonly Gate Gate;
 
-        internal Host(IServiceCollection services, Scenario p, bool original, CancellationToken token)
+        internal Host(IServiceCollection services, Scenario p, bool original, CancellationToken token,
+            DurableDriverBudget? budget = null)
         {
             scenario = p;
             Gate = new(p, original, token);
@@ -88,7 +89,7 @@ public static partial class OwnerProcessCertification
             };
             Processor = new DurableCommandProcessor(new DurableCommandRuntime(probe, Pools) { AuthorityPort = probe })
                 { Definitions = definitions, DeadlineClock = TimeProvider.System };
-            Runtime = new DurableWorkflowRuntime(Processor, definitions, TimeProvider.System,
+            Runtime = new DurableWorkflowRuntime(Processor, definitions, TimeProvider.System, budget,
                 projectionStore: container.GetRequiredService<IWorkflowProjectionStore>());
             var root = Workflow.Durable<int>(DefinitionId.Parse(p.Definition.ToString()), DefinitionVersion.Initial)
                 .Init<string>(_ => 0);
