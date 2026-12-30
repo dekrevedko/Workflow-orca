@@ -21,7 +21,9 @@ public sealed class SettlementReceiptTests
     [Trait("AC", "AC-632")]
     public async Task RetiredReceiptHandle_DoesNotKeepItsDisposedDependencyGraphAlive(bool retired, bool resultful)
     {
-        var (handle, dependency) = RetireAndDropOwner(retired, resultful);
+        using var exit = new ReaderExitGate();
+        var (handle, dependency) = RetireAndDropOwner(retired, resultful, exit);
+        await exit.Entered.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await handle.WaitForSettlementAsync(TestContext.Current.CancellationToken);
         var error = await Record.ExceptionAsync(async () => await handle.GetSnapshotAsync(TestContext.Current.CancellationToken));
         if (retired) error.Should().BeOfType<WorkflowInstanceNotFoundException>();
@@ -31,11 +33,12 @@ public sealed class SettlementReceiptTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await handle.GetSnapshotAsync(cancelled.Token));
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         dependency.IsAlive.Should().BeFalse("a retained receipt/retired handle must not retain the engine's dependency graph");
+        Assert.False(exit.HasReturned);
         GC.KeepAlive(handle);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static (WorkflowInstanceHandle, WeakReference) RetireAndDropOwner(bool retired, bool resultful)
+    private static (WorkflowInstanceHandle, WeakReference) RetireAndDropOwner(bool retired, bool resultful, ReaderExitGate exit)
     {
         var token = TestContext.Current.CancellationToken;
         var guard = TimeSpan.FromSeconds(10);
@@ -45,6 +48,7 @@ public sealed class SettlementReceiptTests
         var lane = new InstanceExecutionLane(onLaneEvicted: id =>
         {
             if (!id.Equals(tailId)) return;
+            exit.Arm();
             tailEntered.TrySetResult();
             releaseTail.Wait(guard, token).Should().BeTrue();
         });
@@ -87,6 +91,32 @@ public sealed class SettlementReceiptTests
         stopping.WaitAsync(guard, token).GetAwaiter().GetResult()
             .Should().BeOfType<EphemeralHostShutdownResult.Completed>();
         return (old, weak);
+    }
+
+    // The lane releases its last host lease before ProcessAsync returns. Hold that
+    // reader's stack during collection, without adding a hook to the scheduler.
+    private sealed class ReaderExitGate : IDisposable
+    {
+        private readonly TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private volatile bool returned;
+
+        public Task Entered => entered.Task;
+        public bool HasReturned => returned;
+
+        // Only the deliberately blocked auxiliary reader carries this value.
+        public void Arm() => new AsyncLocal<bool>(OnContextChanged).Value = true;
+
+        private void OnContextChanged(AsyncLocalValueChangedArgs<bool> change)
+        {
+            if (!change.ThreadContextChanged || !change.PreviousValue || change.CurrentValue) return;
+            entered.TrySetResult();
+            // Exceptions escaping a context-change notification can terminate the process.
+            resume.Task.Wait(TimeSpan.FromSeconds(30), CancellationToken.None);
+            returned = true;
+        }
+
+        public void Dispose() => resume.TrySetResult();
     }
 
     private sealed class DependencyMarker;
