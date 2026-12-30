@@ -64,11 +64,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "8ab1167f985c8c2e3e59f338d417aa0b5b78a594bb3f38bc0cf54e7768161fb5"
+      "sha256": "11bb6003a94899ece3da5ed2e8421e2a32cdd404c7ac8acc89b275597254e86b"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "b7107bedf7705645e020dca1ceb1922fe1f748a8520aa8e5f9a0d5bb9d44dece"
+      "sha256": "8f720fb1474c02071e1e4f98b74c484cdc733722eaef7ed751bc150d5b95ae09"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -858,15 +858,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "2e53f27111212f06a76a548ef1b59f4da4f81dbb005decbb05afb888dafebd9c"
+      "sha256": "824ee1cfe29dd3ba42da89239367a35440e9c0e4a189620b52a44d83f9fecfc4"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "684de0de13c62b9eaa6b13f4d4bd78e93e311dcb2b3c0c49772cc11242f539b8"
+      "sha256": "fefe50921d4552415e319edb4abfd6b3c45871133e6c88ef2433ef9f6c8dda12"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "6fb16917155cb5841a7f935aa936dfabf5103e6bca36ceffb87b35c6a28ac16e"
+      "sha256": "88e5cabf722d9dcf6f86a2ba1659ee5c193456e5b2f918128a243fe10ac68068"
     }
   ],
   "groups": [
