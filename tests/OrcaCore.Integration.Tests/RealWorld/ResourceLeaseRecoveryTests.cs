@@ -288,35 +288,32 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
         using var budget = Budget();
         var ct = budget.Token;
         var journal = new Journal();
-        var owner = holdDemand ? new StorageReservationProbe.StartHandoff() : null;
+        var pending = holdDemand ? new StorageReservationProbe.PendingLeaseHandoff() : null;
         await using var cluster = new RecoveryWorkers<Work, int>(database, WaitingDefinition(), services =>
         {
             Configure(journal)(services);
-            owner?.Register(services);
+            pending?.Register(services);
         }, Pools());
         var first = await cluster.AddAsync(ct);
         var second = await cluster.AddAsync(ct);
-        var job = await cluster.StartAsync(first, new("large-rig", 2, 1), "large-rig", ct);
+        var start = cluster.StartAsync(first, new("large-rig", 2, 1), "large-rig", ct);
         DurableResourceLeaseObligationSnapshot? beforeAppend = null;
-        if (owner is not null)
+        if (pending is not null)
         {
-            // Hold the pool append while the workflow can still commit its queued obligation.
-            await using var connection = await database.Data.OpenConnectionAsync(ct);
-            await using var transaction = await connection.BeginTransactionAsync(ct);
+            // Pause after the workflow commit and before the governance transaction.
+            // Blocking that transaction in SQL can also block diagnostics on the owner row.
             try
             {
-                await using var hold = new Npgsql.NpgsqlCommand(
-                    "LOCK TABLE orcacore_resource_governance_records IN SHARE MODE", connection, transaction);
-                await hold.ExecuteNonQueryAsync(ct);
-                await owner.ReleaseAsync(job.InstanceId, first.Services, ct);
-                beforeAppend = await Queued(second, job.InstanceId, ct);
+                var id = await pending.WaitAsync(ct);
+                beforeAppend = await Queued(second, id, ct);
                 Assert.Empty(beforeAppend.Tickets);
                 await AssertPool(second, Press, 1, 0, 0, 0, ct);
                 await AssertPool(second, Crane, 1, 0, 0, 0, ct);
-                Assert.Null(await ReadQueuedInPools(second, job.InstanceId, 1, ct, Press, Crane));
+                Assert.Null(await ReadQueuedInPools(second, id, 1, ct, Press, Crane));
             }
-            finally { await transaction.RollbackAsync(CancellationToken.None); }
+            finally { pending.Resume(); }
         }
+        var job = await start;
         var waiting = await QueuedInPools(second, job, 1, ct, Press, Crane);
         if (beforeAppend is not null) Assert.Equal(beforeAppend.ProtectionToken, waiting.ProtectionToken);
         Assert.Empty(waiting.Tickets);

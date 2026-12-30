@@ -4,6 +4,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
+using OrcaCore.Engine.Durable.ResourceGovernance;
 using Xunit;
 
 namespace OrcaCore.ProviderCertification;
@@ -19,6 +20,30 @@ public static class StorageReservationProbe
     public static Task<bool> TakeAsync(IWorkflowEventStore store, Guid instance, CancellationToken token) =>
         Assert.IsAssignableFrom<IInstanceAuthorityStore>(store).UpdateAuthorityAsync(instance,
             (row, now) => row.Take(Guid.NewGuid(), "test", now, InstanceControl.None) is not null, token).AsTask();
+
+    // Both workers register the same gate, so either may own the pending workflow commit.
+    public sealed class PendingLeaseHandoff
+    {
+        private readonly TaskCompletionSource<InstanceId> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Register(IServiceCollection services) =>
+            services.AddSingleton<IDurableResourceLeaseCertificationGate>(new Gate(this));
+
+        public Task<InstanceId> WaitAsync(CancellationToken token) => pending.Task.WaitAsync(token);
+        public void Resume() => resume.TrySetResult();
+
+        private sealed class Gate(PendingLeaseHandoff handoff) : IDurableResourceLeaseCertificationGate
+        {
+            public async ValueTask OnPostCommitAsync(DurableResourceLeaseCommitBarrierFact fact,
+                CancellationToken cancellationToken = default)
+            {
+                if (fact.Barrier != DurableResourceLeaseCommitBarrier.WorkflowPendingObligationCommitted) return;
+                handoff.pending.TrySetResult(fact.InstanceId);
+                await handoff.resume.Task.WaitAsync(cancellationToken);
+            }
+        }
+    }
 
     public sealed class CancellationHandoff(InstanceId instance) : ActivationHandoff
     {
