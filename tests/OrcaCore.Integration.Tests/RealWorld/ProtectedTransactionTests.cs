@@ -477,12 +477,49 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
             i == 0 ? "abort-after-sql" : "hold")).ToArray();
         var instance = await cluster.StartAsync(first, lines, "protected-fanout", ct);
         var remote = await cluster.ReopenAsync(third, instance.InstanceId, ct);
-        Assert.Equal(12, Assert.Single(await RequireOutputs(third, [remote], ledger, ct)));
+        var references = lines.Select(line => line.Reference).ToArray();
+        using var observation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var output = remote.WaitForOutputAsync(observation.Token).AsTask();
+        try
+        {
+            var final = await FanoutProgress.WaitAsync(
+                token => ReadFanoutAsync(instance.InstanceId, references, token), TimeProvider.System, ct);
+            Assert.Equal(12, await output);
+            Assert.Equal(new FanoutProgress(12, 12, Merged: true, Terminal: true), final);
+        }
+        catch (TimeoutException error)
+        {
+            Assert.Fail($"{error.Message} {await Describe(third, [remote], ledger, ct)}");
+        }
+        finally
+        {
+            await observation.CancelAsync();
+        }
+
         var stored = await ledger.Read(ct);
         Assert.Equal(12L, stored.Receipts);
         Assert.Equal(2400, stored.Balances.Sum());
         Assert.Equal(12, ledger.Attempts.Select(call => call.Token).Distinct().Count());
         await AssertReserved(second, 0, ct);
+    }
+
+    private async Task<FanoutProgress> ReadFanoutAsync(InstanceId instance, string[] references, CancellationToken token)
+    {
+        // One committed snapshot. Retries, ownership changes and checkpoint rewrites are not progress.
+        await using var command = database.Data.CreateCommand("""
+            SELECT (SELECT count(DISTINCT reference)::int FROM protected_receipts WHERE reference = ANY($2)),
+                   count(*) FILTER (WHERE event_type = 'WorkflowStepCompletedEvent'
+                                    AND payload->>'stepPath' LIKE '%:branch-return')::int,
+                   count(*) FILTER (WHERE event_type = 'WorkflowStepCompletedEvent'
+                                    AND payload->>'stepPath' LIKE '%:merge') > 0,
+                   count(*) FILTER (WHERE event_type = 'WorkflowTerminalEvent') > 0
+            FROM orcacore_events WHERE stream_id = $1
+            """);
+        command.Parameters.AddWithValue(instance.Value);
+        command.Parameters.AddWithValue(references);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        Assert.True(await reader.ReadAsync(token));
+        return new(reader.GetInt32(0), reader.GetInt32(1), reader.GetBoolean(2), reader.GetBoolean(3));
     }
 
     [Theory]

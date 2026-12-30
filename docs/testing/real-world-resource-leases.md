@@ -39,6 +39,14 @@ The workload consists of synthetic warehouse orders and bank postings. A posting
 | Disconnected start caller | An accepted posting can be reopened and completed using its original identity. |
 | Quarantine reconciliation at load | 24 authorizations across three workers drain after trusted SQL settlement and exact stop confirmations. Balances, receipts, and both pools reconcile. |
 
+The fan-out test allows 120 seconds overall. During the join it samples committed
+progress once per second and fails after 22 seconds without a new posting receipt,
+branch return or parent merge. A retry, a lease renewal or another read of the
+same state cannot extend that interval. Failure diagnostics include the last
+observed counts, checkpoint, reservations, outstanding leases and attempts.
+The test still requires all twelve receipts and branch returns, the merge,
+a result of twelve, the expected balance and no remaining reservations.
+
 The additional management-read interleaving scenario delays a genuine projection SELECT result while another worker commits the only version-2 payment match. The public snapshot must describe one consistent committed state.
 
 ## Protected bank recovery
