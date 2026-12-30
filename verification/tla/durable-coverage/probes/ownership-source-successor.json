@@ -64,7 +64,7 @@
     },
     "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs": {
       "historical": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad",
-      "current": "c498aa54b920393ed399b7f7f50ab911f6bbe36b7a3dd008987c95d0e42c9757"
+      "current": "bc3191f86c90e2205a8f2aeb4776b301637e4079ae0fe793b638bcb5718e32d5"
     },
     "tests/OrcaCore.Hosting.Tests/DurableStepOutcomeTests.Scenarios.cs": {
       "historical": "403413cc86cfd76c0764cab8f9bd605c1a4f26045587f6020a8547a76c161f59",
@@ -108,7 +108,7 @@
     },
     "tests/OrcaCore.DeveloperSurface.Guards/FixtureDefinitions.cs": {
       "historical": "e4f163b00397169a7e96b46ba9253301c72f4b07e455a486e5b33a37ae28f9f0",
-      "current": "39719fed8426fbcb3a9d1d30d0e5aec25dd72fa48f56af9d807aba69559642c6"
+      "current": "f8b2d1feb71c0f8c1332c6852b91207b0e40cc54a1ff4fa1e116329098afe9ac"
     },
     "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/v1-public-contract.json": {
       "historical": "88a5cede3deebd4e56f14aad03ee921997ead922164eff227505a23b0b1b2c5b",

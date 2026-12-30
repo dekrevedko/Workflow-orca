@@ -534,6 +534,12 @@ public interface IWorkflowOutboxStore
     /// <summary>
     /// Marks a claimed record only if its positive dispatch attempt still matches. Returns whether the write applied.
     /// </summary>
+    /// <remarks>
+    /// The only outcomes are <see cref="OutboxRecordState.Dispatched"/>, <see cref="OutboxRecordState.Retryable"/> and
+    /// <see cref="OutboxRecordState.Poisoned"/>. Any other value returns false and leaves a live attempt usable, so the
+    /// caller can still submit an outcome or call <see cref="ReleaseAsync"/>. An expired attempt always returns false
+    /// and is retired, whatever value was requested. A retryable workflow event becomes poisoned once it reaches its failure limit.
+    /// </remarks>
     Task<bool> MarkAsync(
         OutboxRecordId outboxRecordId,
         int dispatchAttempt,

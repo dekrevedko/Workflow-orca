@@ -4,7 +4,8 @@ Use the ephemeral engine for in-process workflows and the durable engine when
 work must survive worker replacement. Add DAG hosting to a durable host when a
 run consists of typed node workflows with explicit dependencies.
 For suspected checkpoint or node-index damage, see the
-[offline DAG verification and recovery guide](dag-repair.md).
+[offline DAG verification and recovery guide](dag-repair.md). To find outbox rows with an
+unrecognized state, see the [outbox inventory guide](outbox-inventory.md).
 
 [Documentation site](https://dekrevedko.github.io/Workflow-orca/) · [RC1 evidence](../releases/1.0.0-rc.1/README.md) · [Support and versioning](../releases/1.0.0-rc.1/compatibility.md)
 

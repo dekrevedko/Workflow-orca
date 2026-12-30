@@ -320,3 +320,12 @@ Document 15 retains its existing reconciliation diagnostics. No new telemetry di
 ## Ordinary execution resources
 
 [AC-701 through AC-706](specs/12-acceptance-criteria.md#ordinary-execution-resources) map the six canonical capabilities to [numbered sources, activation and measurement gates](../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-23-contract.md). Existing throttles, transient pools and protected execution retain separate contracts.
+
+## Outbox settlement destinations
+
+[Amendment record](../openspec/changes/validate-outbox-settlement-targets/artifacts/post-gate-amendment.json) and [verification tasks](../openspec/changes/validate-outbox-settlement-targets/tasks.md).
+
+| Owner | OpenSpec delta | Acceptance evidence |
+|---|---|---|
+| PR-093 | [Outcomes and historical rows](../openspec/changes/validate-outbox-settlement-targets/specs/durable-persistence-and-outbox/spec.md) | Port contract, settlement and cleanup guards, operator inventory |
+| AC-712 | [Cross-provider qualification](../openspec/changes/validate-outbox-settlement-targets/specs/quality-and-verification/spec.md) | Record matrix, interruption schedules and fault controls |
