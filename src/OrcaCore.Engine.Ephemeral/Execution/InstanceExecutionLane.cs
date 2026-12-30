@@ -120,7 +120,7 @@ internal sealed class InstanceExecutionLane
         private readonly SemaphoreSlim slots = new(LaneCapacity, LaneCapacity);
         private readonly SemaphoreSlim controlSlots = new(16, 16);
         private readonly InstanceId instanceId;
-        private readonly InstanceExecutionLane owner;
+        private InstanceExecutionLane? owner;
         private readonly EphemeralHostLifetime.Lease? ownership;
         private TaskCompletionSource? controlReady;
         private bool started;
@@ -221,8 +221,12 @@ internal sealed class InstanceExecutionLane
         private void Retire()
         {
             using var reader = ownership;
-            try { owner.TryRemoveLane(instanceId, this); }
-            catch (Exception) { owner.HostLifetime?.Fault(); }
+            // The reader retires once. Its task can still be unwinding after the
+            // lease is released, so it must no longer root the host through this lane.
+            var parent = owner!;
+            owner = null;
+            try { parent.TryRemoveLane(instanceId, this); }
+            catch (Exception) { parent.HostLifetime?.Fault(); }
         }
     }
 
