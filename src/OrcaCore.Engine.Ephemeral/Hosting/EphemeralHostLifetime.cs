@@ -8,6 +8,7 @@ internal sealed class EphemeralHostLifetime(TimeProvider clock, object gate, Fun
     private static readonly TimeSpan MaximumTimeout = TimeSpan.FromMilliseconds(4_294_967_294);
     private static readonly object GateCancellation = new();
     private readonly EphemeralHostShutdownResult.Completed completed = new();
+    private Func<Task>? stopOwnedWork = stop;
     private TaskCompletionSource changed = NewSignal();
     private readonly HashSet<ObservationTimer> observationTimers = [];
     private CancellationToken applicationStopping;
@@ -143,9 +144,15 @@ internal sealed class EphemeralHostLifetime(TimeProvider clock, object gate, Fun
                     var worker = Own();
                     _ = Task.Run(async () =>
                     {
-                        try { await stop().ConfigureAwait(false); }
+                        try { await stopOwnedWork!().ConfigureAwait(false); }
                         catch (Exception) { Fault(); }
-                        finally { worker.Dispose(); }
+                        finally
+                        {
+                            // Stop runs once. Observers can outlive its worker and must
+                            // not keep the engine alive through the consumed delegate.
+                            stopOwnedWork = null;
+                            worker.Dispose();
+                        }
                     });
                 }
             }

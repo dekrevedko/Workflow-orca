@@ -22,7 +22,7 @@ public sealed class SettlementReceiptTests
     public async Task RetiredReceiptHandle_DoesNotKeepItsDisposedDependencyGraphAlive(bool retired, bool resultful)
     {
         using var exit = new ReaderExitGate();
-        var (handle, dependency) = RetireAndDropOwner(retired, resultful, exit);
+        var (handle, dependency, lifetime) = RetireAndDropOwner(retired, resultful, exit);
         await exit.Entered.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await handle.WaitForSettlementAsync(TestContext.Current.CancellationToken);
         var error = await Record.ExceptionAsync(async () => await handle.GetSnapshotAsync(TestContext.Current.CancellationToken));
@@ -34,11 +34,14 @@ public sealed class SettlementReceiptTests
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         dependency.IsAlive.Should().BeFalse("a retained receipt/retired handle must not retain the engine's dependency graph");
         Assert.False(exit.HasReturned);
+        // A shutdown observer can still hold the lifetime after Completed.
+        GC.KeepAlive(lifetime);
         GC.KeepAlive(handle);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static (WorkflowInstanceHandle, WeakReference) RetireAndDropOwner(bool retired, bool resultful, ReaderExitGate exit)
+    private static (WorkflowInstanceHandle, WeakReference, IEphemeralWorkflowHostLifetime) RetireAndDropOwner(
+        bool retired, bool resultful, ReaderExitGate exit)
     {
         var token = TestContext.Current.CancellationToken;
         var guard = TimeSpan.FromSeconds(10);
@@ -90,7 +93,7 @@ public sealed class SettlementReceiptTests
         finally { releaseTail.Set(); }
         stopping.WaitAsync(guard, token).GetAwaiter().GetResult()
             .Should().BeOfType<EphemeralHostShutdownResult.Completed>();
-        return (old, weak);
+        return (old, weak, engine.HostLifetime);
     }
 
     // The lane releases its last host lease before ProcessAsync returns. Hold that

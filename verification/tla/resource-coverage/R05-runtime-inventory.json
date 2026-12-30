@@ -156,7 +156,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "e9d8de2caa1d9229ae03ce9042aa92b148eb4ebc717f3011ada1497f0e15318b"
+      "sha256": "4ab23777131002b119c9ecc81744f3049a0db83f0de0f72bf876bffb14aad5d4"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
