@@ -20,10 +20,28 @@ public static class StorageReservationProbe
         Assert.IsAssignableFrom<IInstanceAuthorityStore>(store).UpdateAuthorityAsync(instance,
             (row, now) => row.Take(Guid.NewGuid(), "test", now, InstanceControl.None) is not null, token).AsTask();
 
-    // Hold a real grant across the gap between recording cancellation and finalizing it.
-    public sealed class CancellationHandoff(InstanceId instance)
+    public sealed class CancellationHandoff(InstanceId instance) : ActivationHandoff
     {
-        private readonly Guid instanceId = instance.Value;
+        private protected override bool Matches(ExecutionGrant grant) =>
+            grant.Instance == instance.Value && grant.Control == InstanceControl.Cancellation;
+
+        public Task ReleaseAsync(IServiceProvider services, CancellationToken token) =>
+            ReleaseCoreAsync(instance, services, token);
+    }
+
+    // A fresh workflow releases its first grant after committing the start, before the inline drive.
+    public sealed class StartHandoff : ActivationHandoff
+    {
+        private protected override bool Matches(ExecutionGrant grant) =>
+            grant is { Epoch: 1, Control: InstanceControl.None };
+
+        public Task ReleaseAsync(InstanceId instance, IServiceProvider services, CancellationToken token) =>
+            ReleaseCoreAsync(instance, services, token);
+    }
+
+    public abstract class ActivationHandoff
+    {
+        private protected abstract bool Matches(ExecutionGrant grant);
         private readonly Guid boot = Guid.CreateVersion7();
         private volatile bool armed = true;
 
@@ -38,15 +56,15 @@ public static class StorageReservationProbe
                 };
             });
 
-        public async Task ReleaseAsync(IServiceProvider services, CancellationToken token)
+        private protected async Task ReleaseCoreAsync(InstanceId instance, IServiceProvider services, CancellationToken token)
         {
             armed = false;
             var store = (IInstanceAuthorityStore)services.GetRequiredService<IWorkflowEventStore>();
-            Assert.True(await store.UpdateAuthorityAsync(instanceId, (row, now) =>
+            Assert.True(await store.UpdateAuthorityAsync(instance.Value, (row, now) =>
                 row.Current is { } grant && grant.Boot == boot && row.Release(grant, now, retry: true), token));
         }
 
-        private sealed class HandoffPort(CancellationHandoff peer, IInstanceAuthorityStore inner) : IInstanceAuthorityStore
+        private sealed class HandoffPort(ActivationHandoff peer, IInstanceAuthorityStore inner) : IInstanceAuthorityStore
         {
             public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => inner.UtcNowAsync(token);
             public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
@@ -58,8 +76,8 @@ public static class StorageReservationProbe
                 {
                     var before = row.Current;
                     var result = apply(row, now);
-                    // Take ownership under the same provider lock, before any pump can start cleanup.
-                    if (peer.armed && id == peer.instanceId && before?.Control == InstanceControl.Cancellation &&
+                    // Take ownership under the same provider lock, before another worker can drive.
+                    if (peer.armed && before is not null && peer.Matches(before) &&
                         row.Current is null && !row.Terminal)
                         Assert.NotNull(row.Take(peer.boot, Assert.IsType<string>(row.Partition), now, InstanceControl.None));
                     return result;
