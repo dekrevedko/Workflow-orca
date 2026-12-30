@@ -130,7 +130,7 @@
     {
       "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
       "predecessorSha256": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad",
-      "sha256": "c498aa54b920393ed399b7f7f50ab911f6bbe36b7a3dd008987c95d0e42c9757"
+      "sha256": "bc3191f86c90e2205a8f2aeb4776b301637e4079ae0fe793b638bcb5718e32d5"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",

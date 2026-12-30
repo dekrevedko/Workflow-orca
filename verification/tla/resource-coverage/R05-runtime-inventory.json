@@ -144,7 +144,7 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/Dag/Internal/DagRunSqlStore.cs",
-      "sha256": "7d7636eeeaa2be966b4276eec0306ac1fc5415a49de0c46ddc83e8e53b41db82"
+      "sha256": "34194773ae27887176fc0b621fb7039b3a02eb030d16041de4ce57b76d67302b"
     },
     {
       "path": "src/OrcaCore.Providers.InMemory/InMemoryResourceGovernanceStore.cs",
@@ -156,7 +156,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "4ab23777131002b119c9ecc81744f3049a0db83f0de0f72bf876bffb14aad5d4"
+      "sha256": "7b328c6613ee592931d82a8118e0cf8e0784edd6eb96e4392f9a7654ca5fe2ec"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -546,15 +546,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "824ee1cfe29dd3ba42da89239367a35440e9c0e4a189620b52a44d83f9fecfc4"
+      "sha256": "d5e75c865d11027989c3aa788e93a98d9f756a9411325764da62c911e6111ab1"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "fefe50921d4552415e319edb4abfd6b3c45871133e6c88ef2433ef9f6c8dda12"
+      "sha256": "0aada9584b9a06e4445b9d16ae19d72e96cba2535d8d44d74b01f67337dbc10e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "88e5cabf722d9dcf6f86a2ba1659ee5c193456e5b2f918128a243fe10ac68068"
+      "sha256": "5c18f95d9e7742a9baa9d399e6a758de2d95118fbbc296ac0cc45e1709b43442"
     }
   ],
   "groups": [

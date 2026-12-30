@@ -958,9 +958,9 @@ internal sealed partial class InMemoryWorkflowProvider :
         {
             if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
             {
+                if (!OutboxStoreRules.IsDispatchOutcome(state)) return Task.FromResult(false);
                 if (record.Write.Kind == OutboxKinds.WorkflowEvent && record.Write.EventIdentity is not null &&
-                    (record.Write.EnteredAttempt != dispatchAttempt ||
-                     state is not (OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned)))
+                    record.Write.EnteredAttempt != dispatchAttempt)
                     return Task.FromResult(false);
                 if (record.Write.Kind == OutboxKinds.WorkflowEvent &&
                     state is OutboxRecordState.Retryable or OutboxRecordState.Poisoned)
@@ -972,7 +972,7 @@ internal sealed partial class InMemoryWorkflowProvider :
                 outbox[outboxRecordId] = record with
                 {
                     State = state,
-                    ClaimedUntil = state == OutboxRecordState.Claimed ? record.ClaimedUntil : null
+                    ClaimedUntil = null
                 };
                 return Task.FromResult(true);
             }
@@ -1443,7 +1443,8 @@ internal sealed partial class InMemoryWorkflowProvider :
             return WorkflowProviderMaintenanceBlocker.ClaimedOutboxDispatch;
         }
 
-        if (states.Contains(OutboxRecordState.Pending) || states.Contains(OutboxRecordState.Retryable))
+        // Only Dispatched and Poisoned are closed. An unrecognized state is unresolved delivery evidence.
+        if (states.Any(state => state is not (OutboxRecordState.Dispatched or OutboxRecordState.Poisoned)))
         {
             return WorkflowProviderMaintenanceBlocker.PendingOutboxDispatch;
         }
