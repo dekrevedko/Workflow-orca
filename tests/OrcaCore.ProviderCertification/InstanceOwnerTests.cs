@@ -814,6 +814,23 @@ public static partial class InstanceOwnerTests
                 await VerifyOrdinaryRollbackAsync(left, right, database, prefix, await Prepare(policy), token);
                 await VerifyStagedRollbackAsync(left, right, database, prefix,
                     await Prepare(policy with { Name = resource + "-aborts", QueueClasses = "00" }), token);
+                // Reclaim crosses two instance authorities. A rollback must preserve
+                // the incumbent and its first charge even after its horizon passes.
+                var hot = policy with { Name = resource + "-reclaim", QueueClasses = "00" };
+                var firstHolder = await Prepare(hot);
+                Assert.True((await left.AppendAsync(firstHolder, token)).IsSuccess);
+                var incumbent = firstHolder.Ordinary!.Dispatch;
+                now = now.AddSeconds(30);
+                var successor = await Prepare(hot);
+                await VerifyStagedRollbackAsync(left, right, database, prefix, successor, token, incumbent);
+                Assert.True((await right.AppendAsync(successor, token)).IsSuccess);
+                Assert.True(await authority.UpdateAuthorityAsync(incumbent.Grant.Instance,
+                    (row, _) => row.Activity[incumbent.Id] is { OrdinaryExpired: true, Residual: true }, token));
+                await Return(successor);
+                // First start at 0, second at 30. Neither was lost or refunded.
+                Assert.False((await left.AppendAsync(await Prepare(hot), token)).IsSuccess);
+                now = now.AddSeconds(30);
+                Assert.True((await left.AppendAsync(await Prepare(hot), token)).IsSuccess);
                 var cold = await Prepare(policy with { Name = resource + "-cold" });
                 var disjoint = await Prepare(policy with { Name = resource + "-other" });
                 await VerifyColdBudgetIsolationAsync(left, right, database, prefix, cold, disjoint, token);
@@ -1018,7 +1035,8 @@ public static partial class InstanceOwnerTests
     // Both stores have staged a workflow decision when the authority write fails.
     // An actual constraint violation exercises rollback on the provider connection.
     private static async Task VerifyStagedRollbackAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
-        DbConnection database, string prefix, ProviderCommitBatch original, CancellationToken token)
+        DbConnection database, string prefix, ProviderCommitBatch original, CancellationToken token,
+        PhysicalDispatch? incumbent = null)
     {
         // Install one AFTER trigger at a time in the isolated certification store.
         // The exact error proves we reached the intended write on the real path.
@@ -1028,9 +1046,20 @@ public static partial class InstanceOwnerTests
         var identity = $"instance_id='{instance:D}'";
         var hash = Convert.ToHexString(request.Key);
         var budget = postgres ? $"resource_key=decode('{hash}','hex')" : $"resource_key=0x{hash}";
+        async Task<string?> ReadPayloadAsync(string table, string filter)
+        {
+            await using var read = database.CreateCommand();
+            read.CommandText = $"select payload from {prefix}orcacore_{table} where {filter}";
+            return (string?)await read.ExecuteScalarAsync(token);
+        }
+        var witness = $"instance_id='{incumbent?.Grant.Instance:D}'";
+        var beforeBudget = await ReadPayloadAsync("ordinary_budgets", budget);
+        var beforeHolder = incumbent is null ? null : await ReadPayloadAsync("instance_authority", witness);
+        Assert.Equal(incumbent is not null, beforeBudget is not null);
+        Assert.Equal(incumbent is not null, beforeHolder is not null);
         var steps = new List<(string Table, string Op, string Filter)>
         {
-            ("ordinary_budgets", "insert", budget),
+            ("ordinary_budgets", incumbent is null ? "insert" : "update", budget),
             ("stream_heads", "insert", identity),
             postgres ? ("events", "insert", $"stream_id='{instance:D}'") : ("stream_events", "insert", identity),
             postgres ? ("checkpoints", "insert", identity) : ("workflow_records", "insert", identity + " and family='checkpoint'"),
@@ -1038,7 +1067,8 @@ public static partial class InstanceOwnerTests
         };
         // PostgreSQL inserts an empty cold row and then updates it. SQL Server
         // reserves the exact key and only inserts the final cold document.
-        if (postgres) steps.Add(("ordinary_budgets", "update", budget));
+        if (incumbent is not null) steps.Add(("instance_authority", "update", witness));
+        else if (postgres) steps.Add(("ordinary_budgets", "update", budget));
         var name = $"{prefix}fail_write_{instance:N}";
         async Task ExecuteAsync(string sql, CancellationToken ct)
         {
@@ -1063,7 +1093,8 @@ public static partial class InstanceOwnerTests
             foreach (var (table, op, filter) in steps)
             {
                 var target = $"{prefix}orcacore_{table}";
-                var marker = $"injected_{table}_{op}_{(park ? "park" : "grant")}";
+                var cut = filter == witness ? "incumbent" : table;
+                var marker = $"injected_{cut}_{op}_{(park ? "park" : "grant")}";
                 var create = postgres
                     ? $"""
                       create function {name}() returns trigger language plpgsql as $$
@@ -1098,10 +1129,12 @@ public static partial class InstanceOwnerTests
                         row.Attempts is null && row.OrdinaryWaits is null, token), marker);
                 Assert.Empty(await peer.LoadTailAsync(batch.StreamId, StreamVersion.Empty, token));
                 Assert.False((await peer.LoadCheckpointAsync(batch.StreamId.InstanceId, token)).HasValue);
+                Assert.Equal(beforeBudget, await ReadPayloadAsync("ordinary_budgets", budget));
+                if (incumbent is not null)
+                    Assert.Equal(beforeHolder, await ReadPayloadAsync("instance_authority", witness));
                 await using var check = database.CreateCommand();
                 check.CommandText = $"""
                     select (select count(*) from {prefix}orcacore_stream_heads where {identity})
-                         + (select count(*) from {prefix}orcacore_ordinary_budgets where {budget})
                          + (select count(*) from {prefix}orcacore_ordinary_waits where {identity})
                     """;
                 Assert.Equal(0, Convert.ToInt32(await check.ExecuteScalarAsync(token)));

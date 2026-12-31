@@ -140,7 +140,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "fae1da859d9382eef03d5c8362686471db407463d1d55541733e6782170f2e90"
+      "sha256": "1ed7f013ebc6844451019660e4624f45f860e1d672b0776ee53ce343931957c5"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",

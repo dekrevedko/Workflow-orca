@@ -54,6 +54,32 @@ The results cover the cold-key grant and park batches in the certification
 fixture. They do not cover every possible command batch, an existing
 holder expiring during a write, or process death across commit.
 
+## Reclamation of an expired holder
+
+The same trigger matrix also runs against an existing budget. At time zero
+a worker holds one slot and spends the first of two starts in a minute.
+The next owner has a distinct instance and becomes eligible exactly at the
+30-second activity horizon. This time each attempt must update the
+existing budget. It must also mark the previous owner's authority expired
+in the same commit, even if the new visit parks before entry.
+
+For each grant and each park, interrupt the budget update, the stream
+head, event, checkpoint and **both** authority writes individually. Also
+interrupt wait insertion for the park. The injector distinguishes the
+incumbent's row from the successor's by instance ID. An independent
+connection compares the incumbent payload and budget to their entire
+pre-transaction values after each failure. No candidate activity,
+stream or wait may survive. Then retry the same successor without a
+fault. Only that commit can mark the old activity expired and residual.
+Returning the new slot cannot restore either rate charge. A third start
+must wait until the first charge ages out at 60 seconds.
+
+All 13 additional cuts passed on each store. This makes 26 staged
+failures on PostgreSQL and 24 on SQL Server for these two batch shapes.
+The matrix still requires separate cancellation, wake and cleanup
+schedules. A database exception and an actual process exit exercise
+different boundaries.
+
 ## PostgreSQL recovery selection
 
 A Durable orders run on PostgreSQL 17.10 grew progressively slower. The
