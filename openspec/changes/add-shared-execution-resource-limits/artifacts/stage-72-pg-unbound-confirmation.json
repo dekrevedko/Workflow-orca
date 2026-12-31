@@ -1,0 +1,473 @@
+{
+  "profile": "pg-unbound-confirmation",
+  "identities": "stage-72-pg-unbound.json",
+  "repetitions": {
+    "warmup-candidate": {
+      "arm": "candidate",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 241,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 155.1933581,
+      "jobsPerSecond": 64.43574726668666,
+      "p50": 94.3328,
+      "p95": 106.7089,
+      "p99": 119.9178,
+      "statements": {
+        "all": 3521378,
+        "ordinary": 62,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "d716bd1383452e88bb5767e66fb5896c51d34806b7c1291b504dd7706fb50196",
+        "statements.json": "b80e5ba74f2cc1848849516de9ce00ae4b44469cb7562ff416d43e4730d1a436",
+        "timings.json": "04a889b1547ac0025c1ca6c813ec2590badc3d5a8064e37bb651ccbeed0aa4e9"
+      }
+    },
+    "warmup-control": {
+      "arm": "control",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 241,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 151.3143857,
+      "jobsPerSecond": 66.0875696235933,
+      "p50": 87.4991,
+      "p95": 103.8295,
+      "p99": 116.4672,
+      "statements": {
+        "all": 2822962,
+        "ordinary": 0,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "1d97ccd66f88d37ef4a7d36bc9dbaef7b3528b5f6d11a70f62e7404e056ef7da",
+        "statements.json": "7b249bfeaadf428981bfbb1d8c9a24947bbe0dc17da0a885e717366ed06ce206",
+        "timings.json": "3f9cf056e07445a7d545ca3ffe909edef9d7f01e715c6abf045cf4cd9a644375"
+      }
+    },
+    "pair-1-candidate": {
+      "arm": "candidate",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 242,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 153.0764181,
+      "jobsPerSecond": 65.32684866892636,
+      "p50": 94.2879,
+      "p95": 101.5991,
+      "p99": 106.1977,
+      "statements": {
+        "all": 3496085,
+        "ordinary": 60,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "d9ba6122dd179ed2c47ef563cf8a6d0b39a6df0d5d48d724204809b07c6169a6",
+        "statements.json": "68f74546d604d93861fc0d67948aebaefcdc17f8db3a1610a4c06aec2f86ade9",
+        "timings.json": "4ab0e7008def2e3d2ff703c26e52814f2b24d68f2d70fc4780c9dbb32c5647d5"
+      }
+    },
+    "pair-1-control": {
+      "arm": "control",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 242,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 146.6366881,
+      "jobsPerSecond": 68.19575734812304,
+      "p50": 85.8119,
+      "p95": 96.4812,
+      "p99": 104.0407,
+      "statements": {
+        "all": 2843502,
+        "ordinary": 0,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "f77de17f13e3c22d3cf26925264d2df4b0a21ab1e0938878a5f220fda83e4329",
+        "statements.json": "7b18332463c70b50e8acb9ff54bd033cebacbfd531cd2de7066a0d7ee9f351a3",
+        "timings.json": "f61cd8910ff71a97f6a70d28ef3aed4e3ea173bf8e86764559d69dafc4c10e08"
+      }
+    },
+    "pair-2-candidate": {
+      "arm": "candidate",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 243,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 152.8372799,
+      "jobsPerSecond": 65.42906289972517,
+      "p50": 94.0562,
+      "p95": 101.4836,
+      "p99": 105.8446,
+      "statements": {
+        "all": 3495872,
+        "ordinary": 60,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "43722d3b48d81aefe9e2af6d67e9357494a80bcc78d31225128c85bc1c11c1c8",
+        "statements.json": "77ea3a17f169f57252f3a860fdea24f650d4d1f450f2e9af6971ef2bb7639d37",
+        "timings.json": "24e2730363e14404a0ccc79c684a216cec9440863b7f626be3647014831e549e"
+      }
+    },
+    "pair-2-control": {
+      "arm": "control",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 243,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 147.737538,
+      "jobsPerSecond": 67.68760421606592,
+      "p50": 86.1723,
+      "p95": 96.6553,
+      "p99": 102.7585,
+      "statements": {
+        "all": 2882451,
+        "ordinary": 0,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "89255c633cab75aaa4041992608d82a636dff2a53651416f6b738dc2d8e5e85d",
+        "statements.json": "dcfc96412833da0f6ada1c3bf8d22d487f72cc6f6a018609228aa45222bf2fbf",
+        "timings.json": "7a38aca9457fc1f1b425b40593e6436fec6c76de9560e8bf668df26bdbe19842"
+      }
+    },
+    "pair-3-candidate": {
+      "arm": "candidate",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 244,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 152.6172784,
+      "jobsPerSecond": 65.52338047721338,
+      "p50": 93.9105,
+      "p95": 101.5066,
+      "p99": 106.3987,
+      "statements": {
+        "all": 3492499,
+        "ordinary": 60,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "8091661ea5018c38d6a11c66aa98f573ecd6d9f22ce46a9ad345a1927701e785",
+        "statements.json": "0868abb202b3e44a0f651aa9981a2aef8d9e2eb08a736486f3d13c5053235bdc",
+        "timings.json": "f98f3cd7a28d06c0ac1d8548ef76217c4d3780145168b9296cd67b189d0376be"
+      }
+    },
+    "pair-3-control": {
+      "arm": "control",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 244,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 146.9113846,
+      "jobsPerSecond": 68.06824418153364,
+      "p50": 85.9223,
+      "p95": 96.2453,
+      "p99": 102.5122,
+      "statements": {
+        "all": 2867625,
+        "ordinary": 0,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "d97cacdbc76b391eea1d15c16218513444cb38b2e2462756ea3fbbf3603267c7",
+        "statements.json": "dcc909479f94f875d641a6812cbea8865a267c363a33f98fa0ebf19e0525d3cf",
+        "timings.json": "94d36e2e96d78925c9b536b8fc1472c0c7fa22bef9a8d8b87c72a246886ab3e5"
+      }
+    },
+    "pair-4-candidate": {
+      "arm": "candidate",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 245,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 152.8212286,
+      "jobsPerSecond": 65.43593512243233,
+      "p50": 93.8361,
+      "p95": 101.7167,
+      "p99": 106.3524,
+      "statements": {
+        "all": 3502912,
+        "ordinary": 60,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "518dbad4c11ed570e8e4acfe44911f55aeef8613a7a3a855a3490300eafb36c4",
+        "statements.json": "852297a2efb801391c430c3c81771a71daa91516d9c5c99172b5f38ac6cdd46a",
+        "timings.json": "3685a74bb6405a0134a84682fea0fef0c3df65e1048d9538ea76decfcced2da7"
+      }
+    },
+    "pair-4-control": {
+      "arm": "control",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 245,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 147.4055224,
+      "jobsPerSecond": 67.84006350090449,
+      "p50": 86.3896,
+      "p95": 96.8544,
+      "p99": 102.4013,
+      "statements": {
+        "all": 2853093,
+        "ordinary": 0,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "fffbd7fb6f1ccbc1636792e42cf565bb606f30503346e081c85d0ad206ce802d",
+        "statements.json": "d7dc916c3e7658f9f19e75839f1a099c8cf4d9288c6b910525378d130e4c6f40",
+        "timings.json": "716307ad4960f1cab3d2766472d3913db3fdd92932b4166f1b18399d13132f2f"
+      }
+    },
+    "pair-5-candidate": {
+      "arm": "candidate",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 246,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 152.2903406,
+      "jobsPerSecond": 65.66404645627274,
+      "p50": 93.9009,
+      "p95": 101.9149,
+      "p99": 106.6242,
+      "statements": {
+        "all": 3474792,
+        "ordinary": 60,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "0249f76bdbcd1d70bc9e4d2806fe12f3062beab14effbab574e6256a3df63427",
+        "statements.json": "37eb4ed847285a6153dc3f4dc82bded4fe367b999d5f7f2a3aab279e37f50f71",
+        "timings.json": "58ad29df87c0cdceb0a8b2deb958bce8b86edd48bec5f30d4af8dcd609708ab1"
+      }
+    },
+    "pair-5-control": {
+      "arm": "control",
+      "provider": "pg",
+      "profile": "unbound",
+      "hostCount": 1,
+      "count": 10000,
+      "seed": 246,
+      "version": "PostgreSQL 17.10 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+      "concurrency": 8,
+      "workersPerHost": 8,
+      "processors": 6,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "runtime": "10.0.14",
+      "driverClockHz": 10000000,
+      "starts": 10000,
+      "peak": 8,
+      "seconds": 146.5856503,
+      "jobsPerSecond": 68.21950156467669,
+      "p50": 85.8103,
+      "p95": 95.7545,
+      "p99": 103.1202,
+      "statements": {
+        "all": 2851185,
+        "ordinary": 0,
+        "business": 10000
+      },
+      "fileDigests": {
+        "result.json": "c9ca54e7cd4bd71c9a45e4f613df73070a28fefe392d185f62bdeb1609104ad9",
+        "statements.json": "7ade5bcb63c67205bf4bb54b8f0630a85c4d612e9bacba570f8f3c36cd1d23cb",
+        "timings.json": "272b1f4968f7eb1f67d48a13a1b80e47702e833a8a58528b7b636579981f4807"
+      }
+    }
+  },
+  "pairedResult": {
+    "smoke": false,
+    "throughputRatios": [
+      0.9579312732821254,
+      0.9666328666452538,
+      0.9626130549580025,
+      0.9645618200454645,
+      0.9625406951122151
+    ],
+    "p95Ratios": [
+      1.0530455674266075,
+      1.0499538049129225,
+      1.0546655265244123,
+      1.0502021591171904,
+      1.0643353576072143
+    ],
+    "medianThroughputRatio": 0.9626130549580025,
+    "medianP95Ratio": 1.0530455674266075,
+    "passesTimingBudget": true,
+    "statementCounts": [
+      [
+        {
+          "all": 2843502,
+          "ordinary": 0,
+          "business": 10000
+        },
+        {
+          "all": 3496085,
+          "ordinary": 60,
+          "business": 10000
+        }
+      ],
+      [
+        {
+          "all": 2882451,
+          "ordinary": 0,
+          "business": 10000
+        },
+        {
+          "all": 3495872,
+          "ordinary": 60,
+          "business": 10000
+        }
+      ],
+      [
+        {
+          "all": 2867625,
+          "ordinary": 0,
+          "business": 10000
+        },
+        {
+          "all": 3492499,
+          "ordinary": 60,
+          "business": 10000
+        }
+      ],
+      [
+        {
+          "all": 2853093,
+          "ordinary": 0,
+          "business": 10000
+        },
+        {
+          "all": 3502912,
+          "ordinary": 60,
+          "business": 10000
+        }
+      ],
+      [
+        {
+          "all": 2851185,
+          "ordinary": 0,
+          "business": 10000
+        },
+        {
+          "all": 3474792,
+          "ordinary": 60,
+          "business": 10000
+        }
+      ]
+    ],
+    "requiresStatementReview": true
+  }
+}

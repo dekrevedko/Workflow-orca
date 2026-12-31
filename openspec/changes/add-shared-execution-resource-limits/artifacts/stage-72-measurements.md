@@ -13,7 +13,24 @@ digests of the retained raw timing and statement files.
 
 | Provider and profile | Hosts | In flight | Throughput | p95 | Timing limits | Result |
 |---|---:|---:|---:|---:|---|---|
+| [PostgreSQL unbound confirmation](stage-72-pg-unbound-confirmation.json) | 1 | 8 | 0.9626 | 1.0530 | ≥0.95 and ≤1.10 | Pass |
 | [PostgreSQL host-local](stage-72-pg-local.json) | 1 | 4 | 1.0246 | 1.0732 | ≥0.85 and ≤1.25 | Pass |
+
+## Unbound confirmation
+
+The [initial comparison](stage-72-pg-unbound.md) had a replacement pair
+out of the planned order. An independent repeat of the entire profile
+used a fresh warm-up and five uninterrupted alternating pairs with
+seeds 242–246. The repeat determines this timing result. Every measured
+arm reconciled 10,000 writes with peak eight. Median throughput was
+68.07 jobs/s on control and 65.44 jobs/s on candidate. Median p95 was
+96.48 ms and 101.60 ms respectively.
+
+All five candidate runs recorded 30 periodic queue checks and 30 worker
+discovery statements that referenced the ordinary wait index. No extra
+ordinary step statement or permit renewal appeared. Total statement
+volume was still higher. The [initial statement analysis](stage-72-pg-unbound.md#statement-accounting)
+explains why these measurements cannot determine full drain cost.
 
 ## Four local slots
 
@@ -31,6 +48,5 @@ the local step path. Separate queue growth, lock contention and full
 delivery drain from these uncontended output measurements. The
 [10,000-order run](stage-62-samples.md) illustrates that distinction.
 
-The [initial unbound comparison](stage-72-pg-unbound.md) has a sequencing
-caveat. Timing alone cannot satisfy the [full qualification
+Timing alone cannot satisfy the [full qualification
 plan](qualification.md). SQL Server remains experimental.
