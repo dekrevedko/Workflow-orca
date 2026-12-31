@@ -48,7 +48,8 @@ internal sealed partial class SqlServerWorkflowStore
                             await Authority.TimeAsync(connection, transaction, writeToken).ConfigureAwait(false));
                     authority = row;
                     observed = now;
-                    admitted = row.Allows(batch, now) && (ordinary is null || ordinary.Prepare(ref batch, now));
+                    admitted = row.Allows(batch, now) && row.PrepareLocal(ref batch, now) &&
+                        (ordinary is null || ordinary.Prepare(ref batch, now));
                 },
                 beforeLock: async (connection, transaction) =>
                 {
@@ -62,7 +63,7 @@ internal sealed partial class SqlServerWorkflowStore
                 {
                     batch = original;
                     writeToken = ct;
-                    if (batch.Ordinary is { } request)
+                    if (batch.Ordinary is { Policy.Local: false } request)
                     {
                         ordinary = await Authority.LockOrdinaryAsync(connection, transaction, request, witnesses, ct)
                             .ConfigureAwait(false) ?? throw new SqlServerWorkflowRecords.RoutingChangedException();

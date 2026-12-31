@@ -34,6 +34,49 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
         await container.DisposeAsync();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalTimeoutRetainsCapacityUntilReturn(bool beforePublication)
+    {
+        await InstanceOwnerTests.VerifyLocalReturnAsync((IWorkflowEventStore)CreateTimerScheduler(), beforePublication,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task LocalQueueRetiresCancelledAndTransferredWaits()
+    {
+        await InstanceOwnerTests.VerifyLocalQueueAsync((IWorkflowEventStore)CreateTimerScheduler(), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task CommittedStartOutlivesSharedTurn(bool local)
+    {
+        await InstanceOwnerTests.VerifyLateSharedGrantAsync((IWorkflowEventStore)CreateTimerScheduler(), local,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(99)]
+    [InlineData(100)]
+    [InlineData(101)]
+    [InlineData(61000)]
+    [InlineData(-1)]
+    [InlineData(-2)]
+    [InlineData(-3)]
+    [InlineData(-4)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalDispatchConfirmation(int replyMs)
+    {
+        await InstanceOwnerTests.VerifyLocalReplyAsync((IWorkflowEventStore)CreateTimerScheduler(), replyMs,
+            TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()

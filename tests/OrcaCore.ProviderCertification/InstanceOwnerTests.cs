@@ -22,6 +22,96 @@ public sealed class InMemoryInstanceOwnerTests
 {
     [Fact]
     [Trait("AC", "AC-704")]
+    public void LocalReplayedConfirmationCannotChargeOrEnterTwice()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        var runtime = new DurableCommandRuntime(provider.EventStore);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var key = ExecutionResourceName.Create("db");
+        var window = TimeSpan.FromMinutes(1);
+        var profile = ExecutionResourceCatalog.Create(c =>
+            c.For(key).OnThisHost().MaxConcurrent(2).MaxStarts(2, window)
+                .ForClass("slow").MaxConcurrent(1));
+        DurableLocalBudget.Visit Begin(string? name)
+        {
+            var visit = runtime.LocalAdmission(profile, key, clock)!;
+            var grant = new ExecutionGrant(Guid.NewGuid(), Guid.NewGuid(), runtime.Boot, 1, 1, 1, InstanceControl.None);
+            var id = Guid.NewGuid();
+            visit.Select(id, new(id, grant, 0, "write", 1, false), name);
+            return visit;
+        }
+        using var first = Begin("slow");
+        Assert.Null(first.Decision.Block);
+        first.Confirm(false);
+        Assert.True(first.TryEnter());
+        Assert.False(first.TryEnter());
+        clock.Advance(TimeSpan.FromSeconds(10));
+        first.Confirm(false);
+        using (var slow = Begin("slow")) Assert.Equal(OrdinaryBlock.Class, slow.Decision.Block);
+        using (var fast = Begin(null))
+        {
+            Assert.Null(fast.Decision.Block);
+            fast.Confirm(false);
+        }
+        first.Dispose();
+        first.Confirm(false);
+        Assert.False(first.TryEnter());
+        clock.Advance(TimeSpan.FromSeconds(50) - TimeSpan.FromTicks(1));
+        using (var early = Begin(null)) Assert.Equal(OrdinaryBlock.Window, early.Decision.Block);
+        clock.Advance(TimeSpan.FromTicks(1));
+        using var next = Begin("slow");
+        Assert.Null(next.Decision.Block);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalTimeoutRetainsCapacityUntilReturn(bool beforePublication)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLocalReturnAsync(provider.EventStore, beforePublication,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task LocalQueueRetiresCancelledAndTransferredWaits()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLocalQueueAsync(provider.EventStore, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task CommittedStartOutlivesSharedTurn(bool local)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLateSharedGrantAsync(provider.EventStore, local,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(99)]
+    [InlineData(100)]
+    [InlineData(101)]
+    [InlineData(61000)]
+    [InlineData(-1)]
+    [InlineData(-2)]
+    [InlineData(-3)]
+    [InlineData(-4)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalDispatchConfirmation(int replyMs)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLocalReplyAsync(provider.EventStore, replyMs,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()
     {
         using var provider = InMemoryProviderPorts.Create();
@@ -218,9 +308,57 @@ public static partial class InstanceOwnerTests
         internal ProviderCommitBatch? Lost;
         internal PhysicalDispatch? RejectedDispatch;
         internal int Resolutions;
+        internal int? ExpireVisits;
+        internal bool ExpireAfterGrant;
+        internal Action? OnRejection;
+        internal Action? AfterFirst;
+        internal Func<Task>? AfterPark;
+        internal Action? AfterEntry;
+        internal bool BlockResolution;
+        internal readonly TaskCompletionSource Resolving = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Unblock = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public override async Task<Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken token)
         {
+            if (ExpireAfterGrant && batch is { Ordinary: not null, Parking.Visit: { } turn })
+            {
+                var grant = await Inner.AppendAsync(batch, token);
+                if (!grant.IsSuccess || grant.Value.Parked is not null) return grant;
+                ExpireAfterGrant = false;
+                // Wait for this actual segment budget, independent of SQL latency.
+                while (!turn.Exhausted)
+                    await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
+                return grant;
+            }
+            if (ExpireVisits.HasValue)
+            {
+                if (ExpireVisits == 0 || batch is not { Ordinary: not null, Parking.Visit: { } budget })
+                    return await Inner.AppendAsync(batch, token);
+                ExpireVisits--;
+                return await Inner.AppendAsync(batch with
+                {
+                    Parking = batch.Parking with { Visit = budget with { Duration = TimeSpan.Zero } }
+                }, token);
+            }
+            if (AfterFirst is not null && batch.Ordinary is not null)
+            {
+                if (Interlocked.CompareExchange(ref Lost, batch, null) is not null)
+                {
+                    var next = await Inner.AppendAsync(batch, token);
+                    if (AfterPark is not null && next.IsSuccess && next.Value.Parked is not null) await AfterPark();
+                    return next;
+                }
+                if (OnRejection is not null)
+                {
+                    OnRejection();
+                    return InstanceAuthority.Conflict();
+                }
+                var reply = await Inner.AppendAsync(batch, token);
+                Assert.True(reply.IsSuccess);
+                Assert.Null(reply.Value.Parked);
+                AfterFirst();
+                return reply;
+            }
             if (rejectCompletion)
             {
                 if (batch.OwnerDecision is { } resultDecision && batch.Events.Any(e => e is WorkflowStepCompletedEvent) &&
@@ -240,15 +378,25 @@ public static partial class InstanceOwnerTests
         public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => Authority.UtcNowAsync(token);
         public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
             Authority.DiscoverExpiredAsync(limit, token, after);
-        public ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply, CancellationToken token) =>
-            Authority.UpdateAuthorityAsync(id, (row, time) =>
+        public async ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply, CancellationToken token)
+        {
+            if (BlockResolution && Lost is not null && typeof(T) == typeof(bool?) && !token.CanBeCanceled &&
+                Resolving.TrySetResult())
+                await Unblock.Task;
+            var entered = false;
+            var response = await Authority.UpdateAuthorityAsync(id, (row, time) =>
             {
                 var result = apply(row, time);
+                entered = AfterEntry is not null && Lost?.Ordinary is { } first &&
+                    row.Activity.GetValueOrDefault(first.Dispatch.Id)?.EntryConfirmed == true;
                 if (Lost is not null && result is true && (row.ResolveOrdinary(Lost) ||
                     Lost.Parking is { } option && row.OrdinaryWaits?.GetValueOrDefault(option.Id)?.Request == Lost.Ordinary))
                     Interlocked.Increment(ref Resolutions);
                 return result;
             }, token);
+            if (entered) Interlocked.Exchange(ref AfterEntry, null)?.Invoke();
+            return response;
+        }
     }
 
     private static async Task VerifyLostReplyAsync(IWorkflowEventStore store, IWorkflowEventStore peer, CancellationToken token)
@@ -258,7 +406,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("lost-reply-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxConcurrent(1).MaxStarts(2, TimeSpan.FromMinutes(1)))
         };
         var probe = new OrdinaryFaultStore { Inner = store };
@@ -321,7 +469,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("parking-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxConcurrent(2).ForClass("slow").MaxConcurrent(1))
         };
         var wake = new DurableContinuationWake();
@@ -436,7 +584,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("siblings-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxStarts(1, window ?? TimeSpan.FromMinutes(5)))
         };
         var processor = new DurableCommandProcessor(store) { Definitions = registry, DeadlineClock = TimeProvider.System };
@@ -484,7 +632,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("rate-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxStarts(1, TimeSpan.FromMinutes(1)))
         };
         var wake = new DurableContinuationWake();
@@ -577,7 +725,7 @@ public static partial class InstanceOwnerTests
         var resource = ExecutionResourceName.Create("orders-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(resource).Distributed().MaxConcurrent(1).MaxStarts(1, TimeSpan.FromMinutes(1)))
         };
         var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store) { Definitions = registry },

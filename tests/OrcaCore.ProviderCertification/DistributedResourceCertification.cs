@@ -233,7 +233,7 @@ public sealed class DistributedResourceCertification(string schema, Func<int, IS
         try
         {
             var store = host.GetRequiredService<IWorkflowEventStore>();
-            var registry = new DurableDefinitionRegistry(host) { DistributedResources = Options(1).ExecutionResources };
+            var registry = new DurableDefinitionRegistry(host) { ExecutionResources = Options(1).ExecutionResources };
             DurableWorkflowRuntime Runtime(IWorkflowEventStore events) =>
                 new(new DurableCommandProcessor(events) { Definitions = registry }, registry, TimeProvider.System,
                     projectionStore: (IWorkflowProjectionStore)store);

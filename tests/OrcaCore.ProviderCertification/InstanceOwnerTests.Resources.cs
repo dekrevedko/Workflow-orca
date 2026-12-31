@@ -53,7 +53,7 @@ public static partial class InstanceOwnerTests
         Assert.Empty(expired.Activity);
     }
 
-    public static async Task VerifyHostedResourcesAsync(Func<IServiceCollection> configure, CancellationToken token)
+    public static async Task VerifyHostedResourcesAsync(Func<IServiceCollection> configure, CancellationToken token, bool local = false)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
         budget.CancelAfter(TimeSpan.FromSeconds(90));
@@ -67,7 +67,12 @@ public static partial class InstanceOwnerTests
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
             ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("invoices"), Pools = [] },
             ExecutionResources = ExecutionResourceCatalog.Create(c =>
-                c.For(db).Distributed().MaxConcurrent(ceiling).MaxStarts(1, TimeSpan.FromMinutes(2)))
+            {
+                if (local)
+                    c.For(db).OnThisHost().MaxConcurrent(ceiling).MaxStarts(1, TimeSpan.FromMinutes(2))
+                        .WithPolicy("allocation", ceiling == 3 ? 2 : 1, "standard", new LocalPolicy(TimeSpan.FromMinutes(1)));
+                else c.For(db).Distributed().MaxConcurrent(ceiling).MaxStarts(1, TimeSpan.FromMinutes(2));
+            })
         };
         IHost Build(int ceiling) => new HostBuilder().ConfigureServices((_, services) =>
         {
@@ -110,13 +115,15 @@ public static partial class InstanceOwnerTests
                 Assert.Single(Assert.IsType<DefinitionHostCompatibilityFailure.ExecutionResources>(failure.Failure).Issues).Reason);
             Assert.Equal(1, step.Calls);
         }
-        using var replacement = Build(2);
+        using var replacement = Build(local ? 4 : 2);
         var port = replacement.Services.GetRequiredService<IWorkflowEventStore>();
         var clock = ((IFencedTimerScheduler)port).InstanceAuthorityClock;
         var prior = clock.TestUtcNow;
         try
         {
-            clock.TestUtcNow = () => due.AddSeconds(1);
+            // A compatible replacement starts with fresh local counters.
+            // Distributed history always remains in force through its own due time.
+            if (!local) clock.TestUtcNow = () => due.AddSeconds(1);
             await replacement.StartAsync(token);
             await step.Second.Task.WaitAsync(token);
             var store = (IInstanceAuthorityStore)port;
@@ -137,18 +144,19 @@ public static partial class InstanceOwnerTests
         using var services = new ServiceCollection().AddSingleton(step).BuildServiceProvider();
         using var hub = new DurableFacadeNotificationHub();
         (DurableWorkflowDefinitionRegistry Registry, DurableWorkflowRuntime Runtime) Worker(
-            IWorkflowEventStore port, int starts, string partition = "bookings", bool legacy = false)
+            IWorkflowEventStore port, int starts, string partition = "bookings", bool legacy = false,
+            IWorkflowEventStore? dispatchPort = null)
         {
             var definitions = new DurableDefinitionRegistry(2, services,
                 legacy ? new Dictionary<Type, int> { [typeof(OrdinarySave)] = 1 } : null)
             {
                 Contracts = new DurableContractBindings((IWorkflowContractCatalog)port, []),
                 Partition = partition,
-                DistributedResources = ExecutionResourceCatalog.Create(c =>
+                ExecutionResources = ExecutionResourceCatalog.Create(c =>
                     c.For(db).Distributed().MaxConcurrent(2).MaxStarts(starts, TimeSpan.FromMinutes(1))
                         .ForClass("low").MaxConcurrent(1))
             };
-            var processor = new DurableCommandProcessor(new DurableCommandRuntime(port, null) { Partition = partition })
+            var processor = new DurableCommandProcessor(new DurableCommandRuntime(dispatchPort ?? port, null) { Partition = partition })
                 { Definitions = definitions, DeadlineClock = TimeProvider.System };
             var runtime = new DurableWorkflowRuntime(processor, definitions, TimeProvider.System,
                 projectionStore: (IWorkflowProjectionStore)port);
@@ -189,7 +197,10 @@ public static partial class InstanceOwnerTests
         Assert.Equal(ExecutionResourceIssueReason.LegacyThrottleConflict,
             Assert.Single(Assert.IsType<DefinitionHostCompatibilityFailure.ExecutionResources>(throttle.Failure).Issues).Reason);
 
-        var replacement = Worker(peer, 1);
+        // Force two consecutive turn expirations at the provider election.
+        // Keep the real instance, queue, append and recovery capabilities.
+        var visits = new OrdinaryFaultStore { Inner = peer, ExpireVisits = 2 };
+        var replacement = Worker(peer, 1, dispatchPort: visits);
         replacement.Registry.Register(definition).GetHandleOrThrow();
         writer.Registry.Register(other).GetHandleOrThrow();
         replacement.Registry.Register(other).GetHandleOrThrow();
@@ -227,20 +238,30 @@ public static partial class InstanceOwnerTests
             async Task AdvanceHeadAsync(InstanceId id)
             {
                 var before = step.Calls;
-                var result = await replacement.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
-                if (result.Outcome == DurableSegmentOutcome.Suspended)
+                var head = await authority.UpdateAuthorityAsync(id.Value,
+                    (row, _) => Assert.Single(row.OrdinaryWaits!.Values), token);
+                for (var visit = 0; visit < 5; visit++)
                 {
-                    // A busy store can exhaust the shared turn before the grant.
-                    // Only an immediately due Visit can take another turn here.
+                    // Isolate ordering from the shared-turn post-commit veto,
+                    // exercised separately by CommittedStartOutlivesSharedTurn.
+                    var mode = visits.ExpireVisits > 0 ? DurableDriveMode.RequiredShared : DurableDriveMode.Required;
+                    var result = await replacement.Runtime.DriveAsync(id, mode, token);
+                    if (result.Outcome != DurableSegmentOutcome.Suspended && step.Calls != before) break;
+
+                    // Retry only a proven, uncharged, immediately discoverable yield.
+                    // Retain the original occurrence and priority at the same store time.
                     var row = await authority.UpdateAuthorityAsync(id.Value, (current, _) => current, token);
+                    Assert.True(result.Outcome == DurableSegmentOutcome.Suspended,
+                        $"Turn {visit} ended {result.Outcome} with {row.Activity.Count} dispatches, " +
+                        $"{row.OrdinaryWaits?.Count ?? 0} waits and no body entry.");
                     var wait = Assert.Single(row.OrdinaryWaits!.Values);
+                    Assert.Equal((head.Id, head.Sequence), (wait.Id, wait.Sequence));
                     Assert.Equal(OrdinaryBlock.Visit, wait.Reason);
                     Assert.Equal(now, wait.Due);
                     Assert.Empty(row.Activity);
                     Assert.Equal(before, step.Calls);
                     Assert.Contains(id.Value, await selection.DiscoverEligibleAsync(
                         replacement.Runtime.Capabilities!, 20, token));
-                    await replacement.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
                 }
                 Assert.Equal(before + 1, step.Calls);
             }
@@ -273,6 +294,7 @@ public static partial class InstanceOwnerTests
                 now = now.AddMinutes(1);
                 await AdvanceHeadAsync(pending[n]);
             }
+            Assert.Equal(0, visits.ExpireVisits);
             Assert.Equal(9, step.Calls);
             foreach (var id in pending)
                 Assert.Null(await authority.UpdateAuthorityAsync(id.Value, (row, _) => row.OrdinaryWaits, token));

@@ -32,11 +32,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "3c167bb8e5e3970340c385e9ed0455b8e37db70101fe19fb7ff1478a22e9d9b0"
+      "sha256": "833b5ef19db24df5c1c8e445bac4821b3ecd1d57a643c459610d4ec14e98ff92"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "5f78f3dc8fbbb4eb76d1f3ef0e4983e84b651c59153ea962b50389ac81bf0b0c"
+      "sha256": "8c33b037c7a6f34a556862a09815f9f6f25e964141651fca86b3a5dae96bc4b0"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -48,7 +48,7 @@
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "0fb26f718a2419cfafa94626d302ee1908ead5f2d60007f8085f0825272f2961"
+      "sha256": "0cfc4d90ab2110c32fab8ba6a0ea9700fb1ee057a38e811ae7a8fde03c6de16e"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/ProtectedEffects.cs",
@@ -120,7 +120,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Helpers.cs",
-      "sha256": "51789214a0a8c1c929ad44ee7391cb38ac6a9a98c7d420ce1afe366fe5f62079"
+      "sha256": "8b712ee42b893a0564f592b0de8986bac5fb7977e45b17ecbf510a2745107740"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.Initialization.cs",
@@ -160,7 +160,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
-      "sha256": "741c9ca2688e699d8ebb015047b5538e5c64151f1bbc679c6c891896457812ac"
+      "sha256": "15788b7ecd4af3df2414a6bf3145340d5688379f2ecf6e9b69b05c373ccaf048"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs",
@@ -200,11 +200,11 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
-      "sha256": "3f8e35d90a48eeb779695b190f55b6ac131e097d40d7bd103211288a2573330e"
+      "sha256": "85f66bd2490b4cc1f550ea06609e6b0c1f73cd7a19c187069cc6074aa301ae2b"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandRuntime.cs",
-      "sha256": "1c6fd39502aa3ebc9da0d414ac1d0031b86418c1659ffddf4be367879dcf88d4"
+      "sha256": "76bb6de5000b38f098e982b18900652a2194d19f30036e9329e4399faf1cbcdb"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommitMaterializer.cs",
@@ -212,11 +212,11 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommitPipeline.cs",
-      "sha256": "0824c9f7c1d8eb53a047e3fa01372d50c5a5be97095d579af612318f61f7ce4e"
+      "sha256": "a28977e3dcc566be7e2ad280af6609003173d83d752f4c24cadbcab8862ecb33"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableInstanceOwner.cs",
-      "sha256": "464458433d46d74cbe082991ae17a832e40e08ced9760ffd9eea332fed9f88bf"
+      "sha256": "18925fea37b17fc9bc9b7a04a401e275d190765df668c8d9b73c9541becf4554"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableResourcePoolCommitEffects.cs",
@@ -256,7 +256,7 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/InstanceAuthority.cs",
-      "sha256": "c639efe6dee71fdd9505f0caf3a6effc4aaff3a270a955d9c4566f65d9b66f81"
+      "sha256": "3d0a3575d6ff98cb3c633d01d5d4e9956efde3fcdc5490185de31dad66e9d54d"
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/OutboxStoreRules.cs",
@@ -284,7 +284,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.cs",
-      "sha256": "1c8bbc53bead3789e24a161609a93669dd782738f938d4f354b13ad35dd96533"
+      "sha256": "497a0d092db0324643f704763d7c0fe16fb3d76dce1d36833bca979d3abd8a6e"
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/Migrations/001_initial.sql",
@@ -308,7 +308,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs",
-      "sha256": "c93b11bbc4912926dca934bb16956599665005c5928400b91d68e876dd65945e"
+      "sha256": "be98d7428f0f157ec05a0baaa1d8a2450856fbc133b5fa3f0d8eb4e7e54bb143"
     },
     {
       "path": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerSchema.cs",
@@ -336,7 +336,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "d2022e4faf04771e676f3ce3132ef299aaabe21d543405184890ee33996677c3"
+      "sha256": "efefd35f23ddab681a28881e779f50b1a70b1d653603e35f49c2f29e29d38d39"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -436,7 +436,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "219d3e2f344a10728248cbae0471a471793f54038cb543729396a40b0b07c8e1"
+      "sha256": "6abf01cb36b45ec32d317806538232126618b2e11f24b909d7cee851509b8645"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
@@ -662,15 +662,15 @@
   "bookkeepingInputs": [
     {
       "path": "openspec/changes/reshape-developer-facing-interfaces/tasks.md",
-      "sha256": "a37e0c57a8d9d21e73ac933ed8e591a32ade5fd2eca22d281cc02bcb585630dd"
+      "sha256": "3517ec77c93d5ab5ccba4267dfddb0d86431ab1da50d7c2e4f4d1092fe1155a7"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/section-07-r-declaration-crosswalk.json",
-      "sha256": "f7e637a889b0046bcd1326b81db04793b0e0dd904cdbaccfafd2d3299e490937"
+      "sha256": "ba02dc9cea78a64a27e7d27e4daa9a7ac1c1c31a96efac68cb9bbd23b253e6ff"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/RecoveryCrosswalkGuards.cs",
-      "sha256": "83f9a551aaa29c10f0597590965550e560114bfd2692be2f77b8ca8d1fe1e4d5"
+      "sha256": "2ea9cfc9a0e5f6c9a10a22cf19d8ca789a78b151810b7f511d34854906f2089f"
     }
   ],
   "groups": [

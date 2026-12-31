@@ -13,9 +13,9 @@ namespace OrcaCore.Hosting;
 /// </remarks>
 public sealed class DurableEngineHostOptions
 {
-    /// <summary>Gets built-in distributed execution limits shared within the configured partition.</summary>
-    /// <remarks>Workers sharing a resource must agree on its profile. Host-local and custom policies
-    /// are currently unsupported by the Durable engine.</remarks>
+    /// <summary>Gets the host-local and distributed execution limits for this engine.</summary>
+    /// <remarks>Workers agree on scope, classes, window and policy identity. Host-local numerical
+    /// limits can differ. A custom policy can restrict admission on this host only.</remarks>
     public ExecutionResourceCatalog ExecutionResources { get; init; } = ExecutionResourceCatalog.Empty;
 
     /// <summary>Gets structured execution limits for this host.</summary>

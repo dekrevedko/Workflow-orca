@@ -94,7 +94,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 resourceLease: leaseContext);
             async ValueTask<StepResult> InvokeRoot()
             {
-                await AuthorizePreparedStepAsync(authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), decision, cancellationToken).ConfigureAwait(false);
+                await AuthorizePreparedStepAsync(invocation.Local, authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), decision, cancellationToken).ConfigureAwait(false);
                 using var evidence = new Definitions.ProtectedEffectScope(invocation.Dispatch?.EvidenceCorrelation);
                 try
                 {
@@ -132,7 +132,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
             {
                 try
                 {
-                    await AuthorizePreparedStepAsync(authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), decision, cancellationToken).ConfigureAwait(false);
+                    await AuthorizePreparedStepAsync(invocation.Local, authorizeEntry, ExecutionDeadline.Earliest(execution.WorkflowDeadline, fiber.TimeoutDeadline), decision, cancellationToken).ConfigureAwait(false);
                     using var evidence = new Definitions.ProtectedEffectScope(invocation.Dispatch?.EvidenceCorrelation);
                     return await StructuredInvocationCache.ExecuteStepAsync(
                         branch.Input.BranchStateType, step, localState, stepExecution, resumedEvent,
@@ -327,7 +327,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 var entryConfirmed = false;
                 async ValueTask<bool> ConfirmEntryAsync()
                 {
-                    if (context.AdmissionToken.IsCancellationRequested || !context.CanEnter(owner)) return false;
+                    if (context.AdmissionToken.IsCancellationRequested || !context.CanEnter(owner) ||
+                        stepCancellation.Local is { CanEnter: false }) return false;
                     if (insideLease && context.Processor.Definitions?.Contracts?.Effects is { } effects &&
                         effects.Rule(plan, instruction) is { } rule && effects.Source(rule.Issuer) is null)
                         return false;
@@ -349,6 +350,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                         supervision = new CancellationTokenSource();
                         monitor = owner.WatchAsync(dispatch, stepCancellation, supervision.Token);
                     }
+                    if (stepCancellation.Local is { CanEnter: false }) return false;
                     Volatile.Write(ref entryConfirmed, true);
                     return true;
                 }
@@ -367,7 +369,9 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                             await supervision!.CancelAsync().ConfigureAwait(false);
                             await monitor!.ConfigureAwait(false);
                             supervision.Dispose();
-                            await owner!.ReturnedAsync(dispatch).ConfigureAwait(false);
+                            if (stepCancellation.Local is { Entered: false })
+                                await owner!.WithdrawUnenteredAsync(dispatch, localVeto: true).ConfigureAwait(false);
+                            else await owner!.ReturnedAsync(dispatch).ConfigureAwait(false);
                         }
                     }
                 }
@@ -376,6 +380,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                     CancellationToken.None);
                 physicalCompletion = executionTask;
                 stepCancellation.RetainUntil(executionTask);
+                stepCancellation.Local?.RetainUntil(executionTask);
                 PolicyExecutedStep ForcedStop()
                 {
                     context.Processor.Runtime.RetainPhysical(stepThrottleLease.RetainUntil(executionTask));
@@ -1608,7 +1613,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         SerializedPayload? CompletionState = null,
         bool AdmissionRetired = false, bool WorkflowExpired = false, bool StepExpired = false);
 
-    private static async ValueTask AuthorizePreparedStepAsync(Func<ValueTask<bool>>? authorizeEntry,
+    private static async ValueTask AuthorizePreparedStepAsync(DurableLocalBudget.Visit? local,
+        Func<ValueTask<bool>>? authorizeEntry,
         DateTimeOffset? expires, DurablePolicyWinnerSelector? decision, CancellationToken cancellationToken)
     {
         if (authorizeEntry is null) return;
@@ -1620,6 +1626,8 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         if (expires is { } deadline && decision is not null &&
             deadline <= await decision.ReadTimeAsync().ConfigureAwait(false))
             throw new AdmissionDeadlineExpiredException();
+        // Both the entry check and final clock read can suspend past policy expiry.
+        if (local is not null && !local.TryEnter()) throw new AdmissionRetiredException();
     }
     private sealed class AdmissionRetiredException : Exception;
     private sealed class AdmissionDeadlineExpiredException : Exception;

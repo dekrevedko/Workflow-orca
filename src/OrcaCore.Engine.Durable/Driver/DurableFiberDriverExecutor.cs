@@ -856,8 +856,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         }
 
                         PhysicalDispatch? authorized = null;
-                        var distributed = instruction.Policy.Resource;
-                        if (!fiber.AttemptInFlight || distributed is not null && !expiredBeforeDispatch)
+                        var resourceBinding = instruction.Policy.Resource;
+                        using var local = resourceBinding is not null && !expiredBeforeDispatch &&
+                            context.Processor.Definitions is { } catalog ? context.Processor.Runtime.LocalAdmission(
+                                catalog.ExecutionResources, resourceBinding.Resource, context.TimeProvider) : null;
+                        if (!fiber.AttemptInFlight || resourceBinding is not null && !expiredBeforeDispatch)
                         {
                             var admissionLease = FindActiveScopedLease(fiber, ownedObligations);
                             var admissionOwner = admissionLease is null ? null : DurableInstanceOwner.For(context.InstanceId);
@@ -891,7 +894,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 },
                                 // A timed admission and its first dispatch share a scheduler turn.
                                 // Rotating here spends a sibling's budget before any author can run.
-                                Scheduler = distributed is not null || instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
+                                Scheduler = resourceBinding is not null || instruction.Policy.Timeout is not null ? execution.Scheduler : FiberScheduler.CompleteTurn(
                                     execution.Scheduler,
                                     fiber.Id,
                                     requeueSelected: true)
@@ -914,7 +917,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             OrdinaryAdmission? ordinary = null;
                             StructuredExecutionState? parking = null;
                             var waitId = Guid.Empty;
-                            if (distributed is not null)
+                            if (resourceBinding is not null)
                             {
                                 if (admissionLease is not null || context.Processor.EventStore is not IOrdinaryAdmissionStore ||
                                     context.Processor.Definitions is not { } definitions ||
@@ -924,9 +927,10 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                 authorized = new PhysicalDispatch(Guid.CreateVersion7(), owner.Grant,
                                     checked((long)execution.ContinueAsNewGeneration), admittedFiber.LogicalOperationKey!,
                                     admittedFiber.RetryAttempt, false, admittedFiber.TimeoutDeadline);
-                                ordinary = new(definitions.DistributedPolicy(distributed), partition, fiber.Id.Value,
+                                ordinary = new(definitions.AdmissionPolicy(resourceBinding), partition, fiber.Id.Value,
                                     instruction.Path, authorized);
                                 waitId = resuming ?? authorized.Id;
+                                local?.Select(waitId, authorized, resourceBinding.WorkloadClass);
                                 parking = ReconcileAdmission(beforeAdmission with
                                 {
                                     Fibers = new Dictionary<FiberId, FiberRecord>(beforeAdmission.Fibers)
@@ -947,9 +951,11 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                                     BuildEnvelope(context, execution, state, ownedObligations))
                                 {
                                     Ordinary = ordinary,
+                                    Local = local,
                                     Parking = parking is null ? null :
                                         (waitId, BuildEnvelope(context, parking, state, ownedObligations),
-                                            new OrdinaryVisitBudget(elapsed, context.Budget.MaxSegmentDuration)),
+                                            new OrdinaryVisitBudget(elapsed, context.Budget.MaxSegmentDuration)
+                                                { Local = local?.Decision }),
                                     ExpectedStreamVersion = currentVersion
                                 },
                                 cancellationToken)).ConfigureAwait(false);
@@ -991,6 +997,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                         using var stepCancellation = context.Processor.TryEnterStep(context.InstanceId, cancellationToken);
                         if (stepCancellation is null) return LocalAdmissionBusy();
                         stepCancellation.Dispatch = authorized;
+                        stepCancellation.Local = local;
                         var register = context.Processor.Runtime.Authority is null
                             ? context.Processor.TryEnterActivity : null;
                         await using var activity = register is null ? null :
@@ -1062,7 +1069,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState> : IDurableDrive
                             rejectedEntry?.Outcome == DurableSegmentOutcome.BudgetExhausted))
                             ownedDispatchClaim?.ReturnBeforeEntry();
                         if (executed.AdmissionRetired && authorized is not null &&
-                            rejectedEntry?.Outcome == DurableSegmentOutcome.BudgetExhausted &&
+                            (local is not null || rejectedEntry?.Outcome == DurableSegmentOutcome.BudgetExhausted) &&
                             DurableInstanceOwner.For(context.InstanceId) is { } currentOwner)
                             await currentOwner.WithdrawUnenteredAsync(authorized).ConfigureAwait(false);
                         if (executed.AdmissionRetired)

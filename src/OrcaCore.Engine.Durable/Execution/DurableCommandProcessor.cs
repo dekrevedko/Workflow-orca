@@ -61,7 +61,7 @@ internal sealed partial class DurableCommandProcessor
             eventStore,
             new DurableCommitMaterializer(() => Definitions?.Contracts is not null),
             new DurableResourcePoolCommitEffects(resourcePoolStore), runtime.Admissions.ObserveTerminal,
-            runtime.ContinuationWake);
+            runtime.ContinuationWake, runtime.RetireLocalWaits);
         inboxStore = eventStore as IWorkflowInboxStore;
         startIdempotencyStore = eventStore as IWorkflowStartIdempotencyStore;
     }
@@ -389,6 +389,7 @@ internal sealed partial class DurableCommandProcessor
             aggregate => aggregate.DecideYield(command) with
             {
                 Ordinary = command.Ordinary,
+                Local = command.Local,
                 Parking = command.Parking is { } wait
                     ? (wait.Id, aggregate.DecideYield(command with { Envelope = wait.Envelope }).Checkpoint!, wait.Visit)
                     : null

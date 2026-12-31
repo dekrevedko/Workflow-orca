@@ -106,7 +106,7 @@ public static class OrcaCoreDurableEngineServiceCollectionExtensions
             {
                 Contracts = provider.GetRequiredService<DurableContractBindings>(),
                 Partition = copied.PartitionId.Value,
-                DistributedResources = copied.ExecutionResources,
+                ExecutionResources = copied.ExecutionResources,
                 WorkflowEventFailureLimit = copied.WorkflowEventFailureLimit,
                 WorkflowEventDestination = WorkflowEventMessageDispatcher.DestinationOf(
                     provider.GetService<IWorkflowEventDispatcher>()),

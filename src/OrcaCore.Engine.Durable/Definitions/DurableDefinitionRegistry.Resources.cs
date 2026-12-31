@@ -12,17 +12,18 @@ internal sealed partial class DurableDefinitionRegistry
 
     internal static void ValidateResources(ExecutionResourceCatalog catalog)
     {
-        if (catalog.Profiles.Values.Any(profile => !profile.Distributed || profile.Custom is not null))
-            throw new NotSupportedException("Durable workers support built-in distributed execution resources only.");
+        if (catalog.Profiles.Values.Any(profile => profile.Distributed && profile.Custom is not null))
+            throw new NotSupportedException("Distributed resources require a built-in admission policy.");
     }
 
     // The profile belongs to a partition and resource, including across different
     // workflow definitions. The catalog itself fences the store incarnation.
     private (string Key, string Canonical) RequiredProfile(ExecutionResourceBinding binding)
     {
-        var policy = DistributedPolicy(binding);
+        var policy = AdmissionPolicy(binding);
         var partition = Partition ?? throw new InvalidOperationException("Missing execution resource partition.");
         var key = FormattableString.Invariant($"execution-resource/{partition.Length}:{partition}/{policy.Name}");
+        if (policy.Local) return (key, policy.Revision);
         var canonical = FormattableString.Invariant(
             $"distributed/v1/{policy.Ceiling}/{policy.Starts}/{policy.Window.Ticks}/{policy.PerLane}/{policy.Revision}");
         return (key, canonical);
@@ -52,7 +53,7 @@ internal sealed partial class DurableDefinitionRegistry
                 continue;
             }
             if (stepThrottles.IsConfigured(step.StepType)) Add(ExecutionResourceIssueReason.LegacyThrottleConflict);
-            if (!DistributedResources.Profiles.TryGetValue(binding.Resource, out var profile))
+            if (!ExecutionResources.Profiles.TryGetValue(binding.Resource, out var profile))
                 Add(ExecutionResourceIssueReason.MissingKey);
             else if (binding.WorkloadClass is { } name && !profile.Classes.ContainsKey(name))
                 Add(ExecutionResourceIssueReason.UnknownClass);

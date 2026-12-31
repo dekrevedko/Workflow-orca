@@ -324,14 +324,15 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 }
             }
 
-            var ordinary = batch.Ordinary is { } request
+            var ordinary = batch.Ordinary is { Policy.Local: false } request
                 ? await Authority.LockOrdinaryAsync(connection, transaction, request, null, cancellationToken).ConfigureAwait(false)
                 : null;
             var (authority, electionTime) = ordinary is null
                 ? await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false)
                 : (ordinary.Owners[batch.StreamId.InstanceId.Value],
                     await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
-            if (!authority.Allows(batch, electionTime) || ordinary is not null && !ordinary.Prepare(ref batch, electionTime))
+            if (!authority.Allows(batch, electionTime) || !authority.PrepareLocal(ref batch, electionTime) ||
+                ordinary is not null && !ordinary.Prepare(ref batch, electionTime))
             {
                 if (ordinary is not null)
                     await Authority.DiscardColdBudgetAsync(connection, transaction, ordinary, cancellationToken).ConfigureAwait(false);

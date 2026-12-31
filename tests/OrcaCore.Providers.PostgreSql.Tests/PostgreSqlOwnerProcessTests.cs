@@ -29,6 +29,17 @@ public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCert
 
     [Fact]
     [Trait("AC", "AC-704")]
+    public async Task HostLocalResourceWorkerReadinessAndShutdown()
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await using var command = database.DataSource.CreateCommand($"create schema {schema}");
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        await InstanceOwnerTests.VerifyHostedResourcesAsync(() =>
+            PostgreSqlOwnerProcessWorker.Services(database.ConnectionString, schema), TestContext.Current.CancellationToken, local: true);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task DistributedResourceWorkerReadinessAndShutdown()
     {
         var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");

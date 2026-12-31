@@ -11,6 +11,21 @@ namespace OrcaCore.Engine.Durable.Execution;
 internal sealed class DurableCommandRuntime
 {
     private readonly InstanceLane lanes;
+    private readonly ConcurrentDictionary<ExecutionResourceName, DurableLocalBudget> budgets = new();
+
+    internal DurableLocalBudget.Visit? LocalAdmission(Hosting.ExecutionResourceCatalog catalog,
+        ExecutionResourceName key, TimeProvider clock)
+    {
+        var profile = catalog.Profiles[key];
+        return profile.Distributed ? null : new(budgets.GetOrAdd(key, _ => new(profile, this, clock)));
+    }
+
+    internal void RetireLocalWaits(Guid instance, Guid[] retained)
+    {
+        if (budgets.IsEmpty) return;
+        foreach (var budget in budgets.Values) budget.Retire(instance, retained);
+    }
+
     private readonly ConcurrentDictionary<Task, byte> residual = [];
 
     internal void RetainPhysical(Task settlement)
@@ -129,6 +144,7 @@ internal sealed class DurableCommandRuntime
         internal bool WaitingForCapacity { get; init; }
         internal long? Epoch { get; }
         internal PhysicalDispatch? Dispatch { get; set; }
+        internal DurableLocalBudget.Visit? Local { get; set; }
         private int operatorCancellationRequested;
         private readonly object lifetime = new();
         private Task cancellationWork = Task.CompletedTask;

@@ -84,7 +84,7 @@ public static partial class OwnerProcessCertification
             var resource = ExecutionResourceName.Create("orders-db");
             var definitions = new DurableDefinitionRegistry(container)
             {
-                DistributedResources = p.Parking ? ExecutionResourceCatalog.Create(c =>
+                ExecutionResources = p.Parking ? ExecutionResourceCatalog.Create(c =>
                     c.For(resource).Distributed().MaxStarts(1, TimeSpan.FromMinutes(3))) : ExecutionResourceCatalog.Empty
             };
             Processor = new DurableCommandProcessor(new DurableCommandRuntime(probe, Pools) { AuthorityPort = probe })

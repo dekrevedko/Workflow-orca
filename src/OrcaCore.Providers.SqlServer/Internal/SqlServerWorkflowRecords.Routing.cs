@@ -93,7 +93,7 @@ internal sealed partial class SqlServerWorkflowRecords
         ];
         if (CreatesDelivery(batch)) reservations.Add(("accept", "sequence", false));
         Guid[]? witnesses = null;
-        if (batch.Ordinary is { } ordinary)
+        if (batch.Ordinary is { Policy.Local: false } ordinary)
         {
             // A queued admission can outlive several complete changes of the
             // active set. Reserve the budget in its normal position first, so

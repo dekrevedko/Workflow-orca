@@ -25,6 +25,15 @@ public sealed class SqlServerOwnerProcessTests(SqlServerContainerFixture databas
 
     [Fact]
     [Trait("AC", "AC-704")]
+    public async Task HostLocalResourceWorkerReadinessAndShutdown()
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await InstanceOwnerTests.VerifyHostedResourcesAsync(() =>
+            SqlServerOwnerProcessWorker.Services(database.ConnectionString, schema), TestContext.Current.CancellationToken, local: true);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task DistributedResourceWorkerReadinessAndShutdown()
     {
         var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
