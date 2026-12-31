@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 826,
-    "physicalDeclarations": 2838,
-    "activeFiles": 662,
-    "activeDeclarations": 2109,
+    "physicalFiles": 827,
+    "physicalDeclarations": 2842,
+    "activeFiles": 663,
+    "activeDeclarations": 2113,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -1895,7 +1895,7 @@
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/ContinuationCommitTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Ephemeral.Tests/OrcaCore.Engine.Ephemeral.Tests.csproj",
       "status": "active",
-      "declarations": 11
+      "declarations": 12
     },
     {
       "source": "tests/OrcaCore.Engine.Ephemeral.Tests/Execution/CoreRuntimeScenarioTests.cs",
@@ -3812,6 +3812,12 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/ParkedWorkerTests.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 1
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/PhysicalActivityProbe.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -4391,7 +4397,7 @@
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlOwnerProcessTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.PostgreSql.Tests/OrcaCore.Providers.PostgreSql.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlPromotionRecoveryTests.cs",
@@ -4739,7 +4745,7 @@
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerOwnerProcessTests.cs",
       "ownerProject": "tests/OrcaCore.Providers.SqlServer.Tests/OrcaCore.Providers.SqlServer.Tests.csproj",
       "status": "active",
-      "declarations": 6
+      "declarations": 7
     },
     {
       "source": "tests/OrcaCore.Providers.SqlServer.Tests/SqlServerPoolObservationTests.cs",

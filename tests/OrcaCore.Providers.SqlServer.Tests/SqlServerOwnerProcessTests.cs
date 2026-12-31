@@ -12,6 +12,17 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 [Collection(SqlServerCollection.Name)]
 public sealed class SqlServerOwnerProcessTests(SqlServerContainerFixture database)
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-705")]
+    public async Task Issue126_ParkedVisitsLeaveWorkersForUnrelatedWork(bool hosted)
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await ParkedWorkerCertification.VerifyAsync(
+            SqlServerOwnerProcessWorker.Services(database.ConnectionString, schema), hosted, TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     [Trait("AC", "AC-704")]
     public async Task DistributedResourceWorkerReadinessAndShutdown()
