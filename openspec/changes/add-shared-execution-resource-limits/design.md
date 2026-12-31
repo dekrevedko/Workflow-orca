@@ -123,6 +123,14 @@ The snapshot contains the resource, candidate class and wait age, optional free 
 
 A policy can only narrow built-in permission. Evaluate outside provider and local coordinator locks, then recheck the decision's lifetime, demand revision and all hard limits under exclusion. Recompute on stale input. Reject unbounded, invalid or conflicting output. A fault produces an observable recoverable policy error with bounded retry, no grants, quota charges or business retries. No custom database writes, lease evidence, release authority or arbitrary code inside a transaction. The [examples](artifacts/examples.md) separate this interface from existing protected evidence readers.
 
+#### Durable host-local eligibility can expire during confirmation
+
+A custom policy may return `Eligible(validFor)` before the provider confirms a dispatch. Check the decision again immediately before entry using the original host's monotonic clock. The validity interval excludes its end. A late reply cannot extend it.
+
+If the provider confirms a committed authorization at or after that boundary, account for the start exactly once. Retain the full local rate window from observed confirmation. Skip the body, retire that exact unentered dispatch and release its concurrency slot. Replaying the confirmation cannot enter the step, charge again or restart the window. Keep the original attempt deadline. If the attempt is still runnable, a fresh dispatch requires a new policy evaluation and all built-in limits must permit it.
+
+For example, a decision valid for 100 ms can expire while a database commit takes 120 ms. The first authorization consumes one start and produces zero calls to the repository. With a one-start-per-minute limit, a second authorization must wait for the local window to clear. A definite rejection consumes no start. An unknown commit keeps its tentative reservation until reconciliation.
+
 ## Risks / Trade-offs
 
 - A hot key serializes small decisions. Bound scans and histories, index due time and compare provider overhead with and without local notifications.

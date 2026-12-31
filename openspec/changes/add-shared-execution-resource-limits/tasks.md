@@ -14,16 +14,18 @@ The [Stage 2.3 checkpoint](artifacts/stage-23-implementation.md) implements the 
 
 ## 3. Local coordination and execution
 
-- [ ] 3.1 Model the grant, wait, return, expiry, admission replay and stop races. Check single-writer authority, no partial grants, conservation, no stale release and eventual progress under stated assumptions.
+- [x] 3.1 Model the grant, wait, return, expiry, admission replay and stop races. Check single-writer authority, no partial grants, conservation, no stale release and eventual progress under stated assumptions.
 - [ ] 3.2 Implement host-local accounting and cancellation-safe wake registration for both engines. Test timeouts with uncooperative bodies, local restart, drain and distinct hosts.
 - [ ] 3.3 Cover simultaneous path limits, ForEach membership, DAG children, legacy throttle conflicts, multiple waiters per instance and sibling progress. Verify no capacity wait holds a worker.
+
+The [bounded admission model](../../../verification/tla/ordinary-admission/README.md) checks local and distributed decisions, wait publication, exact replay, stop and stale return under explicit progress assumptions. Both configurations passed and all nine negative controls produced counterexamples. The [v1 review](artifacts/stage-31-review.md) maps the remaining work to existing runtime and provider evidence.
 
 ## 4. Durable admission and storage
 
 - [x] 4.1 Define provider decision, lookup, return, wait, reconciliation and due-selection operations. Document transaction boundaries, lock graph, clock floor, indexes, history retention, mixed-version fence and rollback. Extend the integrated access map and conversion plan before introducing schema changes in 4.2 or 4.3.
 - [ ] 4.2 Add provider certification cases before implementation. Implement the shared InMemory test model and PostgreSQL transactions. Inject failures at every boundary in the qualification matrix.
 - [x] 4.3 Implement SQL Server equivalents with ordered exact-key transaction reservations including absent keys, database time and independent connections. Keep experimental status and reject unsupported configuration before mutation.
-- [ ] 4.4 Couple confirmation to attempt and physical dispatch authorization. Preserve existing attempt deadlines on re-entry. Test ambiguous commits, fresh dispatches, exact-once charging per decision and rollback of tentative local grants.
+- [ ] 4.4 Couple confirmation to attempt and physical dispatch authorization. Preserve existing attempt deadlines on re-entry. Test ambiguous commits, fresh dispatches, exact-once charging per decision and rollback of tentative local grants. Test [late host-local policy confirmation](design.md#durable-host-local-eligibility-can-expire-during-confirmation) just before, at and after expiry. A committed but expired decision costs one start and enters no body. Prove that replay cannot extend the window and that a fresh dispatch rechecks policy and limits.
 - [x] 4.5 Connect physical activity, return, expiry and approved stop-fence handling. Verify isolated lost activity, live hangs, multiple failures, delayed writes and strict separation from protected execution.
 - [ ] 4.6 Verify the integrated reservation order across owners, head and authority operations, conversion checks and discovery contracts in the [provider handoff](artifacts/provider-integration.md). Prove disjoint progress with actual workflow appends, catalog initialization, wait cancellation and recovery.
 
