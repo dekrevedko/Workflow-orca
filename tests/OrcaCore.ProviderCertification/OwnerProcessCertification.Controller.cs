@@ -31,6 +31,11 @@ public static partial class OwnerProcessCertification
             singleCommand ? DurableDriverBudget.Default with { MaxCommandsPerSegment = 1 } : null);
         await host.InitializeAsync(providerType, token);
         await using var worker = new Worker(workerType, connection, p);
+        if (p.ResourceReturn)
+        {
+            await VerifyReturnAsync(host, worker, p, token);
+            return;
+        }
         await worker.ExpectAsync("cut", token);
         var marker = Read<Marker>(p.FileName("cut"));
         Assert.Equal((worker.Id, p.Definition, p.Cut), (marker.Pid, marker.Definition, marker.Cut));
@@ -216,6 +221,62 @@ public static partial class OwnerProcessCertification
         }
         else if (!state.Terminal) await DiscoverAsync(host, id, token);
         await host.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+    }
+
+    private static async Task VerifyReturnAsync(Host host, Worker worker, Scenario p, CancellationToken token)
+    {
+        await worker.ExpectAsync("holding", token);
+        var holder = InstanceId.Parse(Read<Guid>(p.FileName("holding")).ToString());
+        var waiter = await host.StartWaiterAsync(token);
+        var pending = await host.ReadAsync(waiter, token);
+        var parked = Assert.Single(pending.OrdinaryWaits!.Values);
+        Assert.Equal(OrdinaryBlock.Capacity, parked.Reason);
+        Assert.True(parked.Due > Host.ReturnTime);
+        Assert.Empty(pending.Activity);
+        Assert.DoesNotContain(waiter.Value, await host.Authority.DiscoverExpiredAsync(10, token));
+        Write(p.FileName("release"), true);
+        await worker.ExpectAsync("cut", token);
+        var marker = Read<Marker>(p.FileName("cut"));
+        Assert.Equal((worker.Id, p.Definition, p.Cut, holder.Value),
+            (marker.Pid, marker.Definition, marker.Cut, marker.Instance));
+        await worker.KillAsync();
+
+        // No handoff message, direct drive or advance to the normal expiry.
+        // The only way to find the waiter early is a committed due mark.
+        var committed = p.Cut == Cut.AfterResourceReturn;
+        var eligible = await host.Authority.DiscoverExpiredAsync(10, token);
+        Assert.Equal(committed, eligible.Contains(waiter.Value));
+        var receipt = Assert.Single((await host.ReadAsync(holder, token)).Activity.Values);
+        Assert.Equal(committed, receipt.Returned is not null);
+        if (!committed)
+        {
+            host.AdvanceTo(parked.Due.AddTicks(-10));
+            Assert.DoesNotContain(waiter.Value, await host.Authority.DiscoverExpiredAsync(10, token));
+            host.AdvanceTo(parked.Due);
+        }
+        await DiscoverAsync(host, waiter, token);
+        var entry = Read<Submission>(Assert.Single(Directory.GetFiles(p.Directory, $"entry-{waiter.Value:N}-*")));
+        Assert.Equal((Environment.ProcessId, 1), (entry.Pid, entry.Attempt));
+        var completed = await host.ReadAsync(waiter, token);
+        Assert.Null(completed.OrdinaryWaits);
+        Assert.NotNull(Assert.Single(completed.Activity.Values).Returned);
+
+        // The killed process never published its result. Recover that
+        // workflow as well, preserving the operation on physical replay.
+        host.AdvanceTo(parked.Due.AddMinutes(1));
+        if (!(await host.ReadAsync(holder, token)).Terminal) await DiscoverAsync(host, holder, token);
+        var executions = Directory.GetFiles(p.Directory, $"entry-{holder.Value:N}-*").Select(Read<Submission>).ToArray();
+        Assert.Equal(2, executions.Length);
+        Assert.Single(executions.Select(x => x.Operation).Distinct());
+        Assert.All(executions, e => Assert.Equal(1, e.Attempt));
+        foreach (var current in new[] { holder, waiter })
+        {
+            Assert.Equal(WorkflowInstanceStatus.Completed,
+                Assert.Single((await host.HistoryAsync(current, token)).OfType<WorkflowTerminalEvent>()).Status);
+            Assert.Null((await host.ReadAsync(current, token)).OrdinaryWaits);
+        }
+        Write(p.FileName("verified.json"), new { marker, waiter = waiter.Value, parked.Due,
+            committed, eligible, entry, executions });
     }
 
     private static async Task DiscoverAsync(Host host, InstanceId id, CancellationToken token)

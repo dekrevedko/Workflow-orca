@@ -16,6 +16,7 @@ public static partial class OwnerProcessCertification
         internal PhysicalDispatch? Dispatch { get; set; }
         internal Task WaitForDuplicateAsync() => WaitAsync(PathFor("duplicate"), token);
         internal TaskCompletionSource<InstanceId> InBody { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal bool ResourceReturn => scenario.ResourceReturn;
         internal bool Is(Cut cut) => original && scenario.Cut == cut;
         internal string PathFor(string name) => scenario.FileName(name);
 
@@ -43,6 +44,7 @@ public static partial class OwnerProcessCertification
             Func<InstanceAuthority, DateTimeOffset, T> apply, CancellationToken token)
         {
             var admitted = false;
+            var resourceReturn = false;
             var returned = false;
             var repeat = false;
             var result = await authority.UpdateAuthorityAsync(id, (row, now) =>
@@ -50,6 +52,11 @@ public static partial class OwnerProcessCertification
                 var prior = row.Activity.Count;
                 var receipt = gate.Dispatch is { } entry ? row.Activity[entry.Id].Returned : null;
                 var value = apply(row, now);
+                resourceReturn = gate.ResourceReturn && value is ValueTuple<bool, bool, bool> receiptResult &&
+                    receiptResult is (true, true, false) && row.ReleasedResources is not null &&
+                    row.Activity.Values.Any(a => a.Returned is not null);
+                if (resourceReturn && gate.Is(Cut.BeforeResourceReturn))
+                    gate.StopAsync(Cut.BeforeResourceReturn, id).GetAwaiter().GetResult();
                 admitted = row.Activity.Count > prior;
                 if (admitted)
                 {
@@ -73,6 +80,9 @@ public static partial class OwnerProcessCertification
                 }
                 return value;
             }, token);
+            // The store has committed. The runtime cannot signal its scheduler
+            // until we hand the reply back to ReturnedAsync.
+            if (resourceReturn) await gate.StopAsync(Cut.AfterResourceReturn, id);
             if (admitted)
             {
                 await gate.StopAsync(Cut.AfterDispatch, id);
@@ -156,7 +166,8 @@ public static partial class OwnerProcessCertification
             {
                 if (step)
                 {
-                    Write(gate.PathFor($"result-{Environment.ProcessId}"), batch.OwnerDecision!.Dispatch.Id);
+                    var name = gate.ResourceReturn ? $"result-{id.Value:N}" : $"result-{Environment.ProcessId}";
+                    Write(gate.PathFor(name), batch.OwnerDecision!.Dispatch.Id);
                     await gate.StopAsync(Cut.AfterResult, id.Value);
                 }
                 if (terminal) await gate.StopAsync(Cut.AfterPublication, id.Value);

@@ -159,3 +159,28 @@ Both schedules passed on PostgreSQL and SQL Server, as did the existing
 before and after parking process cuts on each provider. These are real
 process exits with controlled recovery time. They do not measure outage
 duration or qualify endurance.
+
+## Worker death across return and wake-up
+
+The worker process occupies the only slot. Another workflow on the
+controller host parks, with no attempt or activity charge for the waiter.
+The store clock stays at the same instant in both processes while the
+holder returns. The test verifies that discovery cannot see the waiter
+before the return and kills the worker at one of two barriers.
+
+| Cut | What the controller sees on its first independent scan |
+|---|---|
+| `BeforeResourceReturn` | The open transaction rolled back. No receipt or early wake survived. The waiter remains ineligible one microsecond before expiry and becomes eligible at the original 30-second horizon. |
+| `AfterResourceReturn` | The return and due mark committed before the reply reached the runtime. The waiter is immediately eligible without a signal, clock advance or explicit drive. |
+
+The [controller](../../../../tests/OrcaCore.ProviderCertification/OwnerProcessCertification.Controller.cs)
+runs the recovery pump and checks one waiter entry at attempt one.
+It also recovers the interrupted holder. The old body returned before
+its result was published, so this workload observes two physical entries
+for the holder and one logical operation. Both workflows publish one
+completed terminal event each and keep no waits. The fixture counts
+entries without performing external writes. Applications still need
+idempotency for a retried effect.
+
+Both cuts passed on PostgreSQL and SQL Server. The clock and process
+barriers decide eligibility. Wall-clock time bounds the test only.
