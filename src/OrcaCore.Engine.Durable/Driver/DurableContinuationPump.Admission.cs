@@ -34,7 +34,10 @@ internal sealed partial class DurableContinuationPump
         }
     }
 
-    private sealed record Visit(Task<int> Completion, bool Recovery = false);
+    private sealed record Visit(Task<int> Completion, bool Recovery = false)
+    {
+        internal bool RescanOnCompletion { get; set; }
+    }
     internal int AvailableWorkers => workers.Available;
     internal int AvailableExtras => extras.Available;
 
@@ -240,12 +243,12 @@ internal sealed partial class DurableContinuationPump
         }
     }
 
-    private async Task<Guid?> StartRecoveryAsync(int limit, Guid? cursor, Dictionary<Guid, Visit> active,
-        CancellationToken stop, CancellationToken drain)
+    private async Task<(Guid? Cursor, bool Full)> StartRecoveryAsync(int limit, Guid? cursor,
+        Dictionary<Guid, Visit> active, bool resourceScan, CancellationToken stop, CancellationToken drain)
     {
-        if (processor.Runtime.Authority is not { } authority || stop.IsCancellationRequested) return cursor;
+        if (processor.Runtime.Authority is not { } authority || stop.IsCancellationRequested) return (cursor, false);
         var reserved = workers.Reserve(Math.Min(limit, maxDegreeOfParallelism - active.Count));
-        if (reserved == 0) return cursor;
+        if (reserved == 0) return (cursor, false);
         try
         {
             ValueTask<IReadOnlyList<Guid>> DiscoverAsync(Guid? after)
@@ -258,16 +261,23 @@ internal sealed partial class DurableContinuationPump
             }
 
             var candidates = await DiscoverAsync(cursor).ConfigureAwait(false);
-            if (candidates.Count == 0 && cursor.HasValue)
+            if (!resourceScan && candidates.Count == 0 && cursor.HasValue)
             {
                 cursor = null;
                 candidates = await DiscoverAsync(null).ConfigureAwait(false);
             }
+            var full = candidates.Count == reserved;
             foreach (var id in candidates)
             {
                 if (reserved == 0 || stop.IsCancellationRequested) break;
                 cursor = id;
-                if (active.ContainsKey(id)) continue;
+                if (active.TryGetValue(id, out var prior))
+                {
+                    // The original owner may have released the stream just before
+                    // its visit returned. Never dispatch it concurrently.
+                    if (resourceScan) prior.RescanOnCompletion = true;
+                    continue;
+                }
                 active.Add(id, new(Task.Run(async () =>
                 {
                     try
@@ -281,7 +291,7 @@ internal sealed partial class DurableContinuationPump
                 }, CancellationToken.None), Recovery: true));
                 reserved--;
             }
-            return cursor;
+            return (cursor, full);
         }
         finally
         {

@@ -76,6 +76,14 @@ public sealed class InMemoryInstanceOwnerTests
 
     [Fact]
     [Trait("AC", "AC-704")]
+    public async Task CoalescedResourceWakeDrainsEveryEligiblePage()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyCoalescedPagesAsync(provider.EventStore, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task LocalQueueRetiresCancelledAndTransferredWaits()
     {
         using var provider = InMemoryProviderPorts.Create();

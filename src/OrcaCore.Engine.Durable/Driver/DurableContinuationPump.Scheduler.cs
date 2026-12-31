@@ -116,6 +116,11 @@ internal sealed partial class DurableContinuationPump
     {
         var active = new Dictionary<Guid, Visit>();
         Guid? cursor = null;
+        // A single coalesced wake can make more than one page eligible, including
+        // instances behind the periodic recovery cursor. Give it one forward pass
+        // without wrapping. Pulses during that pass share the next one.
+        Guid? resourceCursor = null;
+        var resourcePending = false;
         var ordinaryDue = pollInterval is not null;
         var sweepDue = ordinaryDue;
         var refillDue = false;
@@ -161,6 +166,7 @@ internal sealed partial class DurableContinuationPump
                     foreach (var (key, visit) in finished)
                     {
                         active.Remove(key);
+                        resourcePending |= visit.RescanOnCompletion;
                         try
                         {
                             // Only a successful settlement or a returned recovery slot
@@ -180,24 +186,43 @@ internal sealed partial class DurableContinuationPump
                 {
                     await pulse.ConfigureAwait(false);
                     ordinaryDue |= wake!.TryConsume();
-                    recoveryDue |= wake.ConsumeResource();
+                    resourcePending |= wake.ConsumeResource();
                     pulse = wake.WaitAsync(stop);
                 }
 
                 var claimsDue = ordinaryDue || refillDue;
-                if (room && (claimsDue || recoveryDue))
+                var resourceScan = resourcePending || resourceCursor.HasValue;
+                var scanDue = recoveryDue || resourceScan;
+                if (room && (claimsDue || scanDue))
                 {
                     // Alternate when both sources are due, including with one slot.
                     // Leave room for the other source in a shared multi-slot turn.
-                    var batch = recoveryDue && claimsDue
+                    var batch = scanDue && claimsDue
                         ? Math.Min(limit, Math.Max(1, (maxDegreeOfParallelism - active.Count) / 2)) : limit;
-                    if (recoveryDue && (recoveryFirst || !claimsDue))
+                    if (scanDue && (recoveryFirst || !claimsDue))
                     {
-                        recoveryDue = recoveryFirst = false;
-                        await guarded(async () =>
+                        recoveryFirst = false;
+                        if (resourceScan && !recoveryDue)
                         {
-                            cursor = await StartRecoveryAsync(batch, cursor, active, stop, drain).ConfigureAwait(false);
-                        }).ConfigureAwait(false);
+                            var after = resourceCursor;
+                            if (!after.HasValue) resourcePending = false;
+                            resourceCursor = null;
+                            await guarded(async () =>
+                            {
+                                var page = await StartRecoveryAsync(batch, after, active, true, stop, drain)
+                                    .ConfigureAwait(false);
+                                if (page.Full) resourceCursor = page.Cursor;
+                            }).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            recoveryDue = false;
+                            await guarded(async () =>
+                            {
+                                (cursor, _) = await StartRecoveryAsync(batch, cursor, active, false, stop, drain)
+                                    .ConfigureAwait(false);
+                            }).ConfigureAwait(false);
+                        }
                     }
                     else
                     {

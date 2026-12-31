@@ -231,6 +231,118 @@ public static partial class InstanceOwnerTests
         }
     }
 
+    private sealed class RecoveryPages(IInstanceAuthorityStore inner) : IOrdinaryAdmissionStore
+    {
+        internal readonly List<Guid> Seen = [];
+        internal readonly TaskCompletionSource End = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => inner.UtcNowAsync(token);
+        public ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply,
+            CancellationToken token) => inner.UpdateAuthorityAsync(id, apply, token);
+
+        public async ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token,
+            Guid? after = null)
+        {
+            Assert.Equal(1, limit);
+            Assert.Equal(Seen.Count == 0 ? (Guid?)null : Seen[^1], after);
+            var page = await inner.DiscoverExpiredAsync(limit, token, after);
+            if (page.Count == 0) End.TrySetResult();
+            else Seen.Add(Assert.Single(page));
+            return page;
+        }
+    }
+
+    public static async Task VerifyCoalescedPagesAsync(IWorkflowEventStore store, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        token = timeout.Token;
+        var authority = (IInstanceAuthorityStore)store;
+        var time = new FakeTimeProvider(await authority.UtcNowAsync(token));
+        var clock = ((IFencedTimerScheduler)store).InstanceAuthorityClock;
+        var prior = clock.TestUtcNow;
+        var save = new OrdinarySave();
+        using var services = new ServiceCollection().AddSingleton(save).BuildServiceProvider();
+        var keys = new[] { "one", "two", "three" }.Select(ExecutionResourceName.Create).ToArray();
+        var definitions = new DurableDefinitionRegistry(services)
+        {
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
+            {
+                foreach (var key in keys) c.For(key).OnThisHost().MaxStarts(1, TimeSpan.FromMinutes(1));
+            })
+        };
+        // Coalesce the original hints before starting the real scheduler. No new
+        // release, timer or periodic scan can rescue an unvisited page.
+        var wake = new DurableContinuationWake();
+        var pages = new RecoveryPages(authority);
+        var processor = new DurableCommandProcessor(new DurableCommandRuntime(store) { AuthorityPort = pages })
+        {
+            Definitions = definitions
+        };
+        var runtime = new DurableWorkflowRuntime(processor, definitions, time);
+        var pump = new DurableContinuationPump((IWorkflowOutboxStore)store, runtime, processor, time,
+            maxDegreeOfParallelism: 1);
+        var pending = new Dictionary<InstanceId, long>();
+        try
+        {
+            clock.TestUtcNow = time.GetUtcNow;
+            foreach (var key in keys)
+            {
+                var job = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+                    .Init<string>(s => s).Then<OrdinarySave>().UsingResource(key).End().Build();
+                runtime.RegisterDefinition(job);
+                async Task<InstanceId> Start() => (await runtime.StartOrGetAsync<string, string>(
+                    Guid.NewGuid().ToString(), job.DefinitionId, job.DefinitionVersion, "save", token)).InstanceId;
+                await Start();
+                var id = await Start();
+                pending.Add(id, await authority.UpdateAuthorityAsync(id.Value, (row, _) =>
+                {
+                    Assert.Single(row.OrdinaryWaits!.Values);
+                    return row.Epoch;
+                }, token));
+            }
+            Assert.Equal(3, save.Calls);
+            time.Advance(TimeSpan.FromMinutes(1));
+            foreach (var id in pending.Keys)
+            {
+                Assert.Contains(id.Value, await authority.DiscoverExpiredAsync(8, token));
+                wake.SignalResource();
+            }
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+            var loop = pump.RunSchedulerAsync(1, TimeSpan.FromHours(1), null, default, wake, null,
+                action => action(), error => throw error, stop.Token, token);
+            try
+            {
+                // No polling reads compete with skip-locked discovery. With one
+                // worker the next page cannot be read until the previous visit ends.
+                await await Task.WhenAny(pages.End.Task.WaitAsync(token), loop);
+            }
+            finally
+            {
+                await stop.CancelAsync();
+                await loop;
+            }
+            Assert.True(pages.End.Task.IsCompletedSuccessfully);
+            Assert.Equal(pending.Keys.Select(id => id.Value).Order(), pages.Seen.Order());
+            Assert.Equal(1, pump.AvailableWorkers);
+            foreach (var (id, epoch) in pending)
+                Assert.True(await authority.UpdateAuthorityAsync(id.Value, (row, _) => row.Epoch > epoch, token));
+
+            // Scoring ends above. A shared turn may legally expire even after
+            // authorization. Allow a new window and finish only those visits.
+            time.Advance(TimeSpan.FromMinutes(1));
+            foreach (var id in pending.Keys)
+            {
+                if (!await authority.UpdateAuthorityAsync(id.Value, (row, _) => row.Terminal, token))
+                    await runtime.DriveAsync(id, DurableDriveMode.Required, token);
+                Assert.True(await authority.UpdateAuthorityAsync(id.Value,
+                    (row, _) => row.Terminal && row.OrdinaryWaits is null, token));
+            }
+            Assert.Equal(6, save.Calls);
+        }
+        finally { clock.TestUtcNow = prior; }
+    }
+
     public static async Task VerifyLocalQueueAsync(IWorkflowEventStore store, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);

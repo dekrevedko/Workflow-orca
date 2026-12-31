@@ -30,7 +30,7 @@
     {
       "id": "OrcaCore.Engine.Durable",
       "project": "src/OrcaCore.Engine.Durable/OrcaCore.Engine.Durable.csproj",
-      "sourceSha256": "bda71bcba0e002eab870dcc5370dbcfe5f88cd224c137954d2e18d73116ac8c2"
+      "sourceSha256": "02393376461ea8801c7a19625118a905ad3380451fdfe56fe6f4d7df9d26edf6"
     },
     {
       "id": "OrcaCore.Engine.Ephemeral",

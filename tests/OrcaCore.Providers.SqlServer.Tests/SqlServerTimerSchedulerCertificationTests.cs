@@ -39,6 +39,13 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
 
     [Fact]
     [Trait("AC", "AC-704")]
+    public async Task CoalescedResourceWakeDrainsEveryEligiblePage()
+    {
+        await InstanceOwnerTests.VerifyCoalescedPagesAsync((IWorkflowEventStore)CreateTimerScheduler(), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task LocalQueueRetiresCancelledAndTransferredWaits()
     {
         await InstanceOwnerTests.VerifyLocalQueueAsync((IWorkflowEventStore)CreateTimerScheduler(), TestContext.Current.CancellationToken);
