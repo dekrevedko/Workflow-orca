@@ -218,7 +218,9 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
         using var budget = Budget();
         var ct = budget.Token;
         var journal = new Journal();
-        var limit = TimeSpan.FromSeconds(5);
+        // Leave room for a cold host and rollover. Prove preservation from
+        // the durable timer itself, independently of the setup duration.
+        var limit = TimeSpan.FromSeconds(15);
         var definition = Workflow.Durable<Order>(DefinitionId.New(), DefinitionVersion.Initial)
             .Init<string>(number => new Order(number))
             .CompleteWithin(limit)
@@ -229,12 +231,17 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
         await first.StartAsync(ct);
         var firstHandle = first.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
         var instance = (await firstHandle.StartOrGetAsync("rolling", StartIdempotencyKey.Create("rolling"), ct)).GetHandleOrThrow();
-        var started = (await instance.GetSnapshotAsync(ct)).StartedAt;
-        await Task.Delay(TimeSpan.FromSeconds(2), TimeProvider.System, ct);
+        var initial = await Observe(instance, s => s.ActiveWaits.Any(w => w.CorrelationId?.Value == "rolling-1"), ct);
+        Assert.Contains(initial.ActiveWaits, w => w.CorrelationId?.Value == "rolling-1");
+        var started = initial.StartedAt;
+        var deadline = await ReadDeadlineAsync(0);
+        // PostgreSQL stores microseconds. Compare the two persisted times exactly.
+        Assert.InRange((deadline.FireAt - (started + limit)).Duration(), TimeSpan.Zero, TimeSpan.FromMicroseconds(1));
         await Approve(first, instance.InstanceId, "rolling-1", 100, ct);
         var next = await Observe(instance, s => s.ActiveWaits.Any(w => w.CorrelationId?.Value == "rolling-2"), ct);
         Assert.Contains(next.ActiveWaits, w => w.CorrelationId?.Value == "rolling-2");
         await first.StopAsync(ct);
+        Assert.Equal(deadline, await ReadDeadlineAsync(1));
         using var second = BuildWorker();
         await second.StartAsync(ct);
         var remote = await second.Services.GetRequiredService<IWorkflowDefinitionRegistry>()
@@ -252,7 +259,32 @@ public sealed class DeadlineRecoveryTests(JobDatabase database) : IClassFixture<
             return builder.Build();
         }
 
-        await Task.Delay(TimeSpan.FromSeconds(7), TimeProvider.System, ct);
+        async Task<(Guid Id, DateTimeOffset FireAt)> ReadDeadlineAsync(int generation)
+        {
+            await using var query = database.Data.CreateCommand("""
+                select t.timer_id, t.fire_at, c.continue_as_new_generation
+                from orcacore_timers t join orcacore_checkpoints c using (instance_id)
+                where instance_id=$1 and t.wakeup_name='workflow-deadline'
+                """);
+            query.Parameters.AddWithValue(instance.InstanceId.Value);
+            await using var row = await query.ExecuteReaderAsync(ct);
+            Assert.True(await row.ReadAsync(ct), $"No deadline for generation {generation}.");
+            Assert.Equal(generation, row.GetInt32(2));
+            var result = (row.GetGuid(0), new DateTimeOffset(row.GetDateTime(1), TimeSpan.Zero));
+            Assert.False(await row.ReadAsync(ct), "Duplicate instance deadline.");
+            return result;
+        }
+
+        // Let the replacement expire the idle generation without any
+        // workflow request. A delayed observer must still see the outcome.
+        await using var progress = database.Data.CreateCommand("""
+            select status from orcacore_checkpoints where instance_id=$1 and continue_as_new_generation=1
+            """);
+        progress.Parameters.AddWithValue(instance.InstanceId.Value);
+        var untilDue = deadline.FireAt - DateTimeOffset.UtcNow;
+        if (untilDue > TimeSpan.Zero) await Task.Delay(untilDue, TimeProvider.System, ct);
+        while (await progress.ExecuteScalarAsync(ct) is not "TimedOut")
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, ct);
         var completed = await remote.GetSnapshotAsync(ct);
         await second.StopAsync(ct);
         Assert.Equal(WorkflowInstanceStatus.TimedOut, completed.Status);
