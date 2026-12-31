@@ -48,11 +48,11 @@ The [Stage 2.6 host and recovery record](artifacts/stage-26-host.md) adds mixed 
 ## 6. Documentation and runnable examples
 
 - [x] 6.1 Publish an app guide for A and B, policy selection, splitting long steps and migration. Publish an operator runbook for clock faults, partitions, hung steps, incompatible workers and recovery.
-- [ ] 6.2 Ship the host-local orders and distributed bank examples with executable assertions, two different named step types and a replacement-host script.
+- [x] 6.2 Ship the host-local orders and distributed bank examples with executable assertions, two different named step types and a replacement-host script.
 - [x] 6.3 Ship total-rate, per-lane, combined and slow-class examples with virtual-time tests plus a real-time smoke run. Show separate resource keys as a contrast to a sublimit.
 - [x] 6.4 Ship the advanced allocation and protected render examples. Document provider-independent extension constraints, effect evidence and when to retain AcquireResources. Run every example against the packaged API.
 
-The [application guide](../../../docs/developers/execution-resources.md), [operator runbook](../../../docs/developers/execution-resource-operations.md) and [packaged examples](../../../eng/qualification/ExecutionResources/README.md) give executable checks for each policy. Treat the original [sketches](artifacts/examples.md) as design history.
+The [application guide](../../../docs/developers/execution-resources.md), [operator runbook](../../../docs/developers/execution-resource-operations.md) and [packaged examples](../../../eng/qualification/ExecutionResources/README.md) give executable checks for each policy. The [sample results](artifacts/stage-62-samples.md) include the full Durable drain and replacement-host checks. Treat the original [sketches](artifacts/examples.md) as design history.
 
 ## 7. Qualification and release
 
