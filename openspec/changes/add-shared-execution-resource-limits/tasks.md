@@ -64,4 +64,4 @@ The [application guide](../../../docs/developers/execution-resources.md), [opera
 
 [Integration with #145](artifacts/stage-2-confirmation-integration.md) records
 the combined confirmation races and original #77 workloads under tasks
-7.1 and 7.2. See the [ordinary entry investigation](artifacts/second-entry-investigation.md) for the separate controls. The [historical workloads](artifacts/stage-71-controls.md) cover 7.1. The [paired comparison driver](../../../eng/qualification/ExecutionResources/compare_packages.py) measures package overhead for 7.2. Smoke tests provide no timing verdict.
+7.1 and 7.2. See the [ordinary entry investigation](artifacts/second-entry-investigation.md) for the separate controls. The [historical workloads](artifacts/stage-71-controls.md) cover 7.1. The [paired comparison driver](../../../eng/qualification/ExecutionResources/compare_packages.py) measures package overhead for 7.2. The [first PostgreSQL measurements](artifacts/stage-72-pg-unbound.md) cover unbound traffic only. The full matrix is pending.
