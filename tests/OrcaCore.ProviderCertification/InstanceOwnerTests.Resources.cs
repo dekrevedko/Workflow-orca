@@ -548,6 +548,80 @@ public static partial class InstanceOwnerTests
             return at <= await ((IInstanceAuthorityStore)left).UtcNowAsync(token);
         }
 
+        // Every abort must leave both the authoritative queue and the due
+        // index exactly as they were, including the original FIFO positions.
+        async Task VerifyWakeRollbackAsync()
+        {
+            var clocks = stores.Select(s => ((IFencedTimerScheduler)s).InstanceAuthorityClock).Distinct().ToArray();
+            var prior = clocks.Select(clock => clock.TestUtcNow).ToArray();
+            var instant = await ((IInstanceAuthorityStore)left).UtcNowAsync(token);
+            foreach (var clock in clocks) clock.TestUtcNow = () => instant;
+            try
+            {
+                var policy = Policy($"abort-{Guid.NewGuid():N}", [""], "");
+                var owner = await HoldAsync(policy);
+                var first = await StartAsync();
+                var second = await StartAsync();
+                var head = await ParkAsync(first, policy);
+                var next = await ParkAsync(second, policy);
+                async Task<string> PayloadAsync(Member member)
+                {
+                    await using var query = database.CreateCommand();
+                    query.CommandText = $"select payload from {prefix}orcacore_instance_authority where instance_id='{member.Id.Value:D}'";
+                    return Assert.IsType<string>(await query.ExecuteScalarAsync(token));
+                }
+                async Task<(long Sequence, object Due)> IndexAsync(Guid wait)
+                {
+                    await using var query = database.CreateCommand();
+                    query.CommandText = $"select queue_seq,due_at from {prefix}orcacore_ordinary_waits where wait_id='{wait:D}'";
+                    await using var reader = await query.ExecuteReaderAsync(token);
+                    Assert.True(await reader.ReadAsync(token));
+                    return (reader.GetInt64(0), reader.GetValue(1));
+                }
+                var before = (await PayloadAsync(owner), await PayloadAsync(first), await PayloadAsync(second));
+                var a = await IndexAsync(head);
+                var b = await IndexAsync(next);
+                Assert.True(a.Sequence < b.Sequence);
+                Assert.False(await DueAsync(head));
+                Assert.False(await DueAsync(next));
+                async Task AbortAsync(string table, string op, string filter, string marker, Func<Task> write)
+                {
+                    await FailOrdinaryWriteAsync(database, prefix, table, op, filter, marker, write, token);
+                    Assert.Equal(before, (await PayloadAsync(owner), await PayloadAsync(first), await PayloadAsync(second)));
+                    Assert.Equal(a, await IndexAsync(head));
+                    Assert.Equal(b, await IndexAsync(next));
+                }
+                await AbortAsync("instance_authority", "update", $"instance_id='{owner.Id.Value:D}'",
+                    "abort_return_receipt", () => ReturnAsync(owner));
+                await AbortAsync("ordinary_waits", "update", $"wait_id='{head:D}'",
+                    "abort_return_wake", () => ReturnAsync(owner));
+                await AbortAsync("instance_authority", "update", $"instance_id='{first.Id.Value:D}'",
+                    "abort_cancellation", () => CancelAsync(first));
+                await AbortAsync("ordinary_waits", "delete", $"wait_id='{head:D}'",
+                    "abort_removal", () => CancelAsync(first));
+                await AbortAsync("ordinary_waits", "update", $"wait_id='{next:D}'",
+                    "abort_successor", () => CancelAsync(first));
+
+                // Repeat both mutations successfully. An old control replay
+                // cannot remove the other occurrence or refund the held slot.
+                await CancelAsync(first);
+                Assert.Null(await ((IInstanceAuthorityStore)Next()).UpdateAuthorityAsync(first.Id.Value,
+                    (row, time) => row.Take(Guid.NewGuid(), partition, time, InstanceControl.Cancellation), token));
+                Assert.True(await DueAsync(next));
+                Assert.Equal(next, await RequestAsync(second, policy, next));
+                Assert.Equal(b.Sequence, (await IndexAsync(next)).Sequence);
+                Assert.False(await DueAsync(next));
+                await ReturnAsync(owner);
+                Assert.True(await DueAsync(next));
+                Assert.Null(await RequestAsync(second, policy, next));
+                await ReturnAsync(second);
+            }
+            finally
+            {
+                for (var n = 0; n < clocks.Length; n++) clocks[n].TestUtcNow = prior[n];
+            }
+        }
+        await VerifyWakeRollbackAsync();
         for (var round = 0; round < rounds; round++)
         {
             string Name(string scenario) => string.Create(CultureInfo.InvariantCulture, $"{scenario}-{round}-{Guid.NewGuid():N}");

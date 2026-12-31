@@ -64,11 +64,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "77e81b040e5e93441ffd0be2f728862f4e1dcc75c4e17b93e464a45d2cc5b510"
+      "sha256": "93ba12aee87f51064d924c706f73076484057bf9f9f827cb940b0df1fc2728a9"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "d56ed81d5200f963e2e7d99c2fa3863e161e037cbc60f4143eab67d6475f618d"
+      "sha256": "c2859de27f628caee79caa5dd7eb143cc06e0d7883d6179b19ca7ed6d4b424f8"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -552,7 +552,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "1ed7f013ebc6844451019660e4624f45f860e1d672b0776ee53ce343931957c5"
+      "sha256": "971d1497a214447406b7ed478710caa3465750d87d8dce97ac57310f3ed69d94"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",

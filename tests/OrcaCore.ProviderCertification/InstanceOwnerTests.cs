@@ -1069,14 +1069,6 @@ public static partial class InstanceOwnerTests
         // reserves the exact key and only inserts the final cold document.
         if (incumbent is not null) steps.Add(("instance_authority", "update", witness));
         else if (postgres) steps.Add(("ordinary_budgets", "update", budget));
-        var name = $"{prefix}fail_write_{instance:N}";
-        async Task ExecuteAsync(string sql, CancellationToken ct)
-        {
-            await using var command = database.CreateCommand();
-            command.CommandText = sql;
-            await command.ExecuteNonQueryAsync(ct);
-        }
-
         foreach (var park in new[] { false, true })
         {
             var batch = original;
@@ -1092,35 +1084,10 @@ public static partial class InstanceOwnerTests
             }
             foreach (var (table, op, filter) in steps)
             {
-                var target = $"{prefix}orcacore_{table}";
                 var cut = filter == witness ? "incumbent" : table;
                 var marker = $"injected_{cut}_{op}_{(park ? "park" : "grant")}";
-                var create = postgres
-                    ? $"""
-                      create function {name}() returns trigger language plpgsql as $$
-                      begin raise exception '{marker}'; end $$;
-                      create trigger {name} after {op} on {target}
-                      for each row when (new.{filter}) execute function {name}();
-                      """
-                    : $"""
-                      create trigger {name} on {target} after {op} as
-                      begin
-                        set nocount on;
-                        if exists (select 1 from inserted where {filter}) throw 51000,'{marker}',1;
-                      end;
-                      """;
-                await ExecuteAsync(create, token);
-                try
-                {
-                    var error = await Assert.ThrowsAnyAsync<DbException>(() => store.AppendAsync(batch, token));
-                    Assert.Contains(marker, error.Message, StringComparison.Ordinal);
-                }
-                finally
-                {
-                    await ExecuteAsync(postgres
-                        ? $"drop trigger {name} on {target}; drop function {name}();"
-                        : $"drop trigger {name};", CancellationToken.None);
-                }
+                await FailOrdinaryWriteAsync(database, prefix, table, op, filter, marker,
+                    () => store.AppendAsync(batch, token), token);
 
                 // Observe through another provider and independently check the
                 // derived tables before retrying the same dispatch identity.
@@ -1139,6 +1106,56 @@ public static partial class InstanceOwnerTests
                     """;
                 Assert.Equal(0, Convert.ToInt32(await check.ExecuteScalarAsync(token)));
             }
+        }
+    }
+
+    // One trigger in the isolated certification schema. Only the intended
+    // row and mutation may satisfy the negative control.
+    private static async Task FailOrdinaryWriteAsync(DbConnection database, string prefix, string table,
+        string op, string filter, string marker, Func<Task> write, CancellationToken token)
+    {
+        var target = $"{prefix}orcacore_{table}";
+        var name = $"{prefix}fail_write_{Guid.NewGuid():N}";
+        var postgres = prefix.Length == 0;
+        async Task ExecuteAsync(string sql, CancellationToken ct)
+        {
+            await using var command = database.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(ct);
+        }
+
+        var image = (postgres, op == "delete") switch
+        {
+            (true, true) => "old",
+            (true, false) => "new",
+            (false, true) => "deleted",
+            _ => "inserted"
+        };
+        var create = postgres
+            ? $"""
+              create function {name}() returns trigger language plpgsql as $$
+              begin raise exception '{marker}'; end $$;
+              create trigger {name} after {op} on {target}
+              for each row when ({image}.{filter}) execute function {name}();
+              """
+            : $"""
+              create trigger {name} on {target} after {op} as
+              begin
+                set nocount on;
+                if exists (select 1 from {image} where {filter}) throw 51000,'{marker}',1;
+              end;
+              """;
+        await ExecuteAsync(create, token);
+        try
+        {
+            var error = await Assert.ThrowsAnyAsync<DbException>(write);
+            Assert.Contains(marker, error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await ExecuteAsync(postgres
+                ? $"drop trigger {name} on {target}; drop function {name}();"
+                : $"drop trigger {name};", CancellationToken.None);
         }
     }
 

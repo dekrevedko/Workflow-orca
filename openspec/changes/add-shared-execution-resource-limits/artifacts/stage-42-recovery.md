@@ -184,3 +184,29 @@ idempotency for a retried effect.
 
 Both cuts passed on PostgreSQL and SQL Server. The clock and process
 barriers decide eligibility. Wall-clock time bounds the test only.
+
+## Cancellation, return and FIFO wake rollback
+
+[VerifyWaitWritersAsync](../../../../tests/OrcaCore.ProviderCertification/InstanceOwnerTests.Resources.cs)
+freezes provider time with one active holder and two future-due waiters
+on the same key. Each failure has a distinct trigger marker. A separate
+connection must observe identical authority payloads for all three
+instances and identical sequence and due values for both indexed waits.
+
+| Transaction | Aborted writes |
+|---|---|
+| Physical return | Holder receipt, then due mark on the oldest waiter |
+| Cancel oldest | Cancellation authority, deleted wait, then due mark on its successor |
+
+After rollback, a real cancellation retires the head. A repeated cancellation
+cannot acquire another live control grant. The original test incorrectly
+expected a second grant and failed on PostgreSQL. The corrected assertion
+requires rejection of the second owner. The successor is due, rechecks
+the occupied slot, keeps its sequence and parks again. A real return makes
+the successor due again. It enters, returns and the fixture checks for
+orphaned wait rows.
+
+Both providers passed all five additional aborts and the earlier cold
+and reclamation schedules in the same test. The staged failure counts
+are now 31 PostgreSQL and 29 SQL Server. These checks use store
+transactions. They complement the process cuts above.
