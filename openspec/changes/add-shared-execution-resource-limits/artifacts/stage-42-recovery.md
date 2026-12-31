@@ -210,3 +210,19 @@ Both providers passed all five additional aborts and the earlier cold
 and reclamation schedules in the same test. The staged failure counts
 are now 31 PostgreSQL and 29 SQL Server. These checks use store
 transactions. They complement the process cuts above.
+
+## Interrupted repair of stale queue entries
+
+After the first cancellation, restore its obsolete index row twice. The
+first row references an authority that exists without the canceled wait.
+The second references an absent authority. Both rows sort before a real
+due successor. Each isolated delete trigger must abort the repair and
+leave both indexed entries intact. A fresh scan through another provider
+must remove the stale row and report the surviving instance. Its stored
+authority, queue position and due time must be unchanged.
+
+Both stores passed both cases, the subsequent recheck, the real physical
+return and the final grant. With these two repair failures the totals
+are 33 for PostgreSQL and 31 for SQL Server. A locked row is a separate
+case from an absent one. The fixture deliberately creates no production
+migration or repair command.

@@ -608,6 +608,37 @@ public static partial class InstanceOwnerTests
                 Assert.Null(await ((IInstanceAuthorityStore)Next()).UpdateAuthorityAsync(first.Id.Value,
                     (row, time) => row.Take(Guid.NewGuid(), partition, time, InstanceControl.Cancellation), token));
                 Assert.True(await DueAsync(next));
+
+                // A delayed stale index row may outlive either its wait or
+                // the entire authority. It cannot be allowed to block a
+                // current waiter, even if the repair transaction aborts.
+                var liveIndex = await IndexAsync(next);
+                var liveAuthority = await PayloadAsync(second);
+                foreach (var stale in new[] { first.Id.Value, Guid.NewGuid() })
+                {
+                    await using var inject = database.CreateCommand();
+                    inject.CommandText = $"""
+                        insert into {prefix}orcacore_ordinary_waits
+                            (wait_id,instance_id,resource_key,class_key,class_limit,queue_seq,due_at)
+                        select '{head:D}','{stale:D}',resource_key,class_key,class_limit,{a.Sequence},due_at
+                        from {prefix}orcacore_ordinary_waits where wait_id='{next:D}'
+                        """;
+                    Assert.Equal(1, await inject.ExecuteNonQueryAsync(token));
+                    var ghost = await IndexAsync(head);
+                    await FailOrdinaryWriteAsync(database, prefix, "ordinary_waits", "delete",
+                        $"wait_id='{head:D}'", "abort_repair",
+                        () => ((IInstanceAuthorityStore)left).DiscoverExpiredAsync(100, token).AsTask(), token);
+                    Assert.Equal(ghost, await IndexAsync(head));
+                    Assert.Equal(liveIndex, await IndexAsync(next));
+                    var due = await ((IInstanceAuthorityStore)right).DiscoverExpiredAsync(100, token);
+                    Assert.Contains(second.Id.Value, due);
+                    Assert.DoesNotContain(stale, due);
+                    await using var check = database.CreateCommand();
+                    check.CommandText = $"select count(*) from {prefix}orcacore_ordinary_waits where wait_id='{head:D}'";
+                    Assert.Equal(0, Convert.ToInt32(await check.ExecuteScalarAsync(token), CultureInfo.InvariantCulture));
+                    Assert.Equal(liveIndex, await IndexAsync(next));
+                    Assert.Equal(liveAuthority, await PayloadAsync(second));
+                }
                 Assert.Equal(next, await RequestAsync(second, policy, next));
                 Assert.Equal(b.Sequence, (await IndexAsync(next)).Sequence);
                 Assert.False(await DueAsync(next));
