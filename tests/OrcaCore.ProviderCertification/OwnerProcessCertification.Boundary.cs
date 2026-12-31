@@ -113,6 +113,11 @@ public static partial class OwnerProcessCertification
             var result = await base.AppendAsync(batch, token);
             if (result.IsSuccess && result.Value.Parked is not null)
                 await gate.StopAsync(Cut.AfterParking, id.Value);
+            if (batch.Ordinary is not null && result.IsSuccess && result.Value.Parked is null)
+            {
+                await gate.StopAsync(Cut.AfterOrdinaryCommit, id.Value);
+                await gate.StopAsync(Cut.AfterRateOnlyCommit, id.Value);
+            }
             if (step && gate.Is(Cut.SameVersion))
             {
                 Assert.True(result.IsFailure);

@@ -111,3 +111,25 @@ claim read the unrelated payload and failed with 22P02. The new claim
 returned the expected first record and skipped that entire stream while
 the claim remained live. All 14 selected PostgreSQL checks passed, including
 mismatched targets, locked heads, legacy repair and worker selection.
+
+## Worker death after the grant commits
+
+[WorkerLoss](../../../../tests/OrcaCore.ProviderCertification/OwnerProcessCertification.Controller.cs)
+adds two process schedules, `AfterOrdinaryCommit` for one concurrent
+operation plus one start per three minutes, and `AfterRateOnlyCommit` for
+the same start limit alone. The worker pauses after a real successful append
+and before handing the response to the engine. The controller kills the
+process and verifies no entry, then advances only the fixture's authority
+clock by 90 seconds. A new owner can recover the workflow but must park for
+the rest of the rate window. No external submission is allowed.
+
+After window expiry, discovery alone drives recovery. Both schedules check
+the same logical attempt across two distinct dispatch IDs and worker boots,
+one entry in the replacement process, one submission, a single effect and
+one terminal result. The stale grant cannot confirm entry. Only the combined
+policy has an active permit to reclaim. Neither schedule refunds a start.
+
+Both schedules passed on PostgreSQL and SQL Server, as did the existing
+before and after parking process cuts on each provider. These are real
+process exits with controlled recovery time. They do not measure outage
+duration or qualify endurance.

@@ -101,7 +101,22 @@ public static partial class OwnerProcessCertification
                 Cut.BeforeResult or Cut.SameVersion ? 2 : 1, entries.Length);
             Assert.Equal(cut == Cut.BeforeSubmission ? 1 : entries.Length, submits.Length);
             Assert.Equal(entries[0].Operation, Read<Submission>(p.FileName("effect")).Operation);
-            if (p.Cut is Cut.AfterDispatch or Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or
+            if (p.CommittedAdmission)
+            {
+                var unused = Assert.Single(final.Activity.Values, a => !a.EntryConfirmed);
+                var replacement = Assert.Single(final.Activity.Values, a => a.EntryConfirmed);
+                Assert.NotEqual(unused.Dispatch.Id, replacement.Dispatch.Id);
+                Assert.Null(unused.Returned);
+                // Only concurrency-limited policies retain an active permit to
+                // reclaim. The spent start outlives the dead owner in both cases.
+                Assert.True(unused.OrdinaryUntil <= final.Floor);
+                Assert.False(final.ConfirmOrdinary(unused.Dispatch, final.Floor));
+                if (p.Cut == Cut.AfterOrdinaryCommit) Assert.True(unused.OrdinaryExpired);
+                Assert.NotNull(replacement.Returned);
+                Assert.Null(final.OrdinaryWaits);
+                Assert.Equal(Environment.ProcessId, Assert.Single(entries).Pid);
+            }
+            if (p.CommittedAdmission || p.Cut is Cut.AfterDispatch or Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or
                 Cut.AfterReceipt or Cut.BeforeResult or Cut.SameVersion)
             {
                 Assert.Equal(2, final.Activity.Count);
@@ -156,6 +171,23 @@ public static partial class OwnerProcessCertification
         Assert.Equal(p.Ack || p.Cut == Cut.AfterPublication, state.Terminal);
         Assert.Equal(p.Ack || p.Cut is Cut.AfterResult or Cut.BeforePublication or Cut.AfterPublication,
             history.Any(e => e is WorkflowStepCompletedEvent));
+        if (p.CommittedAdmission)
+        {
+            // The child was killed after AppendAsync committed and before
+            // returning to the engine. No step or downstream call took place.
+            var grant = Assert.Single(state.Activity.Values);
+            Assert.NotNull(grant.Ordinary);
+            Assert.False(grant.EntryConfirmed);
+            Assert.Empty(Directory.GetFiles(p.Directory, "entry-*"));
+            host.AdvanceTo((await host.Authority.UtcNowAsync(token)).AddSeconds(90));
+            Assert.Contains(id.Value, await host.Authority.DiscoverExpiredAsync(10, token));
+            await host.Runtime.DriveAsync(id, DurableDriveMode.Required, token);
+            var blockedByCharge = await host.ReadAsync(id, token);
+            var wait = Assert.Single(blockedByCharge.OrdinaryWaits!.Values);
+            Assert.Equal(OrdinaryBlock.Window, wait.Reason);
+            Assert.Equal(grant.Dispatch.Id, Assert.Single(blockedByCharge.Activity.Values).Dispatch.Id);
+            Assert.Empty(Directory.GetFiles(p.Directory, "submit-*"));
+        }
         var later = (await host.Authority.UtcNowAsync(token)).AddMinutes(6);
         host.AdvanceTo(later);
         if (p.Ack)

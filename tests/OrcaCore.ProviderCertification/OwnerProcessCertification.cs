@@ -25,7 +25,7 @@ public static partial class OwnerProcessCertification
         BeforePublication, AfterPublication, BeforeAcknowledgement, AfterAcknowledgement,
         BeforeControlAppend, AfterControlAppend, ExpiredBeforeEntry,
         SameVersion, LiveRollback, Killed, Paused, Forced, StaleAcknowledgement,
-        BeforeParking, AfterParking, SameVersionBudgetExhausted
+        BeforeParking, AfterParking, SameVersionBudgetExhausted, AfterOrdinaryCommit, AfterRateOnlyCommit
     }
 
     private const string WorkerParameters = "ORCA_OWNER_PROCESS";
@@ -35,6 +35,7 @@ public static partial class OwnerProcessCertification
     private sealed record Scenario(Cut Cut, string Schema, string Directory, Guid Definition)
     {
         internal string FileName(string name) => Path.Combine(Directory, name);
+        internal bool CommittedAdmission => Cut is Cut.AfterOrdinaryCommit or Cut.AfterRateOnlyCommit;
         internal bool Parking => Cut is Cut.BeforeParking or Cut.AfterParking;
         internal bool Protected => Cut is Cut.SameVersion or Cut.Forced;
         internal bool Control => Cut is Cut.LiveRollback or Cut.Killed or Cut.Paused or Cut.Forced
@@ -84,8 +85,11 @@ public static partial class OwnerProcessCertification
             var resource = ExecutionResourceName.Create("orders-db");
             var definitions = new DurableDefinitionRegistry(container)
             {
-                ExecutionResources = p.Parking ? ExecutionResourceCatalog.Create(c =>
-                    c.For(resource).Distributed().MaxStarts(1, TimeSpan.FromMinutes(3))) : ExecutionResourceCatalog.Empty
+                ExecutionResources = p.Parking || p.CommittedAdmission ? ExecutionResourceCatalog.Create(c =>
+                {
+                    var limit = c.For(resource).Distributed().MaxStarts(1, TimeSpan.FromMinutes(3));
+                    if (p.Cut == Cut.AfterOrdinaryCommit) limit.MaxConcurrent(1);
+                }) : ExecutionResourceCatalog.Empty
             };
             Processor = new DurableCommandProcessor(new DurableCommandRuntime(probe, Pools) { AuthorityPort = probe })
                 { Definitions = definitions, DeadlineClock = TimeProvider.System };
@@ -93,7 +97,9 @@ public static partial class OwnerProcessCertification
                 projectionStore: container.GetRequiredService<IWorkflowProjectionStore>());
             var root = Workflow.Durable<int>(DefinitionId.Parse(p.Definition.ToString()), DefinitionVersion.Initial)
                 .Init<string>(_ => 0);
-            definition = p.Parking
+            definition = p.CommittedAdmission
+                ? root.Then<Body>().UsingResource(resource).End().Build()
+                : p.Parking
                 ? root.Then<Prime>().UsingResource(resource).Then<Body>().UsingResource(resource)
                     .WithStepTimeout(TimeSpan.FromSeconds(20)).End().Build()
                 : p.Protected
