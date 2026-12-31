@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
+using OrcaCore.ProviderCertification;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
 
@@ -320,16 +321,31 @@ public sealed class ContractRegressionTests(ScenarioDatabase database) : IClassF
         await host.StopAsync(CancellationToken.None);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("KnownIssue", "120")]
-    public async Task SharedRecallKeyRejectsASecondParkedOwner()
+    public async Task SharedRecallKeyRejectsASecondParkedOwner(bool holdStart)
     {
         using var budget = Scenario.Budget(40);
         var ct = budget.Token;
         var watch = Durable().Wait(Notice, _ => CorrelationId.Create("recall"), TimeSpan.FromMinutes(1)).End(s => s.Value.Id).Build();
-        await using var workers = await Workers(ct, new Bench(), engine => engine.AddWorkflow(watch), count: 2);
+        var handoff = holdStart ? new StorageReservationProbe.StartHandoff() : null;
+        await using var workers = await Workers(ct, new Bench(), engine => engine.AddWorkflow(watch),
+            count: 2, handoff: handoff);
 
         var first = await workers[0].StartAsync(watch, "job-0", "job-0", ct);
+        // Start can return before the initial drive. Only the committed notice wait
+        // gives job-0 ownership of this route across both workers.
+        async Task<bool> OwnsRecallAsync() => (await first.GetSnapshotAsync(ct)).ActiveWaits
+            .Any(wait => Notice.Equals(wait.EventContract) && wait.CorrelationId?.Value == "recall");
+
+        if (handoff is not null)
+        {
+            try { Assert.False(await OwnsRecallAsync()); }
+            finally { await handoff.ReleaseAsync(first.InstanceId, workers[0].Services, ct); }
+        }
+        await Scenario.Eventually(OwnsRecallAsync, ct);
         await Assert.ThrowsAsync<AmbiguousWaitRegistrationException>(() =>
             workers[1].StartAsync(watch, "job-1", "job-1", ct));
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await workers[1].SendAsync(Notice,
@@ -595,11 +611,15 @@ public sealed class ContractRegressionTests(ScenarioDatabase database) : IClassF
         return builder.Build();
     }
 
-    private async Task<WorkerGroup> Workers(CancellationToken token, Bench bench, Action<OrcaCoreDurableEngineBuilder> workflows, int count = 1)
+    private async Task<WorkerGroup> Workers(CancellationToken token, Bench bench,
+        Action<OrcaCoreDurableEngineBuilder> workflows, int count = 1,
+        StorageReservationProbe.StartHandoff? handoff = null)
     {
+        var services = Steps(bench);
+        if (handoff is not null) services += handoff.Register;
         var workers = new WorkerGroup(await database.CreateAsync(token), workflows)
         {
-            Services = Steps(bench),
+            Services = services,
             Pools = [DurableResourcePoolDefinition.Create(Bay, 2, TimeSpan.FromMinutes(1))]
         };
         for (var n = 0; n < count; n++) await workers.AddAsync(token);
