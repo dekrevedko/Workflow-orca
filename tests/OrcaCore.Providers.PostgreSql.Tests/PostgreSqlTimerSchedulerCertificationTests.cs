@@ -46,6 +46,48 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
 
     [Fact]
     [Trait("AC", "AC-704")]
+    public async Task WorkerRecoveryDoesNotDecodeUnrelatedHistory()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var provider = Assert.IsType<PostgreSqlWorkflowStore>(store);
+        var due = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        await using var database = new Npgsql.NpgsqlConnection(container.GetConnectionString());
+        await database.OpenAsync(token);
+        await using var seed = database.CreateCommand();
+        // A malformed Activity value trips jsonb_each if recovery inspects any
+        // historical row before checking its due time. Avoid timing assertions.
+        seed.CommandText = """
+            insert into orcacore_instance_authority (instance_id, payload, recover_at)
+            select lpad(to_hex(n), 32, '0')::uuid,
+                   '{"Activation":{"Execution":"save","Readers":[]},"Activity":[],"Control":0}',
+                   case when n%2=0 then now()+interval '1 day' end
+            from generate_series(1, 1024) n;
+            insert into orcacore_instance_authority (instance_id, payload, recover_at)
+            select @id, jsonb_build_object('Instance', @id, 'Store', incarnation, 'Control', 0,
+                'Activation', '{"Execution":"save","Readers":[]}'::jsonb)::text, now()
+            from orcacore_execution_store where protocol=2;
+            analyze orcacore_instance_authority;
+            select incarnation from orcacore_execution_store where protocol=2;
+            """;
+        seed.Parameters.AddWithValue("id", due);
+        var incarnation = Assert.IsType<Guid>(await seed.ExecuteScalarAsync(token));
+        Task<IReadOnlyList<Guid>> Discover(bool compatible) =>
+            WorkerSelectionCertification.SelectRecoveryAsync(provider, incarnation, compatible, token);
+
+        Assert.Equal(due, Assert.Single(await Discover(true)));
+        Assert.Empty(await Discover(false));
+        // A due malformed row must still be inspected and fail closed.
+        seed.CommandText = """
+            update orcacore_instance_authority set recover_at=now()
+            where instance_id='00000000-0000-0000-0000-000000000001'
+            """;
+        await seed.ExecuteNonQueryAsync(token);
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => Discover(true));
+        Assert.Equal(Npgsql.PostgresErrorCodes.InvalidParameterValue, error.SqlState);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task CoalescedResourceWakeDrainsEveryEligiblePage()
     {
         await InstanceOwnerTests.VerifyCoalescedPagesAsync((IWorkflowEventStore)CreateTimerScheduler(), TestContext.Current.CancellationToken);

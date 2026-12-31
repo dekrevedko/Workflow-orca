@@ -53,3 +53,35 @@ survived. The original late constraint failure remains a separate test.
 The results cover the cold-key grant and park batches in the certification
 fixture. They do not cover every possible command batch, an existing
 holder expiring during a write, or process death across commit.
+
+## PostgreSQL recovery selection
+
+A Durable orders run on PostgreSQL 17.10 grew progressively slower. The
+worker discovery plan evaluated the activation, deadline and activity
+predicates against old rows before checking whether they were due.
+The two diagnostic runs were stopped after recording
+3,479 and 1,922 postings respectively. Neither run qualifies as a pass.
+
+The [worker query](../../../../src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.Workers.cs)
+uses a CASE expression to guard the JSON work with the existing authority
+and ordinary wait due predicates. Key order, partitions, compatibility,
+recovery exceptions, limits and skip-locked ownership remain unchanged.
+This still scans keys. It avoids expanding the payload of unrelated history.
+
+| Diagnostic fixture | Activity expansions before / after | Execution time before / after |
+|---|---|---|
+| Before coalesced page fix | 3,456 / 4 | 1,199.516 / 5.100 ms |
+| With coalesced page fix | 1,881 / 4 | 687.707 / 4.947 ms |
+
+These were successive four-row EXPLAIN ANALYZE probes during live writes.
+They used the orders partition, its execution keys, empty reader and
+settlement sets and the current store incarnation. Results illustrate
+the query plan only. Throughput, host overhead and release comparisons
+require the matched campaign.
+
+[WorkerRecoveryDoesNotDecodeUnrelatedHistory](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlTimerSchedulerCertificationTests.cs)
+uses 1,024 future or undated rows whose activity would fail expansion.
+The original worker query raised PostgreSQL error 22023 before reaching
+the eligible row. The revised query returns that row only to a compatible
+worker. Marking a malformed row due still raises 22023. The regression
+and 14 other PostgreSQL selection and dispatch checks passed.
