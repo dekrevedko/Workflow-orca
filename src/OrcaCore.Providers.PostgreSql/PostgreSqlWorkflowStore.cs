@@ -1375,9 +1375,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
             : include ? " and kind = any(@kinds)" : " and kind <> all(@kinds)";
         // Compare worker capabilities with the authoritative stream even if a retained
         // row has no target. A mixed selector must not use a different instance's proof.
-        const string continuation = $"""
+        const string continuationTarget = """
             worker_writer_key is null
             and (worker_instance_id is null or worker_instance_id = instance_id)
+            """;
+        const string continuation = $"""
+            {continuationTarget}
             and instance_id in (
                 select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
             )
@@ -1390,7 +1393,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             """;
         var workerPredicate = request.Capabilities is null
             ? "worker_instance_id is null and worker_writer_key is null"
-            : continuationOnly ? continuation
+            : continuationOnly ? continuationTarget
             : !canContinue ? other
             : $"(kind = '{OutboxKinds.Continue}' and {continuation}) or (kind <> '{OutboxKinds.Continue}' and {other})";
         var eligible = $"""
@@ -1406,7 +1409,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         // not the window query. Keep the live-claim exclusion and the record-count cap.
         var attemptOrder = request.Capabilities is null ? "" : "worker_turn, ";
         var candidates = canContinue
-            ? ContinuationCandidates(eligible, request.Capabilities is not null)
+            ? ContinuationCandidates(eligible, request.Capabilities is not null, continuationOnly)
             : $"""
               select outbox_record_id
               from orcacore_outbox

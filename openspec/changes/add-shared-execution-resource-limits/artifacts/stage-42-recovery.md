@@ -85,3 +85,29 @@ The original worker query raised PostgreSQL error 22023 before reaching
 the eligible row. The revised query returns that row only to a compatible
 worker. Marking a malformed row due still raises 22023. The regression
 and 14 other PostgreSQL selection and dispatch checks passed.
+
+## PostgreSQL continuation claims
+
+Even after guarding recovery discovery, the orders workload accumulated
+pending continuation records. PostgreSQL built a hash of all compatible
+authorities before ranking the requested streams. A diagnostic claim
+selection on PostgreSQL 17.10 expanded 3,659 authority records in 247 ms.
+A later probe with the adjusted selection took 19 ms and made five indexed
+authority lookups. Both probes stopped before the outbox update. Incoming
+work varied between the probes, so these are plan diagnostics only.
+
+A worker requesting only continuations now ranks the eligible row keys
+first. Activation is common to the entire stream in the statement snapshot.
+The [claim query](../../../../src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.ContinuationClaims.cs)
+checks it on the ordered head before the limit and again on extras. It
+retains the advisory lock, live-claim exclusion, base-row recheck, skipped
+locked heads, turn ordering and per-instance limit. A mixed selector still
+checks the appropriate capability for each record before ranking.
+
+[GroupedContinuations_OnlyInspectCandidateActivations](../../../../tests/OrcaCore.Providers.PostgreSql.Tests/PostgreSqlWorkerSelectionTests.cs)
+forces the previous hash plan on a small database. A view instruments one
+dormant payload while preserving the generated activation fields. The old
+claim read the unrelated payload and failed with 22P02. The new claim
+returned the expected first record and skipped that entire stream while
+the claim remained live. All 14 selected PostgreSQL checks passed, including
+mismatched targets, locked heads, legacy repair and worker selection.

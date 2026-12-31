@@ -14,6 +14,51 @@ namespace OrcaCore.Providers.PostgreSql.Tests;
 public sealed class PostgreSqlWorkerSelectionTests
 {
     [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task GroupedContinuations_OnlyInspectCandidateActivations()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await database.StartAsync(token);
+        // Reproduce the hash plan from the loaded store even on a small fixture.
+        var connection = new NpgsqlConnectionStringBuilder(database.GetConnectionString())
+        {
+            Options = "-c enable_nestloop=off -c enable_mergejoin=off -c jit=off"
+        };
+        await using var host = new ServiceCollection()
+            .AddOrcaCorePostgreSqlDurableProvider(new(connection.ConnectionString, "public")).BuildServiceProvider();
+        var events = host.GetRequiredService<IWorkflowEventStore>();
+        var store = host.GetRequiredService<IWorkflowOutboxStore>();
+        var request = GroupedContinuationProbe.Request(host, "plan/v1", workers: 1, extras: 0, perInstance: 1, maxCount: 1);
+        var instance = InstanceId.Parse(Guid.CreateVersion7().ToString());
+        var rows = Enumerable.Range(0, 128)
+            .Select(_ => new OutboxWrite(OutboxRecordId.New(), OutboxKinds.Continue, [1])).ToArray();
+        Assert.True((await events.AppendAsync(GroupedContinuationProbe.Batch(instance, "plan/v1", rows), token)).IsSuccess);
+
+        await using var db = new NpgsqlConnection(database.GetConnectionString());
+        await db.OpenAsync(token);
+        // Instrument only the payload read. Keep the generated activation
+        // columns intact. Dormant history has no matching continuation.
+        await using var seed = new NpgsqlCommand("""
+            insert into orcacore_instance_authority(instance_id, payload)
+            select lpad(to_hex(n),32,'0')::uuid, payload
+            from orcacore_instance_authority cross join generate_series(1,512) n;
+            analyze orcacore_instance_authority;
+            analyze orcacore_outbox;
+            alter table orcacore_instance_authority rename to original_authority;
+            create view orcacore_instance_authority as
+            select instance_id, recover_at, worker_execution, worker_readers, worker_definition, worker_partition,
+                   case when instance_id = '00000000-0000-0000-0000-000000000001'
+                        then 'unexpected history read' else payload end as payload
+            from original_authority;
+            """, db);
+        await seed.ExecuteNonQueryAsync(token);
+        var selected = Assert.Single(await store.ClaimAsync(request, token));
+        Assert.Equal(rows[0].OutboxRecordId, selected.OutboxRecordId);
+        Assert.Empty(await store.ClaimAsync(request, token));
+    }
+
+    [Fact]
     [Trait("AC", "AC-684")]
     public async Task GroupedContinuations_HonorWorkerAndRecordLimitsAcrossRoots()
     {
