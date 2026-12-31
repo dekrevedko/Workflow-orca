@@ -53,6 +53,12 @@ first commit must add one save attempt and no additional row. Splitting
 the steps also avoids a second calculation. Two independent hosts must
 reach eight concurrent bodies. Durable uses distinct workflow definitions
 to select the host and limits the load generator to 24 outstanding jobs.
+A sample lifecycle dispatcher deduplicates delivery IDs in memory. Once all
+business outputs have returned, the Durable sample checks every delivered
+notification and waits for the outbox, timers, waits and recoverable owners
+to drain. The elapsed business time excludes this final drain. The SQL checks
+are for this isolated, fresh test database. Use a persistent sink when
+notification delivery must survive a crash.
 Allow extra time for the full Durable run.
 
 ## [Rates](Rates/Program.cs) covers rolling starts and class limits

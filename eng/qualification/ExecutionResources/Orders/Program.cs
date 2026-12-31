@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using OrcaCore.Abstractions.Providers;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,10 +34,11 @@ await using (var create = control.CreateCommand(
 var all = new Counters(4 * hosts);
 var ledgers = Enumerable.Range(0, hosts).Select(_ => new Ledger(server.GetConnectionString(), mode, retry, all)).ToArray();
 var workers = new List<Worker>();
+var lifecycle = new LifecycleAudit();
 try
 {
     foreach (var ledger in ledgers)
-        workers.Add(durable ? await Worker.DurableAsync(ledger, server.GetConnectionString(), token)
+        workers.Add(durable ? await Worker.DurableAsync(ledger, server.GetConnectionString(), lifecycle, token)
             : Worker.Create(ledger));
     var sw = Stopwatch.StartNew();
     await Parallel.ForEachAsync(Enumerable.Range(1, count), new ParallelOptions
@@ -67,11 +70,12 @@ try
         || notifications != count || ledgers.Any(l => l.Bodies.Peak != 4 || l.Bodies.Active != 0)
         || all.Active != 0 || all.Peak != 4 * hosts)
         throw new Exception($"Unexpected counts {calls}/{calculations}/{notifications}, peak {all.Peak}");
+    if (durable) await lifecycle.ReconcileAsync(control, count, token);
     Console.WriteLine(JsonSerializer.Serialize(new
     {
         count, mode, hosts, durable, retry, valid, calls, calculations, notifications,
         peak = all.Peak, perHost = ledgers.Select(l => l.Bodies.Peak), remaining = all.Active,
-        elapsedMs = sw.ElapsedMilliseconds
+        elapsedMs = sw.ElapsedMilliseconds, lifecycleDeliveries = lifecycle.Count
     }));
 }
 finally
@@ -112,10 +116,11 @@ sealed record Worker(Func<ValueTask> Shutdown, Start Orders, Start Invoices)
             registry.Register(invoices.End(state => state.Value).Build()).GetHandleOrThrow().StartOrGetAsync);
     }
 
-    public static async Task<Worker> DurableAsync(Ledger ledger, string connection, CancellationToken token)
+    public static async Task<Worker> DurableAsync(Ledger ledger, string connection, LifecycleAudit lifecycle, CancellationToken token)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
+        builder.Services.AddSingleton<IMessageDispatcher>(lifecycle);
         builder.Services.AddKeyedSingleton(Ledger.Key, ledger);
         builder.Services.AddTransient<SaveOrder>().AddTransient<SaveInvoice>().AddTransient<Calculate>().AddTransient<Notify>();
         var db = ExecutionResourceName.Create(Ledger.Key);
@@ -153,6 +158,64 @@ sealed record Worker(Func<ValueTask> Shutdown, Start Orders, Start Invoices)
                 registry.GetRequiredHandle(invoice.Reference).StartOrGetAsync);
         }
         catch { host.Dispose(); throw; }
+    }
+}
+
+// This sample consumes only lifecycle notifications. Record each delivery
+// once even if the outbox retries it. A real sink needs durable deduplication.
+sealed class LifecycleAudit : IMessageDispatcher
+{
+    private readonly ConcurrentDictionary<Guid, byte> delivered = new();
+    public int Count => delivered.Count;
+
+    public Task<DispatchResult> DispatchAsync(OutboxWrite record, CancellationToken token)
+    {
+        if (record.Kind != "workflow-lifecycle-v1") throw new InvalidOperationException(record.Kind);
+        delivered.TryAdd(record.OutboxRecordId.Value, 0);
+        return Task.FromResult(DispatchResult.Success);
+    }
+
+    // A workflow can return its output before the final outbox acknowledgements.
+    // This read-only check is specific to the disposable PostgreSQL fixture.
+    public async Task ReconcileAsync(NpgsqlDataSource database, int count, CancellationToken token)
+    {
+        await using var pending = database.CreateCommand("""
+            select (select count(*) from orcacore_outbox where state <> 'Dispatched'),
+                   (select count(*) from orcacore_timers),
+                   (select count(*) from orcacore_ordinary_waits),
+                   (select count(*) from orcacore_instance_authority where recover_at is not null)
+            """);
+        while (true)
+        {
+            await using (var rows = await pending.ExecuteReaderAsync(token))
+            {
+                await rows.ReadAsync(token);
+                var totals = Enumerable.Range(0, 4).Select(rows.GetInt64).ToArray();
+                if (totals.All(n => n == 0)) break;
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    outbox = totals[0], timers = totals[1], waits = totals[2], recoverable = totals[3]
+                }));
+            }
+            await Task.Delay(TimeSpan.FromSeconds(2), token);
+        }
+        await using var verify = database.CreateCommand("""
+            select count(*) from orcacore_instance_authority
+            where payload::jsonb->>'Terminal' = 'true' and payload::jsonb->>'OrdinaryWaits' is null
+            """);
+        if ((long)(await verify.ExecuteScalarAsync(token))! != count)
+            throw new Exception("An order did not reach a terminal state or still owns a wait.");
+        await using var notices = database.CreateCommand("""
+            select outbox_record_id from orcacore_outbox where kind='workflow-lifecycle-v1'
+            """);
+        await using var reader = await notices.ExecuteReaderAsync(token);
+        var seen = 0;
+        while (await reader.ReadAsync(token))
+        {
+            if (!delivered.ContainsKey(reader.GetGuid(0))) throw new Exception("Missing lifecycle delivery.");
+            seen++;
+        }
+        if (seen < count || seen != Count) throw new Exception($"Lifecycle count mismatch {seen}/{Count}.");
     }
 }
 
