@@ -1,0 +1,55 @@
+--- a/InvoicePilot.cs
++++ b/InvoicePilot.cs
+@@ -26 +26 @@
+-internal sealed class PostingReceipt : IWorkflowEventDispatcher
++internal sealed class PostingReceipt : IDestinationBoundWorkflowEventDispatcher
+@@ -27,0 +28 @@
++    public string Destination => "invoice-posting";
+@@ -42,0 +44,6 @@
++}
++
++internal sealed class Unrelated : IStep<int>
++{
++    public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token) =>
++        ValueTask.FromResult<StepResult>(new StepResult.Completed());
+@@ -140,0 +148,2 @@
++        var other = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
++            .Init<int>(value => value).Then<Unrelated>().End(s => s.Value).Build();
+@@ -148,0 +158,2 @@
++        builder.Services.AddTransient<Unrelated>();
++        builder.Services.AddOrcaCoreEventWriter(InvoiceWorkflows.Posted);
+@@ -160 +171 @@
+-        }).AddWorkflow(reconciliation);
++        }).AddWorkflow(reconciliation).AddWorkflow(other);
+@@ -168,0 +180,3 @@
++        var store = host.Services.GetRequiredService<IWorkflowEventStore>();
++        var initializer = host.Services.GetServices<IHostedService>().SingleOrDefault(s => s.GetType().Assembly == store.GetType().Assembly);
++        if (initializer is not null) await initializer.StartAsync(CancellationToken.None);
+@@ -194,0 +209,8 @@
++                    if (invoice.Id % 4 == 1)
++                    {
++                        var separate = (await registry.GetRequiredHandle(other.Reference).StartOrGetAsync(
++                            invoice.Id, StartIdempotencyKey.Create($"unrelated-{invoice.Id}"), token)).GetHandleOrThrow();
++                        if (await separate.WaitForOutputAsync(token) != invoice.Id)
++                            throw new InvalidOperationException("Unrelated workflow output changed.");
++                        Program.Record(new { stage = "independent", id = invoice.Id });
++                    }
+@@ -204,0 +227,18 @@
++            using var drain = new CancellationTokenSource(TimeSpan.FromMinutes(4));
++            await using var checks = Npgsql.NpgsqlDataSource.Create(database.GetConnectionString());
++            await using var query = checks.CreateCommand("""
++                select (select count(*) from orcacore_timers),
++                       (select count(*) from orcacore_outbox where state <> 'Dispatched'),
++                       (select count(*) from orcacore_ordinary_waits),
++                       (select count(*) from orcacore_instance_authority where recover_at is not null),
++                       (select count(*) from orcacore_instance_authority where payload::jsonb->>'Terminal' = 'true')
++                """);
++            while (true)
++            {
++                await using var reader = await query.ExecuteReaderAsync(drain.Token);
++                await reader.ReadAsync(drain.Token);
++                var counts = Enumerable.Range(0, 5).Select(reader.GetInt64).ToArray();
++                Program.Record(new { stage = "drain", counts });
++                if (counts.Take(4).All(v => v == 0) && counts[4] == completed * 13) break;
++                await Task.Delay(TimeSpan.FromSeconds(2), TimeProvider.System, drain.Token);
++            }
