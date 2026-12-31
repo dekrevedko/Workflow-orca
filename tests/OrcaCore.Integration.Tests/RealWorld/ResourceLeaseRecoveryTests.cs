@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
+using OrcaCore.ProviderCertification;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
@@ -125,6 +126,35 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
     private static Task<DurableResourceLeaseObligationSnapshot> Queued(IHost host, InstanceId id, CancellationToken token) =>
         WaitForLease(host, id, lease => lease.Status == DurableResourceLeaseObligationStatus.Queued, token);
 
+    private static async Task<DurableResourceLeaseObligationSnapshot?> ReadQueuedInPools(IHost host,
+        InstanceId id, int depth, CancellationToken token, params ResourcePoolName[] pools)
+    {
+        var lease = (await Leases(host, token)).SingleOrDefault(item => item.InstanceId.Equals(id) &&
+            item.Status == DurableResourceLeaseObligationStatus.Queued);
+        if (lease is null) return null;
+
+        // The workflow records its obligation before the pool append. These fixtures
+        // control every arrival, so depth identifies the head or the next request.
+        foreach (var pool in pools)
+            if ((await Management(host).GetAsync(pool, token)).QueuedRequestCount < depth)
+                return null;
+        return lease;
+    }
+
+    private static async Task<DurableResourceLeaseObligationSnapshot> QueuedInPools(IHost host,
+        WorkflowInstanceHandle handle, int depth, CancellationToken token, params ResourcePoolName[] pools)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        budget.CancelAfter(TimeSpan.FromSeconds(12));
+        while (true)
+        {
+            var lease = await ReadQueuedInPools(host, handle.InstanceId, depth, budget.Token, pools);
+            if (lease is not null) return lease;
+            Assert.Null((await handle.GetSnapshotAsync(budget.Token)).CompletedAt);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TimeProvider.System, budget.Token);
+        }
+    }
+
     private static async Task Signal(IHost host, WorkflowInstanceHandle handle, string reference, CancellationToken token)
     {
         var acceptance = await host.Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(
@@ -168,10 +198,10 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
         await Held(first, blocker.InstanceId, ct);
 
         var head = await cluster.StartAsync(second, new("full-rig", 1, 1), "full-rig", ct);
-        var pending = await Queued(second, head.InstanceId, ct);
+        var pending = await QueuedInPools(second, head, 1, ct, Press, Crane);
         Assert.Empty(pending.Tickets);
         var tail = await cluster.StartAsync(third, new("crane-only", 0, 1), "crane-only", ct);
-        await Queued(third, tail.InstanceId, ct);
+        await QueuedInPools(third, tail, 2, ct, Crane);
         await AssertPool(first, Crane, 1, 0, 0, 2, ct);
         await Signal(second, blocker, "press-only", ct);
         Assert.Equal(1, await blocker.WaitForOutputAsync(ct));
@@ -200,9 +230,9 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
         var blocker = await cluster.StartAsync(first, new("busy-press", 1, 0), "busy-press", ct);
         await Held(first, blocker.InstanceId, ct);
         var obsolete = await cluster.StartAsync(first, new("obsolete", 1, 1), "obsolete", ct);
-        var queued = await Queued(second, obsolete.InstanceId, ct);
+        var queued = await QueuedInPools(second, obsolete, 1, ct, Press, Crane);
         var alternative = await cluster.StartAsync(second, new("alternative", 0, 1), "alternative", ct);
-        await Queued(second, alternative.InstanceId, ct);
+        await QueuedInPools(second, alternative, 2, ct, Crane);
         var remote = await cluster.ReopenAsync(second, obsolete.InstanceId, ct);
         await remote.RequestCancellationAsync(ct);
         Assert.Equal(WorkflowInstanceStatus.Cancelled, (await Terminal(remote, ct)).Status);
@@ -233,7 +263,7 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
             await Management(second).ResizeAsync(Press, 1, resize, ct));
         Assert.Equal(2, original.Snapshot.ResizeDebt);
         var next = await cluster.StartAsync(second, new("small-order", 1, 0), "small-order", ct);
-        await Queued(first, next.InstanceId, ct);
+        await QueuedInPools(first, next, 1, ct, Press);
         await cluster.RemoveAsync(first);
         await cluster.RemoveAsync(second);
         var replacement = await cluster.AddAsync(ct);
@@ -250,17 +280,42 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
         Assert.Equal(1, await nextRemote.WaitForOutputAsync(ct));
     }
 
-    [Fact]
-    public async Task UpwardResizePromotesQueuedAtomicRequestWithoutRequiringAnotherWorkflowEvent()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpwardResizePromotesQueuedAtomicRequestWithoutRequiringAnotherWorkflowEvent(bool holdDemand)
     {
         using var budget = Budget();
         var ct = budget.Token;
         var journal = new Journal();
-        await using var cluster = new RecoveryWorkers<Work, int>(database, WaitingDefinition(), Configure(journal), Pools());
+        var pending = holdDemand ? new StorageReservationProbe.PendingLeaseHandoff() : null;
+        await using var cluster = new RecoveryWorkers<Work, int>(database, WaitingDefinition(), services =>
+        {
+            Configure(journal)(services);
+            pending?.Register(services);
+        }, Pools());
         var first = await cluster.AddAsync(ct);
         var second = await cluster.AddAsync(ct);
-        var job = await cluster.StartAsync(first, new("large-rig", 2, 1), "large-rig", ct);
-        var waiting = await Queued(second, job.InstanceId, ct);
+        var start = cluster.StartAsync(first, new("large-rig", 2, 1), "large-rig", ct);
+        DurableResourceLeaseObligationSnapshot? beforeAppend = null;
+        if (pending is not null)
+        {
+            // Pause after the workflow commit and before the governance transaction.
+            // Blocking that transaction in SQL can also block diagnostics on the owner row.
+            try
+            {
+                var id = await pending.WaitAsync(ct);
+                beforeAppend = await Queued(second, id, ct);
+                Assert.Empty(beforeAppend.Tickets);
+                await AssertPool(second, Press, 1, 0, 0, 0, ct);
+                await AssertPool(second, Crane, 1, 0, 0, 0, ct);
+                Assert.Null(await ReadQueuedInPools(second, id, 1, ct, Press, Crane));
+            }
+            finally { pending.Resume(); }
+        }
+        var job = await start;
+        var waiting = await QueuedInPools(second, job, 1, ct, Press, Crane);
+        if (beforeAppend is not null) Assert.Equal(beforeAppend.ProtectionToken, waiting.ProtectionToken);
         Assert.Empty(waiting.Tickets);
         await AssertPool(first, Press, 1, 0, 0, 1, ct);
         await AssertPool(first, Crane, 1, 0, 0, 1, ct);
@@ -649,7 +704,7 @@ public sealed class ResourceLeaseRecoveryTests : IAsyncLifetime
         var first = await cluster.AddAsync(ct);
         var second = await cluster.AddAsync(ct);
         var job = await cluster.StartAsync(first, new("queued-deadline", 2, 1), "queued-deadline", ct);
-        var queued = await Queued(second, job.InstanceId, ct);
+        var queued = await QueuedInPools(second, job, 1, ct, Press, Crane);
         Assert.Empty(queued.Tickets);
         await AssertPool(second, Press, 1, 0, 0, 1, ct);
         await AssertPool(second, Crane, 1, 0, 0, 1, ct);

@@ -72,11 +72,13 @@ public sealed class HostedContinuationRecoveryTests
         await second.StopAsync(ct);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("AC", "DR-AC-006")]
     [Trait("AC", "DR-AC-032")]
-    public Task Restart_ResumesOnlyTheNestedConditionalThatOwnsTheWait() =>
-        RecoverJoinAsync(outcomes: false, failSibling: false, cancel: false);
+    public Task Restart_ResumesOnlyTheNestedConditionalThatOwnsTheWait(bool holdStart) =>
+        RecoverJoinAsync(outcomes: false, failSibling: false, cancel: false, holdStart: holdStart);
 
     [Fact]
     [Trait("AC", "DR-AC-032")]
@@ -101,7 +103,8 @@ public sealed class HostedContinuationRecoveryTests
     public Task Restart_ParentCancellationSuppressesBothMerges(bool outcomes, bool competingOwner) =>
         RecoverJoinAsync(outcomes, failSibling: false, cancel: true, competingOwner);
 
-    private static async Task RecoverJoinAsync(bool outcomes, bool failSibling, bool cancel, bool competingOwner = false)
+    private static async Task RecoverJoinAsync(bool outcomes, bool failSibling, bool cancel,
+        bool competingOwner = false, bool holdStart = false)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(20));
@@ -132,17 +135,33 @@ public sealed class HostedContinuationRecoveryTests
             .End(s => s.Value).Build();
 
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var first = Worker(stores, flow);
+        var startOwner = holdStart ? new StorageReservationProbe.StartHandoff() : null;
+        using var first = Worker(stores, flow, startOwner);
         await first.StartAsync(ct);
         var started = (await Handle(first, flow).StartOrGetAsync(0, StartIdempotencyKey.Create("join"), ct))
             .GetHandleOrThrow();
         var id = started.InstanceId;
-        while (true)
+        async Task<bool> JoinReadyAsync()
         {
-            var checkpoint = (await stores.EventStore.LoadCheckpointAsync(id, ct)).Value;
-            var fibers = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).Fibers;
-            if (fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Wait) &&
-                fibers.Any(f => f.Phase == (failSibling ? DurableFiberPhase.Failed : DurableFiberPhase.Completed))) break;
+            // Start commits before the first owner drives the branches.
+            var checkpoint = await stores.EventStore.LoadCheckpointAsync(id, ct);
+            if (!checkpoint.HasValue) return false;
+            var fibers = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload).Fibers;
+            return fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Wait) &&
+                   fibers.Any(f => f.Phase == (failSibling ? DurableFiberPhase.Failed : DurableFiberPhase.Completed));
+        }
+
+        if (startOwner is not null)
+        {
+            try
+            {
+                Assert.False((await stores.EventStore.LoadCheckpointAsync(id, ct)).HasValue);
+                Assert.False(await JoinReadyAsync());
+            }
+            finally { await startOwner.ReleaseAsync(id, first.Services, ct); }
+        }
+        while (!await JoinReadyAsync())
+        {
             Assert.Null((await started.GetSnapshotAsync(ct)).CompletedAt);
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
         }
@@ -212,7 +231,7 @@ public sealed class HostedContinuationRecoveryTests
 
     private static IHost Worker(
         DurableTestHosts.SharedInMemoryDurableStores stores, DurableWorkflowDefinition<int, int> flow,
-        StorageReservationProbe.CancellationHandoff? handoff = null)
+        StorageReservationProbe.ActivationHandoff? handoff = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddOrcaCoreInMemoryDurableProvider()
