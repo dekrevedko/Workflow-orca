@@ -35,11 +35,19 @@ internal sealed class EphemeralSubscriptionRouting : IDisposable
     {
         this.engine = engine;
         this.clock = clock;
-        Meter.CreateObservableGauge("orca.subscription.pending", () => Backlog.Pending, "{deliveries}");
-        Meter.CreateObservableGauge("orca.subscription.oldest_age", () => Backlog.Oldest.TotalSeconds, "s");
-        Meter.CreateObservableCounter("orca.subscription.undeliverable", () => Statistics.Undeliverable);
-        Meter.CreateObservableCounter("orca.subscription.consumed", () => Interlocked.Read(ref consumedCount));
-        Meter.CreateObservableCounter("orca.subscription.capacity_failures", () => Interlocked.Read(ref capacityFailures));
+        // Listeners can retain published instruments beyond Meter.Dispose().
+        // Observing a subscription must not extend the engine or DI lifetime.
+        var source = new WeakReference<EphemeralSubscriptionRouting>(this);
+        Meter.CreateObservableGauge("orca.subscription.pending",
+            () => source.TryGetTarget(out var target) ? target.Backlog.Pending : 0L, "{deliveries}");
+        Meter.CreateObservableGauge("orca.subscription.oldest_age",
+            () => source.TryGetTarget(out var target) ? target.Backlog.Oldest.TotalSeconds : 0d, "s");
+        Meter.CreateObservableCounter("orca.subscription.undeliverable",
+            () => source.TryGetTarget(out var target) ? target.Statistics.Undeliverable : 0L);
+        Meter.CreateObservableCounter("orca.subscription.consumed",
+            () => source.TryGetTarget(out var target) ? Interlocked.Read(ref target.consumedCount) : 0L);
+        Meter.CreateObservableCounter("orca.subscription.capacity_failures",
+            () => source.TryGetTarget(out var target) ? Interlocked.Read(ref target.capacityFailures) : 0L);
     }
 
     public void Dispose() => Meter.Dispose();
