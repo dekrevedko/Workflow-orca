@@ -59,6 +59,14 @@ internal sealed record OrdinaryWait(Guid Id, OrdinaryAdmission Request, long Seq
 
 internal sealed record OrdinaryHead(Guid Id, long Sequence, byte[] ClassKey, int? Limit);
 
+// Mutable only inside the provider transaction. The caller observes the
+// result after commit. An unknown queue must still get a scheduler signal.
+internal sealed class OrdinaryRelease
+{
+    internal List<OrdinaryAdmission> Requests { get; } = [];
+    internal bool NeedsWake { get; set; } = true;
+}
+
 internal sealed partial class InstanceAuthority
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -66,10 +74,11 @@ internal sealed partial class InstanceAuthority
 
     // Transaction-local effects. A return and the next head's due mark commit together.
     internal List<Guid>? RemovedWaits { get; private set; }
-    internal List<OrdinaryAdmission>? ReleasedResources { get; private set; }
+    internal OrdinaryRelease? ReleaseEffect { get; private set; }
+    internal List<OrdinaryAdmission>? ReleasedResources => ReleaseEffect?.Requests;
     private void WakeOrdinary(OrdinaryAdmission request)
     {
-        if (!request.Policy.Local) (ReleasedResources ??= []).Add(request);
+        if (!request.Policy.Local) (ReleaseEffect ??= new()).Requests.Add(request);
     }
 
     // The existing authority recovery index includes the earliest intent due.
@@ -110,7 +119,7 @@ internal sealed partial class InstanceAuthority
 
     internal void ClearWaitEffects()
     {
-        ReleasedResources = null;
+        ReleaseEffect = null;
         RemovedWaits = null;
     }
 }

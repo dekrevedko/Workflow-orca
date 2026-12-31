@@ -543,6 +543,11 @@ public static partial class InstanceOwnerTests
             Assert.Equal(second.Sequence, (await Park(successor)).Sequence);
             await other.DriveAsync(await Start(true), DurableDriveMode.RequiredShared, token);
             Assert.Equal(2, step.Calls);
+            // The unrelated return has already made the head due. Lose that
+            // hint and require the original holder's return to signal again,
+            // even though advancing the due time would change zero rows.
+            Assert.Contains(cancelled.Value, await authority.DiscoverExpiredAsync(100, token));
+            wake.ConsumeResource();
         }
         finally
         {
@@ -669,7 +674,9 @@ public static partial class InstanceOwnerTests
             var timer = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(now);
             wake.Start(timer);
             await Run();
-            wake.ConsumeResource();
+            // Returning a slot with no registered wait must not turn into
+            // an immediate recovery scan of the entire worker partition.
+            Assert.False(wake.ConsumeResource());
             var waiting = await Run();
             var wait = await authority.UpdateAuthorityAsync(waiting.Value,
                 (row, _) => Assert.Single(row.OrdinaryWaits!.Values), token);

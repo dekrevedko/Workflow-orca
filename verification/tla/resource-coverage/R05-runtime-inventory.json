@@ -156,7 +156,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "e00eb44508279d77bedb81d98c0b17faf068fe03c6e4eaea6a55bd14d24a1463"
+      "sha256": "c2889050b4c15f5f97c8f1417f8745e2e29e35b66334b2eaab65dd3b86ad237c"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -404,7 +404,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableInstanceOwner.cs",
-      "sha256": "18925fea37b17fc9bc9b7a04a401e275d190765df668c8d9b73c9541becf4554"
+      "sha256": "c11af780e1c208897b65dedc8a971f025df309cb3dca8331f9264e32cbee918b"
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/InstanceAuthority.cs",
@@ -416,7 +416,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.InMemory/InMemoryWorkflowProvider.Authority.cs",
-      "sha256": "cf47164679862e64f099bac6212129cfec588eab6ddc464049d525e141aa896d"
+      "sha256": "8cad1d74e09bd34741b02c7474de667661200bd67d9dba1358f32beff7f4559c"
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/Migrations/001_initial.sql",
@@ -440,7 +440,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "96134648fd88341c27adaf02dcdd7c8a9c8eb15ac12c445bd4b6481b9918b55b"
+      "sha256": "fd945ac1eba6ad55121dcf363ad800c669818cfa727f83000588143a5d47aca5"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ProtectedEffectProbe.cs",

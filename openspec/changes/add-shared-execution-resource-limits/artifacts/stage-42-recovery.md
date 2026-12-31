@@ -249,3 +249,25 @@ Both providers passed these four additional aborts each. The cumulative
 staged-write counts are 37 for PostgreSQL and 35 for SQL Server. The
 fixtures do not establish sustained fairness under incompatible workers
 or prove every stop, deadline and clock-fault interleaving.
+
+## Empty queues and already-due heads
+
+The first three-host profile reported 9,692 worker discovery queries in
+one 10,000-job run. They returned four rows combined. A regression on
+the original runtime reproduced a scheduler signal after a physical
+return with no registered waiter.
+
+[OrdinaryRelease](../../../../src/OrcaCore.Provider.Abstractions/OrdinaryWaiting.cs)
+carries the outcome of the head lookup through the same transaction
+as the physical receipt. The execution owner reads that outcome only
+after the store returns successfully. The signal is suppressed when
+the provider finds no head on any released resource. An unknown result
+retains the signal. A head that is already due also needs a hint. Only
+counting updated rows would miss that case.
+
+The negative and already-due cases passed on all three stores. A focused
+run passed 35 cases on each relational provider, including lost return
+responses and process exits. The candidate-only three-host diagnostic
+recorded 159 worker discovery queries, 10,000 writes, 37.27 jobs/s and
+108.78 ms p95. Removing these empty scans reduced background work but
+did not by itself demonstrate a passing latency result.

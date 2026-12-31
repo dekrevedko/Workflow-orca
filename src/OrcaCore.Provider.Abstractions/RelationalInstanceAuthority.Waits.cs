@@ -169,18 +169,32 @@ internal sealed partial class RelationalInstanceAuthority
                     ("instance", row.Instance), ("id", id));
                 await remove.ExecuteNonQueryAsync(token).ConfigureAwait(false);
             }
+        var found = false;
         foreach (var request in row.ReleasedResources!.DistinctBy(x => x.Policy.Name).OrderBy(x => x.Policy.Name, StringComparer.Ordinal))
         {
-            if (request.Policy.QueueClasses is not { } classes) continue;
-            // Seek each head. A scan would lock waits of unrelated resources.
+            if (request.Policy.QueueClasses is not { } classes)
+            {
+                found = true;
+                continue;
+            }
+            // The existence check and the update share exactly the same
+            // heads. Even a head that was already due needs a fresh hint.
+            // Counting changed rows would lose that signal.
             await using var wake = Command(connection, transaction, postgres ? $"""
-                update {waits} set due_at=@now where due_at>@now and wait_id in (select wait_id from ({Heads}) h)
+                with heads as materialized ({Heads}), advanced as (
+                    update {waits} set due_at=@now where due_at>@now and wait_id in (select wait_id from heads)
+                    returning wait_id
+                )
+                select exists (select 1 from heads)
                 """ : $"""
                 {Heads}
                 update w set due_at=@now from @heads h
                 inner loop join {waits} w with (forceseek) on w.wait_id=h.wait_id where w.due_at>@now;
+                select cast(case when exists (select 1 from @heads) then 1 else 0 end as bit);
                 """, ("now", row.Floor.ToUniversalTime()), ("key", request.Key), ("classes", classes));
-            await wake.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            var exists = await wake.ExecuteScalarAsync(token).ConfigureAwait(false);
+            found |= exists is not false;
         }
+        row.ReleaseEffect!.NeedsWake = found;
     }
 }

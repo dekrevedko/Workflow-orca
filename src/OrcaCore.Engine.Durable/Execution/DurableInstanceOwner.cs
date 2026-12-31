@@ -270,11 +270,11 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             try
             {
                 var recorded = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-                    (row, now) => (Ok: row.RecordReturn(entry, now), Wake: row.ReleasedResources is not null,
+                    (row, now) => (Ok: row.RecordReturn(entry, now), Wake: row.ReleaseEffect,
                         Overlap: row.Activity.GetValueOrDefault(entry.Id)?.OrdinaryExpired == true),
                     CancellationToken.None).ConfigureAwait(false);
                 if (!recorded.Ok) throw new InvalidOperationException("Physical dispatch identity mismatch.");
-                if (recorded.Wake) runtime.ContinuationWake?.SignalResource();
+                if (recorded.Wake is { NeedsWake: true }) runtime.ContinuationWake?.SignalResource();
                 if (recorded.Overlap) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("possible_overlap");
                 return;
             }

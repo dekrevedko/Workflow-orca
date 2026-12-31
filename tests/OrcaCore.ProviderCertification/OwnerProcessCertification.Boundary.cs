@@ -52,8 +52,8 @@ public static partial class OwnerProcessCertification
                 var prior = row.Activity.Count;
                 var receipt = gate.Dispatch is { } entry ? row.Activity[entry.Id].Returned : null;
                 var value = apply(row, now);
-                resourceReturn = gate.ResourceReturn && value is ValueTuple<bool, bool, bool> receiptResult &&
-                    receiptResult is (true, true, false) && row.ReleasedResources is not null &&
+                resourceReturn = gate.ResourceReturn && value is ValueTuple<bool, OrdinaryRelease?, bool> receiptResult &&
+                    receiptResult is (true, not null, false) && row.ReleasedResources is not null &&
                     row.Activity.Values.Any(a => a.Returned is not null);
                 if (resourceReturn && gate.Is(Cut.BeforeResourceReturn))
                     gate.StopAsync(Cut.BeforeResourceReturn, id).GetAwaiter().GetResult();
@@ -70,10 +70,10 @@ public static partial class OwnerProcessCertification
                     if (returned && gate.Is(Cut.BeforeReceipt))
                         gate.StopAsync(Cut.BeforeReceipt, id).GetAwaiter().GetResult();
                     if (!returned && gate.Is(Cut.LiveRollback) && dropped == 1 &&
-                        value is ValueTuple<bool, bool, bool> replay)
+                        value is ValueTuple<bool, OrdinaryRelease?, bool> replay)
                     {
                         // A repeat acknowledges the original receipt without a new wake or overlap.
-                        Assert.Equal((true, false, false), replay);
+                        Assert.True(replay is (true, null, false));
                         Assert.Equal(receipt, row.Activity[dispatch.Id].Returned);
                         repeat = true;
                     }

@@ -236,7 +236,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "96134648fd88341c27adaf02dcdd7c8a9c8eb15ac12c445bd4b6481b9918b55b"
+      "sha256": "fd945ac1eba6ad55121dcf363ad800c669818cfa727f83000588143a5d47aca5"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",
@@ -284,7 +284,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableInstanceOwner.cs",
-      "sha256": "18925fea37b17fc9bc9b7a04a401e275d190765df668c8d9b73c9541becf4554"
+      "sha256": "c11af780e1c208897b65dedc8a971f025df309cb3dca8331f9264e32cbee918b"
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/ContinuationClaimBudget.cs",
