@@ -163,6 +163,19 @@ try {
             if ($current.Count -ne 754 -or $digest -cne 'd7df19292115a1d52672abb23eb948c15a3448b34c64da50ddbbbc48507b6560') {
                 throw 'Ephemeral discovery differs from the contract inventory plus the execution resource cases.'
             }
+            # Keep all 754 established cases. The publication gate covers three terminal outcomes.
+            foreach ($case in @(
+                'OrcaCore.Engine.Ephemeral.Tests.Execution.ContinuationCommitTests.TerminalOutputCannotPrecedeItsCommittedState(status: Cancelled)'
+                'OrcaCore.Engine.Ephemeral.Tests.Execution.ContinuationCommitTests.TerminalOutputCannotPrecedeItsCommittedState(status: Completed)'
+                'OrcaCore.Engine.Ephemeral.Tests.Execution.ContinuationCommitTests.TerminalOutputCannotPrecedeItsCommittedState(status: Failed)'
+            )) {
+                if (!$unique.Add($case)) { throw "Duplicate terminal publication case '$case'." }
+            }
+            $current = [string[]]$unique
+            $digest = NameDigest $current
+            if ($current.Count -ne 757 -or $digest -cne '4a5dfa1fe9b3335ce7e0e352df48cdd55af15b9b7eec058cabe0a2bedcc3f1a2') {
+                throw 'Ephemeral discovery differs from the resource inventory plus the terminal publication cases.'
+            }
         }
         $required.$name.names = $current
         $record[$name+'NamesSha256'] = $digest
