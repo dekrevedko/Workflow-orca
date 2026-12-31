@@ -548,6 +548,95 @@ public static partial class InstanceOwnerTests
             return at <= await ((IInstanceAuthorityStore)left).UtcNowAsync(token);
         }
 
+        async Task<string> PayloadAsync(Member member)
+        {
+            await using var query = database.CreateCommand();
+            query.CommandText = $"select payload from {prefix}orcacore_instance_authority where instance_id='{member.Id.Value:D}'";
+            return Assert.IsType<string>(await query.ExecuteScalarAsync(token));
+        }
+        async Task<(long Sequence, object Due)> IndexAsync(Guid wait)
+        {
+            await using var query = database.CreateCommand();
+            query.CommandText = $"select queue_seq,due_at from {prefix}orcacore_ordinary_waits where wait_id='{wait:D}'";
+            await using var reader = await query.ExecuteReaderAsync(token);
+            Assert.True(await reader.ReadAsync(token));
+            return (reader.GetInt64(0), reader.GetValue(1));
+        }
+
+        // Exercise two independent registrations on the same owner. Losing
+        // one branch must not wake the successor on the surviving branch.
+        async Task VerifyRetirementAsync(DateTimeOffset instant)
+        {
+            var first = Policy($"branch-{Guid.NewGuid():N}", [""], "");
+            var second = Policy($"rollover-{Guid.NewGuid():N}", [""], "");
+            var holders = new[] { await HoldAsync(first), await HoldAsync(second) };
+            var member = await StartAsync();
+            var waits = new[] { await ParkAsync(member, first), await ParkAsync(member, second) };
+            var followers = new[]
+            {
+                await ParkAsync(await StartAsync(), first), await ParkAsync(await StartAsync(), second)
+            };
+            var retained = await IndexAsync(waits[1]);
+            for (var n = 0; n < 2; n++)
+            {
+                var version = new StreamVersion(member.Version);
+                var payload = await PayloadAsync(member);
+                var wait = await IndexAsync(waits[n]);
+                var follower = await IndexAsync(followers[n]);
+                Assert.False(await DueAsync(followers[n]));
+                WorkflowEvent transition = n == 0
+                    ? new WorkflowStepCompletedEvent
+                    {
+                        InstanceId = member.Id, EventId = EventId.Create(Guid.NewGuid().ToString("N")),
+                        CausationId = CausationId.New(), CommandId = CommandId.New(), OccurredAt = instant,
+                        StepPath = "winning-branch"
+                    }
+                    : new WorkflowContinuedAsNewEvent
+                    {
+                        InstanceId = member.Id, EventId = EventId.Create(Guid.NewGuid().ToString("N")),
+                        CausationId = CausationId.New(), CommandId = CommandId.New(), OccurredAt = instant,
+                        PreviousStreamVersion = version, Generation = 1
+                    };
+                // Even a stale retained list must not carry a wait to a new generation.
+                var batch = new ProviderCommitBatch
+                {
+                    StreamId = new(member.Id), ExpectedVersion = version, Owner = member.Grant,
+                    Events = [transition], WaitIds = [waits[1]],
+                    Checkpoint = new CheckpointWrite(member.Id, new StreamVersion(member.Version + 1),
+                        "application/orcacore-certification", [1]) { ContinueAsNewGeneration = n }
+                };
+                foreach (var (op, target) in new[] { ("delete", waits[n]), ("update", followers[n]) })
+                {
+                    await FailOrdinaryWriteAsync(database, prefix, "ordinary_waits", op, $"wait_id='{target:D}'",
+                        $"abort_retire_{n}_{op}", () => left.AppendAsync(batch, token), token);
+                    Assert.Equal(payload, await PayloadAsync(member));
+                    Assert.Equal(wait, await IndexAsync(waits[n]));
+                    Assert.Equal(follower, await IndexAsync(followers[n]));
+                    Assert.Equal(retained, await IndexAsync(waits[1]));
+                    Assert.Equal(version, (await right.LoadCheckpointAsync(member.Id, token)).Value.StreamVersion);
+                    Assert.Empty(await right.LoadTailAsync(batch.StreamId, version, token));
+                }
+                var result = await right.AppendAsync(batch, token);
+                Assert.True(result.IsSuccess, result.IsSuccess ? null : result.Error.ToString());
+                member.Version++;
+                Assert.True((await left.AppendAsync(batch, token)).IsFailure);
+                Assert.True(await DueAsync(followers[n]));
+                var remaining = await ((IInstanceAuthorityStore)left).UpdateAuthorityAsync(member.Id.Value,
+                    (row, _) => row.OrdinaryWaits, token);
+                if (n == 0)
+                {
+                    Assert.Equal(waits[1], Assert.Single(remaining!).Key);
+                    Assert.Equal(retained, await IndexAsync(waits[1]));
+                    Assert.False(await DueAsync(followers[1]));
+                }
+                else Assert.Null(remaining);
+                await using var removed = database.CreateCommand();
+                removed.CommandText = $"select count(*) from {prefix}orcacore_ordinary_waits where wait_id='{waits[n]:D}'";
+                Assert.Equal(0, Convert.ToInt32(await removed.ExecuteScalarAsync(token), CultureInfo.InvariantCulture));
+            }
+            foreach (var holder in holders) await ReturnAsync(holder);
+        }
+
         // Every abort must leave both the authoritative queue and the due
         // index exactly as they were, including the original FIFO positions.
         async Task VerifyWakeRollbackAsync()
@@ -564,20 +653,6 @@ public static partial class InstanceOwnerTests
                 var second = await StartAsync();
                 var head = await ParkAsync(first, policy);
                 var next = await ParkAsync(second, policy);
-                async Task<string> PayloadAsync(Member member)
-                {
-                    await using var query = database.CreateCommand();
-                    query.CommandText = $"select payload from {prefix}orcacore_instance_authority where instance_id='{member.Id.Value:D}'";
-                    return Assert.IsType<string>(await query.ExecuteScalarAsync(token));
-                }
-                async Task<(long Sequence, object Due)> IndexAsync(Guid wait)
-                {
-                    await using var query = database.CreateCommand();
-                    query.CommandText = $"select queue_seq,due_at from {prefix}orcacore_ordinary_waits where wait_id='{wait:D}'";
-                    await using var reader = await query.ExecuteReaderAsync(token);
-                    Assert.True(await reader.ReadAsync(token));
-                    return (reader.GetInt64(0), reader.GetValue(1));
-                }
                 var before = (await PayloadAsync(owner), await PayloadAsync(first), await PayloadAsync(second));
                 var a = await IndexAsync(head);
                 var b = await IndexAsync(next);
@@ -646,6 +721,7 @@ public static partial class InstanceOwnerTests
                 Assert.True(await DueAsync(next));
                 Assert.Null(await RequestAsync(second, policy, next));
                 await ReturnAsync(second);
+                await VerifyRetirementAsync(instant);
             }
             finally
             {

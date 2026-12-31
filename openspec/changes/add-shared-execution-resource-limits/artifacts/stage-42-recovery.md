@@ -226,3 +226,26 @@ return and the final grant. With these two repair failures the totals
 are 33 for PostgreSQL and 31 for SQL Server. A locked row is a separate
 case from an absent one. The fixture deliberately creates no production
 migration or repair command.
+
+## Losing a branch and replacing a generation
+
+The certification fixture parks two independent occurrences on the same
+workflow. Each has an occupied resource and a separate waiting follower.
+A branch decision keeps the second occurrence. A later generation change
+must discard it even if the supplied retention list still contains that
+wait ID. This exercises the store contract directly using synthetic
+checkpoints.
+
+Abort each transition twice, first on deletion of the retired wait, then
+when marking its successor due. Independent reads must see the old
+checkpoint version, no new events, the original authority payload and
+the same two FIFO positions. Retry the original batch and reject a stale
+replay. After the branch transition, only its follower becomes due. The
+other wait remains unchanged until generation replacement. At the end
+there are no retained waits on the original authority or orphaned rows
+left by the fixture.
+
+Both providers passed these four additional aborts each. The cumulative
+staged-write counts are 37 for PostgreSQL and 35 for SQL Server. The
+fixtures do not establish sustained fairness under incompatible workers
+or prove every stop, deadline and clock-fault interleaving.
