@@ -1,6 +1,6 @@
 # Durable host-local admission and confirmation
 
-This covers tasks 3.2 and 4.4 of the [shared resource change](../tasks.md).
+This covers tasks 3.2, 3.3 and 4.4 of the [shared resource change](../tasks.md).
 The [worker guide](../../../../docs/developers/durable-worker.md) explains how to choose a scope.
 
 ## What survives a restart
@@ -79,3 +79,21 @@ provenance and recovery checks were repeated after adding them.
 
 These are focused correctness checks. Provider performance, endurance,
 rollback and the independent release review have separate acceptance criteria.
+
+## Item, workflow and worker limits
+
+Run `FullyQualifiedName~ParkedItemsRetainDagWindowAndFreePaths|FullyQualifiedName~ParkedVisitsLeaveWorkersForUnrelatedWork`
+in the same three projects. All six cases per store passed. The
+[shared fixture](../../../../tests/OrcaCore.ProviderCertification/ParkedWorkerTests.cs)
+keeps one resource busy. Two DAG children each run a free sibling and
+then retain two separate waiting items. The path ceiling binds in the
+local case and the authored item limit binds in the distributed case.
+Neither the fourth member nor the third child starts early. An unrelated
+workflow returns 42 before the holder releases. All three child sums,
+every member and every constrained step are checked after drain.
+
+The paired worker tests run with manual and hosted continuation selection.
+Six waiters yield their workers while two bodies remain active, so an
+unrelated ninth workflow can enter. The original fully occupied control
+remains in HostedPolicyTests. AtomicOrdinaryDispatch checks rejection of a
+legacy throttle on an already resource-bound step.

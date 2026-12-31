@@ -18,6 +18,32 @@ public sealed class PostgreSqlOwnerProcessTests(PostgreSqlResourceGovernanceCert
     [InlineData(false)]
     [InlineData(true)]
     [Trait("AC", "AC-705")]
+    public async Task ParkedItemsRetainDagWindowAndFreePaths(bool local)
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await using var command = database.DataSource.CreateCommand($"create schema {schema}");
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        await ParkedWorkerCertification.VerifyCompositionAsync(
+            PostgreSqlOwnerProcessWorker.Services(database.ConnectionString, schema), local, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-705")]
+    public async Task LocalParkedVisitsLeaveWorkersForUnrelatedWork(bool hosted)
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await using var command = database.DataSource.CreateCommand($"create schema {schema}");
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        await ParkedWorkerCertification.VerifyAsync(
+            PostgreSqlOwnerProcessWorker.Services(database.ConnectionString, schema), hosted, TestContext.Current.CancellationToken, local: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-705")]
     public async Task Issue126_ParkedVisitsLeaveWorkersForUnrelatedWork(bool hosted)
     {
         var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");

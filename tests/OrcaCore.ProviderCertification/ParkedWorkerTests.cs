@@ -5,6 +5,8 @@ using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Primitives;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Dag;
+using OrcaCore.Dag.Hosting;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Hosting;
@@ -20,6 +22,22 @@ public sealed class ParkedWorkerTests
     [InlineData(false)]
     [InlineData(true)]
     [Trait("AC", "AC-705")]
+    public Task ParkedItemsRetainDagWindowAndFreePaths(bool local) =>
+        ParkedWorkerCertification.VerifyCompositionAsync(new ServiceCollection().AddOrcaCoreInMemoryDurableProvider(),
+            local, TestContext.Current.CancellationToken);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-705")]
+    public Task LocalParkedVisitsLeaveWorkersForUnrelatedWork(bool hosted) =>
+        ParkedWorkerCertification.VerifyAsync(new ServiceCollection().AddOrcaCoreInMemoryDurableProvider(),
+            hosted, TestContext.Current.CancellationToken, local: true);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-705")]
     public Task Issue126_ParkedVisitsLeaveWorkersForUnrelatedWork(bool hosted) =>
         ParkedWorkerCertification.VerifyAsync(new ServiceCollection().AddOrcaCoreInMemoryDurableProvider(), hosted, TestContext.Current.CancellationToken);
 }
@@ -28,7 +46,7 @@ public static class ParkedWorkerCertification
 {
     // Pair with HostedPolicyTests.Issue126_EightInstancesCanAdvanceInOnePumpDespiteSmallerPerInstanceLimit.
     // The same eight workers receive eight resumptions, but only two may hold the orders resource.
-    public static async Task VerifyAsync(IServiceCollection provider, bool hosted, CancellationToken token)
+    public static async Task VerifyAsync(IServiceCollection provider, bool hosted, CancellationToken token, bool local = false)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
         budget.CancelAfter(TimeSpan.FromSeconds(90));
@@ -52,7 +70,8 @@ public static class ParkedWorkerCertification
             {
                 StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },
                 ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("orders"), Pools = [] },
-                ExecutionResources = ExecutionResourceCatalog.Create(c => c.For(orders).Distributed().MaxConcurrent(2))
+                ExecutionResources = ExecutionResourceCatalog.Create(c =>
+                    (local ? c.For(orders).OnThisHost() : c.For(orders).Distributed()).MaxConcurrent(2))
             }).AddWorkflow(limited).AddWorkflow(unrelated);
         }).Build();
         var services = host.Services;
@@ -191,6 +210,120 @@ public static class ParkedWorkerCertification
             finally { await host.StopAsync(token); }
         }
         Assert.Equal(8, pump.AvailableWorkers);
+    }
+
+    public static async Task VerifyCompositionAsync(IServiceCollection provider, bool local, CancellationToken token)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        budget.CancelAfter(TimeSpan.FromMinutes(2));
+        var ct = budget.Token;
+        var orders = ExecutionResourceName.Create("orders-db");
+        var holder = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(n => n).Then<Save>().UsingResource(orders).End(s => s.Value).Build();
+        var side = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(n => n).Then<Notify>().End(s => s.Value).Build();
+        // Exercise both ways of reaching two active items. An item parked on orders still holds its membership.
+        var child = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(n => n)
+            .ForEach<int, int, int>(s => [s.Value, s.Value + 1, s.Value + 2, s.Value + 3],
+                ForEachOptions.Create(4, local ? 3 : 2), item => item.Item, body =>
+                {
+                    body.Then<BeginItem>();
+                    body.If(s => s.Value % 10 == 1, branch => branch.Then<Notify>());
+                    body.If(s => s.Value % 10 != 1, branch => branch.Then<Save>().UsingResource(orders));
+                    body.Return(s => s.Value);
+                })
+            .WhenAll((_, items) => items.Sum(item => item.Result)).End(s => s.Value).Build();
+        var graph = OrcaCore.Dag.Dag.Define<int>(DefinitionId.New(), DefinitionVersion.Initial);
+        var a = graph.Node(DagNodeId.Create("one"), child.Reference).MapInput(_ => 10);
+        var b = graph.Node(DagNodeId.Create("two"), child.Reference).MapInput(_ => 20);
+        var c = graph.Node(DagNodeId.Create("three"), child.Reference).MapInput(_ => 30);
+        var save = new Save();
+        var notify = new Notify();
+        var begin = new BeginItem();
+        using var host = new HostBuilder().ConfigureServices((_, services) =>
+        {
+            foreach (var descriptor in provider) services.Add(descriptor);
+            services.AddSingleton(save);
+            services.AddSingleton(begin);
+            services.AddSingleton(notify);
+            services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+            {
+                StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = local ? 2 : 3, StepThrottles = [] },
+                ResourcePools = new() { PartitionId = ResourceGovernancePartitionId.Create("composition"), Pools = [] },
+                ExecutionResources = ExecutionResourceCatalog.Create(builder =>
+                    (local ? builder.For(orders).OnThisHost() : builder.For(orders).Distributed()).MaxConcurrent(1))
+            }).AddWorkflow(holder).AddWorkflow(child).AddWorkflow(side);
+            services.AddOrcaCoreDag(new DagHostOptions { MaxConcurrentNodes = 2 });
+        }).Build();
+        await host.StartAsync(ct);
+        var registry = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>();
+        var authority = (IInstanceAuthorityStore)host.Services.GetRequiredService<IWorkflowEventStore>();
+        var dag = host.Services.GetRequiredService<IDagDefinitionRegistry>().Register(graph.Build()).GetHandleOrThrow();
+        var blocker = registry.GetRequiredHandle(holder.Reference).StartOrGetAsync(0, StartIdempotencyKey.Create("holder"), ct);
+        try
+        {
+            await save.FirstEntered.Task.WaitAsync(ct);
+            var run = (await dag.StartOrGetAsync(1, StartIdempotencyKey.Create("orders"), ct)).GetHandleOrThrow();
+            while (true)
+            {
+                var snapshot = await run.GetSnapshotAsync(ct);
+                Assert.Equal(DagRunStatus.Running, snapshot.Status);
+                var started = snapshot.Nodes.Where(n => n.ChildInstanceId is not null).ToArray();
+                Assert.InRange(started.Length, 0, 2);
+                var parked = 0;
+                foreach (var node in started)
+                {
+                    Assert.Equal(DagNodeStatus.Running, node.Status);
+                    var waits = await authority.UpdateAuthorityAsync(node.ChildInstanceId!.Value,
+                        (row, _) => row.OrdinaryWaits?.Values.ToArray() ?? [], ct);
+                    Assert.InRange(waits.Length, 0, 2);
+                    Assert.Equal(waits.Length, waits.Select(wait => wait.Id).Distinct().Count());
+                    parked += waits.Length;
+                }
+                if (parked == 4 && Volatile.Read(ref notify.Calls) == 2) break;
+                await Task.Delay(TimeSpan.FromMilliseconds(30), TimeProvider.System, ct);
+            }
+            Assert.Equal([0], save.Calls.ToArray());
+            // The second member completed and admitted a third. Two parked members now
+            // prevent the fourth from starting, and both children keep their DAG slots.
+            Assert.Equal([10, 11, 12, 20, 21, 22], begin.Calls.Order());
+            var independent = (await registry.GetRequiredHandle(side.Reference)
+                .StartOrGetAsync(42, StartIdempotencyKey.Create("other"), ct)).GetHandleOrThrow();
+            Assert.Equal(42, await independent.WaitForOutputAsync(ct));
+            Assert.Equal(3, Volatile.Read(ref notify.Calls));
+            Assert.Equal(1, Volatile.Read(ref save.Active));
+            save.Release.TrySetResult();
+            Assert.Equal(0, await (await blocker).GetHandleOrThrow().WaitForOutputAsync(ct));
+            var terminal = await run.WaitForTerminalAsync(ct);
+            Assert.Equal(DagRunStatus.Succeeded, terminal.Status);
+            Assert.All(terminal.Nodes, n => Assert.Equal(DagNodeStatus.Succeeded, n.Status));
+            foreach (var (node, expected) in new[] { (a, 46), (b, 86), (c, 126) })
+                Assert.Equal(expected, Assert.IsType<DagNodeOutputResult<int>.Available>(
+                    await run.GetOutputAsync(node, ct)).Output);
+            Assert.Equal([0, 10, 12, 13, 20, 22, 23, 30, 32, 33], save.Calls.Order());
+            Assert.Equal([10, 11, 12, 13, 20, 21, 22, 23, 30, 31, 32, 33], begin.Calls.Order());
+            Assert.Equal(4, notify.Calls);
+            Assert.Equal(0, save.Active);
+            foreach (var node in terminal.Nodes)
+                Assert.True(await authority.UpdateAuthorityAsync(node.ChildInstanceId!.Value,
+                    (row, _) => row.Terminal && row.OrdinaryWaits is null, ct));
+        }
+        finally
+        {
+            save.Release.TrySetResult();
+            await host.StopAsync(token);
+        }
+    }
+
+    private sealed class BeginItem : IStep<int>
+    {
+        public readonly ConcurrentQueue<int> Calls = new();
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
+        {
+            Calls.Enqueue(context.State);
+            return ValueTask.FromResult<StepResult>(new StepResult.Completed());
+        }
     }
 
     private sealed class Save : IStep<int>

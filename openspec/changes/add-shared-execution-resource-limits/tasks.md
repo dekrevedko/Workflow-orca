@@ -16,7 +16,7 @@ The [Stage 2.3 checkpoint](artifacts/stage-23-implementation.md) implements the 
 
 - [x] 3.1 Model the grant, wait, return, expiry, admission replay and stop races. Check single-writer authority, no partial grants, conservation, no stale release and eventual progress under stated assumptions.
 - [x] 3.2 Implement host-local accounting and cancellation-safe wake registration for both engines. Test timeouts with uncooperative bodies, local restart, drain and distinct hosts.
-- [ ] 3.3 Cover simultaneous path limits, ForEach membership, DAG children, legacy throttle conflicts, multiple waiters per instance and sibling progress. Verify no capacity wait holds a worker.
+- [x] 3.3 Cover simultaneous path limits, ForEach membership, DAG children, legacy throttle conflicts, multiple waiters per instance and sibling progress. Verify no capacity wait holds a worker.
 
 The [bounded admission model](../../../verification/tla/ordinary-admission/README.md) checks local and distributed decisions, wait publication, exact replay, stop and stale return under explicit progress assumptions. Both configurations passed and all nine negative controls produced counterexamples. The [v1 review](artifacts/stage-31-review.md) maps the remaining work to existing runtime and provider evidence.
 
