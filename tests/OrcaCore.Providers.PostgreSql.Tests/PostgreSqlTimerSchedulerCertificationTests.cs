@@ -79,6 +79,34 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
 
     [Fact]
     [Trait("AC", "AC-704")]
+    public async Task BlockedBudgetAllowsIndependentCatalogAppendCancellationAndRecovery()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var barrier = new InstanceOwnerTests.BudgetBarrier();
+        await using var database = new Npgsql.NpgsqlConnection(container.GetConnectionString());
+        await using var writer = new PostgreSqlWorkflowStore(container.GetConnectionString(),
+            options: new PostgreSqlWorkflowStoreOptions
+            {
+                BeforeCommitAsync = async (_, ct) =>
+                {
+                    // The test owns this database. B starts only after A's first
+                    // write to the budget table, including a missing key.
+                    await using var probe = database.CreateCommand();
+                    probe.CommandText = """
+                        select exists(select 1 from pg_locks
+                          where relation='orcacore_ordinary_budgets'::regclass
+                            and mode='RowExclusiveLock' and granted)
+                        """;
+                    if (await probe.ExecuteScalarAsync(ct) is true) await barrier.ReachAsync();
+                }
+            });
+        await writer.InitializeAsync(token);
+        await InstanceOwnerTests.VerifyOrdinaryIsolationAsync(writer, (IWorkflowEventStore)CreateTimerScheduler(),
+            barrier, token, database);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()
     {
         await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());

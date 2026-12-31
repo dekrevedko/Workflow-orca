@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient.Diagnostics;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.ProviderCertification;
 using OrcaCore.Providers.SqlServer.Internal;
@@ -66,6 +68,58 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     {
         await InstanceOwnerTests.VerifyLocalReplyAsync((IWorkflowEventStore)CreateTimerScheduler(), replyMs,
             TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task BlockedBudgetAllowsIndependentCatalogAppendCancellationAndRecovery()
+    {
+        var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
+        await using var database = new SqlConnection(container.ConnectionString);
+        var barrier = new InstanceOwnerTests.BudgetBarrier();
+        using var observer = new BudgetWriteObserver(schema, barrier);
+        await InstanceOwnerTests.VerifyOrdinaryIsolationAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            peer, barrier, TestContext.Current.CancellationToken, database, $"[{schema}].");
+    }
+
+    private sealed class BudgetWriteObserver : IObserver<DiagnosticListener>,
+        IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private readonly IDisposable all;
+        private readonly string table;
+        private readonly InstanceOwnerTests.BudgetBarrier barrier;
+        private readonly System.Collections.Concurrent.ConcurrentQueue<IDisposable> subscriptions = new();
+
+        internal BudgetWriteObserver(string schema, InstanceOwnerTests.BudgetBarrier barrier)
+        {
+            table = $"[{schema}].orcacore_ordinary_budgets";
+            this.barrier = barrier;
+            all = DiagnosticListener.AllListeners.Subscribe(this);
+        }
+
+        void IObserver<DiagnosticListener>.OnNext(DiagnosticListener listener)
+        {
+            if (listener.Name == "SqlClientDiagnosticListener")
+                subscriptions.Enqueue(listener.Subscribe(this, name => name == SqlClientCommandBefore.Name));
+        }
+
+        void IObserver<KeyValuePair<string, object?>>.OnNext(KeyValuePair<string, object?> value)
+        {
+            if (value.Value is not SqlClientCommandBefore before || before.Command.Transaction is null) return;
+            var sql = before.Command.CommandText;
+            if (sql.StartsWith($"insert into {table}(", StringComparison.Ordinal) ||
+                sql.StartsWith($"update {table} ", StringComparison.Ordinal))
+                barrier.ReachAsync().GetAwaiter().GetResult();
+        }
+
+        public void OnError(Exception error) { }
+        public void OnCompleted() { }
+
+        public void Dispose()
+        {
+            all.Dispose();
+            while (subscriptions.TryDequeue(out var subscription)) subscription.Dispose();
+        }
     }
 
     [Fact]

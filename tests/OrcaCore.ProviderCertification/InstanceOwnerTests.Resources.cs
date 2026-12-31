@@ -17,6 +17,132 @@ namespace OrcaCore.ProviderCertification;
 
 public static partial class InstanceOwnerTests
 {
+    // The observer pauses after key reservation, with the append transaction
+    // still open. No provider command timeout is spent waiting for the test.
+    public sealed class BudgetBarrier
+    {
+        private Func<Task>? onWrite;
+
+        internal void Arm(Func<Task> callback) => Volatile.Write(ref onWrite, callback);
+        public Task ReachAsync() => Interlocked.Exchange(ref onWrite, null)?.Invoke() ?? Task.CompletedTask;
+    }
+
+    public static async Task VerifyOrdinaryIsolationAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
+        BudgetBarrier barrier, CancellationToken token, DbConnection database, string prefix = "")
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        token = timeout.Token;
+        await database.OpenAsync(token);
+        const string partition = "isolation";
+        var blocked = ExecutionResourceName.Create("orders-db");
+        var other = ExecutionResourceName.Create("orders-DB");
+        await using var sql = database.CreateCommand();
+        var step = new OrdinarySave();
+        using var services = new ServiceCollection().AddSingleton(step).BuildServiceProvider();
+        using var hub = new DurableFacadeNotificationHub();
+        (DurableWorkflowRuntime Runtime, DurableCommandProcessor Processor, Func<Task<InstanceId>> Start) Worker(
+            IWorkflowEventStore port, ExecutionResourceName name, bool rate)
+        {
+            var definitions = new DurableDefinitionRegistry(2, services)
+            {
+                Contracts = new DurableContractBindings((IWorkflowContractCatalog)port, []),
+                Partition = partition,
+                ExecutionResources = ExecutionResourceCatalog.Create(c =>
+                {
+                    var limit = c.For(name).Distributed().MaxConcurrent(1);
+                    if (rate) limit.MaxStarts(1, TimeSpan.FromMinutes(1));
+                })
+            };
+            var processor = new DurableCommandProcessor(new DurableCommandRuntime(port, null) { Partition = partition })
+                { Definitions = definitions, DeadlineClock = TimeProvider.System };
+            var runtime = new DurableWorkflowRuntime(processor, definitions, TimeProvider.System,
+                projectionStore: (IWorkflowProjectionStore)port);
+            var registry = new DurableWorkflowDefinitionRegistry(runtime, (IWorkflowProjectionStore)port, port,
+                processor, hub, TimeProvider.System);
+            var job = Workflow.Durable<string>(DefinitionId.New(), DefinitionVersion.Initial)
+                .Init<string>(x => x).Then<OrdinarySave>().UsingResource(name).End().Build();
+            registry.Register(job).GetHandleOrThrow();
+            async Task<InstanceId> Start()
+            {
+                var start = await runtime.StartOrGetAsync<string, string>(Guid.NewGuid().ToString(), job.DefinitionId,
+                    job.DefinitionVersion, "book", token);
+                await runtime.DriveAsync(start.InstanceId, DurableDriveMode.Required, token);
+                return start.InstanceId;
+            }
+            return (runtime, processor, Start);
+        }
+
+        var writer = Worker(store, blocked, false);
+        var authority = (IInstanceAuthorityStore)peer;
+        var clock = ((IFencedTimerScheduler)peer).InstanceAuthorityClock;
+        var saved = clock.TestUtcNow;
+        var now = await authority.UtcNowAsync(token);
+        async Task Complete(InstanceId id)
+        {
+            var row = await authority.UpdateAuthorityAsync(id.Value, (current, _) => current, token);
+            Assert.True(row.Terminal);
+            Assert.Null(row.OrdinaryWaits);
+            Assert.True(Assert.Single(row.Activity.Values).EntryConfirmed);
+        }
+
+        try
+        {
+            clock.TestUtcNow = () => now;
+            for (var phase = 0; phase < 2; phase++)
+            {
+                var staged = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                barrier.Arm(() =>
+                {
+                    staged.TrySetResult();
+                    return release.Task.WaitAsync(token);
+                });
+                var paused = Task.Run(writer.Start, token);
+                InstanceId committed;
+                try
+                {
+                    var winner = await Task.WhenAny(staged.Task, paused).WaitAsync(token);
+                    if (winner == paused) Assert.Fail($"Append {await paused} bypassed the budget barrier.");
+                    Assert.Equal(phase * 3, step.Calls);
+                    var independent = Worker(peer, other, true);
+                    await Complete(await independent.Start());
+                    var cancelled = await independent.Start();
+                    var recovering = await independent.Start();
+                    foreach (var id in new[] { cancelled, recovering })
+                        Assert.Single(await authority.UpdateAuthorityAsync(id.Value,
+                            (row, _) => row.OrdinaryWaits!.Values.ToArray(), token));
+                    Assert.Equal(DurableCommandOutcome.Committed,
+                        (await independent.Processor.ProcessAsync(new CancelWorkflowCommand
+                        {
+                            CommandId = CommandId.New(), InstanceId = cancelled, RequestedAt = now
+                        }, token)).Outcome);
+                    Assert.Null(await authority.UpdateAuthorityAsync(cancelled.Value, (row, _) => row.OrdinaryWaits, token));
+                    now = now.AddMinutes(1);
+                    Assert.Contains(recovering.Value, await ((IWorkerRecoverySelection)peer).DiscoverEligibleAsync(
+                        independent.Runtime.Capabilities!, 10, token));
+                    await independent.Runtime.DriveAsync(recovering, DurableDriveMode.Required, token);
+                    await Complete(recovering);
+                    Assert.Equal(phase * 3 + 2, step.Calls);
+                    Assert.False(paused.IsCompleted);
+                }
+                finally
+                {
+                    release.TrySetResult();
+                    committed = await paused;
+                }
+                await Complete(committed);
+                Assert.Equal((phase + 1) * 3, step.Calls);
+                now = now.AddMinutes(1);
+            }
+            sql.CommandText = $"select count(*) from {prefix}orcacore_ordinary_waits";
+            Assert.Equal(0, Convert.ToInt32(await sql.ExecuteScalarAsync(token)));
+            sql.CommandText = $"select count(*) from {prefix}orcacore_ordinary_budgets";
+            Assert.Equal(2, Convert.ToInt32(await sql.ExecuteScalarAsync(token)));
+        }
+        finally { clock.TestUtcNow = saved; }
+    }
+
     // Fork the actual two-branch provider state to check each retirement cut
     // independently without writing an impossible workflow history to the store.
     private static void VerifyWaitRetirement(InstanceId id, OrdinaryWait[] waits)
