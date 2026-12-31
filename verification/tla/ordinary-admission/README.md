@@ -16,7 +16,7 @@ The model checks single-writer authority, conservation, atomic spending and disp
 
 ## Reproduce
 
-Use PowerShell 7 and Python 3 from the repository root. Pass a fresh output directory outside the checkout. The driver verifies the repository TLC pin, checks both complete state graphs and runs each negative control in a separate copy. A timeout, parse error or counterexample to the wrong property fails verification.
+Use PowerShell 7 and Python 3 from the repository root. Pass a fresh output directory outside the checkout. The driver verifies the repository TLC pin, checks all three complete state graphs and runs each negative control in a separate copy. A timeout, parse error or counterexample to the wrong property fails verification.
 
 ```powershell
 $tools = ./scripts/verification/Initialize-TlaTools.ps1
@@ -41,3 +41,30 @@ With TLC 1.7.4 and Java 21.0.9+10, local admission explored 858 distinct states 
 | Never reconsider parked local requests | Progress |
 
 All nine controls produced the required counterexample. No production code is mutated.
+
+## Delayed Durable host-local confirmation
+
+[LocalConfirmation](LocalConfirmation.tla) checks the [eligibility rule](../../../openspec/changes/add-shared-execution-resource-limits/design.md#durable-host-local-eligibility-can-expire-during-confirmation) for task 4.4. One logical attempt has a fixed deadline at tick 7. A decision sampled at tick 0 permits entry before tick 2. A charge blocks another start for three ticks from observed confirmation. A tick can occur before a reply or between confirmation and entry.
+
+| First confirmation | Entry check | Expected result |
+|---|---|---|
+| Tick 1 | Tick 1 | Enter once and retain one charge. |
+| Tick 1 | Delayed to tick 2 | Skip the body. A replacement can first qualify at tick 4. |
+| Tick 2 | Tick 2 | Skip the body. A replacement can first qualify at tick 5. |
+| Tick 3 | Tick 3 | Skip the body. A replacement can first qualify at tick 6. |
+
+The second dispatch needs a fresh positive policy decision and a free rolling window. A refusal ends the modeled observation. A replay cannot grant entry or move the window. The model stops after two possible dispatches and assumes that the provider eventually replies. The main model covers lost replies and bodies that retain a slot after a stop.
+
+TLC checked 403 distinct states to depth 13. Each of these seven additional controls produced the required counterexample.
+
+| Deliberate fault | Required detection |
+|---|---|
+| Allow entry at the exact expiry boundary | EntrySafety |
+| Refund a committed start when the reply arrives late | Reservation |
+| Extend the window on replay | Window |
+| Ignore a fresh refusal | Window |
+| Bypass the rate limit | Window |
+| Reuse the first policy sample | Window |
+| Drop re-evaluation on expiry | EntrySafety |
+
+Durable host-local registration and provider-level testing remain open.
