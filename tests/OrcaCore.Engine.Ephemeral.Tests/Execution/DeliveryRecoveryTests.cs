@@ -133,7 +133,7 @@ public sealed class DeliveryRecoveryTests
         var runtime = (IWorkflowInstance)instance;
         var before = (State)runtime.CopyState();
         before.Values.Add(99);
-        runtime.PublishState();
+        runtime.PublishState(instance.ToSnapshot());
         instance.State.Values.Add(2);
         var published = (State)runtime.CopyState();
         published.Values.Should().Equal(1);

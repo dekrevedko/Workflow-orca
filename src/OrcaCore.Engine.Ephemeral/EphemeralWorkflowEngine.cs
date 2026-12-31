@@ -1057,7 +1057,7 @@ internal sealed class EphemeralWorkflowEngine : IDisposable
             return snapshot;
         using (ownership)
         {
-            instance.PublishState();
+            instance.PublishState(snapshot);
             IndexSnapshot(snapshot);
             OrcaCoreEphemeralDiagnostics.RefreshStatistics(CurrentSnapshots());
             InstanceCommitted?.Invoke(snapshot.InstanceId);

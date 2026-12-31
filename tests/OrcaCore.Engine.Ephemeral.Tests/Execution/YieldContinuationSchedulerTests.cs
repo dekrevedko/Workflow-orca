@@ -73,7 +73,7 @@ public sealed class YieldContinuationSchedulerTests
 
         public bool HasPublishedState => true;
 
-        public void PublishState()
+        public void PublishState(WorkflowInstanceSnapshot committed)
         {
         }
 
