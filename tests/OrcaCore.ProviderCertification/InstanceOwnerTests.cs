@@ -812,6 +812,8 @@ public static partial class InstanceOwnerTests
             if (database is not null)
             {
                 await VerifyOrdinaryRollbackAsync(left, right, database, prefix, await Prepare(policy), token);
+                await VerifyStagedRollbackAsync(left, right, database, prefix,
+                    await Prepare(policy with { Name = resource + "-aborts", QueueClasses = "00" }), token);
                 var cold = await Prepare(policy with { Name = resource + "-cold" });
                 var disjoint = await Prepare(policy with { Name = resource + "-other" });
                 await VerifyColdBudgetIsolationAsync(left, right, database, prefix, cold, disjoint, token);
@@ -1015,6 +1017,98 @@ public static partial class InstanceOwnerTests
 
     // Both stores have staged a workflow decision when the authority write fails.
     // An actual constraint violation exercises rollback on the provider connection.
+    private static async Task VerifyStagedRollbackAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
+        DbConnection database, string prefix, ProviderCommitBatch original, CancellationToken token)
+    {
+        // Install one AFTER trigger at a time in the isolated certification store.
+        // The exact error proves we reached the intended write on the real path.
+        var postgres = prefix.Length == 0;
+        var instance = original.Owner!.Instance;
+        var request = original.Ordinary!;
+        var identity = $"instance_id='{instance:D}'";
+        var hash = Convert.ToHexString(request.Key);
+        var budget = postgres ? $"resource_key=decode('{hash}','hex')" : $"resource_key=0x{hash}";
+        var steps = new List<(string Table, string Op, string Filter)>
+        {
+            ("ordinary_budgets", "insert", budget),
+            ("stream_heads", "insert", identity),
+            postgres ? ("events", "insert", $"stream_id='{instance:D}'") : ("stream_events", "insert", identity),
+            postgres ? ("checkpoints", "insert", identity) : ("workflow_records", "insert", identity + " and family='checkpoint'"),
+            ("instance_authority", "update", identity)
+        };
+        // PostgreSQL inserts an empty cold row and then updates it. SQL Server
+        // reserves the exact key and only inserts the final cold document.
+        if (postgres) steps.Add(("ordinary_budgets", "update", budget));
+        var name = $"{prefix}fail_write_{instance:N}";
+        async Task ExecuteAsync(string sql, CancellationToken ct)
+        {
+            await using var command = database.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(ct);
+        }
+
+        foreach (var park in new[] { false, true })
+        {
+            var batch = original;
+            if (park)
+            {
+                steps.Add(("ordinary_waits", "insert", identity));
+                batch = original with
+                {
+                    Parking = new OrdinaryParking(request.Dispatch.Id, original.Checkpoint!,
+                        new Dictionary<string, AttemptPosition>(), false,
+                        new(new System.Diagnostics.Stopwatch(), TimeSpan.Zero))
+                };
+            }
+            foreach (var (table, op, filter) in steps)
+            {
+                var target = $"{prefix}orcacore_{table}";
+                var marker = $"injected_{table}_{op}_{(park ? "park" : "grant")}";
+                var create = postgres
+                    ? $"""
+                      create function {name}() returns trigger language plpgsql as $$
+                      begin raise exception '{marker}'; end $$;
+                      create trigger {name} after {op} on {target}
+                      for each row when (new.{filter}) execute function {name}();
+                      """
+                    : $"""
+                      create trigger {name} on {target} after {op} as
+                      begin
+                        set nocount on;
+                        if exists (select 1 from inserted where {filter}) throw 51000,'{marker}',1;
+                      end;
+                      """;
+                await ExecuteAsync(create, token);
+                try
+                {
+                    var error = await Assert.ThrowsAnyAsync<DbException>(() => store.AppendAsync(batch, token));
+                    Assert.Contains(marker, error.Message, StringComparison.Ordinal);
+                }
+                finally
+                {
+                    await ExecuteAsync(postgres
+                        ? $"drop trigger {name} on {target}; drop function {name}();"
+                        : $"drop trigger {name};", CancellationToken.None);
+                }
+
+                // Observe through another provider and independently check the
+                // derived tables before retrying the same dispatch identity.
+                Assert.True(await ((IInstanceAuthorityStore)peer).UpdateAuthorityAsync(instance,
+                    (row, _) => row.Current == original.Owner && row.Activity.Count == 0 &&
+                        row.Attempts is null && row.OrdinaryWaits is null, token), marker);
+                Assert.Empty(await peer.LoadTailAsync(batch.StreamId, StreamVersion.Empty, token));
+                Assert.False((await peer.LoadCheckpointAsync(batch.StreamId.InstanceId, token)).HasValue);
+                await using var check = database.CreateCommand();
+                check.CommandText = $"""
+                    select (select count(*) from {prefix}orcacore_stream_heads where {identity})
+                         + (select count(*) from {prefix}orcacore_ordinary_budgets where {budget})
+                         + (select count(*) from {prefix}orcacore_ordinary_waits where {identity})
+                    """;
+                Assert.Equal(0, Convert.ToInt32(await check.ExecuteScalarAsync(token)));
+            }
+        }
+    }
+
     private static async Task VerifyOrdinaryRollbackAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
         DbConnection database, string prefix, ProviderCommitBatch batch, CancellationToken token)
     {

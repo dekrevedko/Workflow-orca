@@ -29,3 +29,27 @@ The regression passed on InMemory, PostgreSQL and SQL Server. The Durable
 unit run passed 442 tests, and the integration run passed 64 including the
 protected workload and its negative controls. This addresses missed pages
 only. The throughput and endurance gates remain separate.
+
+## Staged write failures
+
+[AtomicOrdinaryDispatch](../../../../tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs)
+installs one isolated AFTER trigger at a time. Each case requires the exact
+provider error marker, removes the trigger and reloads through a second
+provider before reusing the original owner and decision. Both the granted
+and parked versions reach each cut. A zero-duration visit forces parking
+without a timing race.
+
+| Staged write | PostgreSQL | SQL Server |
+|---|---|---|
+| New resource budget | Insert and subsequent update | Final insert after the key reservation |
+| Stream | Event, checkpoint and head | Head, event and checkpoint record |
+| Wait index | Insert on the parked path | Insert on the parked path |
+| Authority | Update | Update |
+| Total injected failures | 13 | 11 |
+
+For all cuts the original owner remained current, with no activity, attempt
+or wait. No event, checkpoint, stream head, new budget or indexed wait
+survived. The original late constraint failure remains a separate test.
+The results cover the cold-key grant and park batches in the certification
+fixture. They do not cover every possible command batch, an existing
+holder expiring during a write, or process death across commit.
