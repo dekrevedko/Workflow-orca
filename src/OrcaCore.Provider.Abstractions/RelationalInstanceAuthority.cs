@@ -190,13 +190,18 @@ internal sealed partial class RelationalInstanceAuthority(
     }
 
     internal async ValueTask SaveAsync(DbConnection connection, DbTransaction transaction, InstanceAuthority row,
-        CancellationToken token)
+        CancellationToken token, (byte[] Key, string Payload)? budget = null)
     {
-        await using var save = Command(connection, transaction,
-            $"update {table} set payload=@payload, recover_at=@wake where instance_id=@id",
-            ("payload", JsonSerializer.Serialize(row, InstanceAuthorityJson.Default.InstanceAuthority)),
-            ("wake", row.NextRecoveryAt?.ToUniversalTime()), ("id", row.Instance));
-        if (await save.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+        var update = $"update {table} set payload=@payload, recover_at=@wake where instance_id=@id";
+        var payload = JsonSerializer.Serialize(row, InstanceAuthorityJson.Default.InstanceAuthority);
+        var due = row.NextRecoveryAt?.ToUniversalTime();
+        await using var save = budget is { } pending
+            ? Command(connection, transaction,
+                $"update {budgets} set payload=@budget where resource_key=@key; " + update,
+                ("key", pending.Key), ("budget", pending.Payload),
+                ("payload", payload), ("wake", due), ("id", row.Instance))
+            : Command(connection, transaction, update, ("payload", payload), ("wake", due), ("id", row.Instance));
+        if (await save.ExecuteNonQueryAsync(token).ConfigureAwait(false) != (budget.HasValue ? 2 : 1))
             throw new InvalidOperationException("Execution authority changed during the transaction.");
         if (row.ReleasedResources is not null)
             await WakeHeadsAsync(connection, transaction, row, token).ConfigureAwait(false);

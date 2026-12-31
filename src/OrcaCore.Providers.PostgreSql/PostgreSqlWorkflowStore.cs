@@ -330,7 +330,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             var (authority, electionTime) = ordinary is null
                 ? await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false)
                 : (ordinary.Owners[batch.StreamId.InstanceId.Value],
-                    await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
+                    ordinary.PostgreSqlElectionTime ?? throw new InvalidDataException("Missing ordinary election time."));
             if (!authority.Allows(batch, electionTime) || !authority.PrepareLocal(ref batch, electionTime) ||
                 ordinary is not null && !ordinary.Prepare(ref batch, electionTime))
             {
@@ -446,8 +446,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     .ConfigureAwait(false);
             authority.Committed(batch);
             if (ordinary is not null)
-                await Authority.SaveOrdinaryAsync(connection, transaction, ordinary, batch, cancellationToken).ConfigureAwait(false);
-            await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
+                await Authority.SaveOrdinaryAndOwnerAsync(connection, transaction, ordinary, batch, cancellationToken).ConfigureAwait(false);
+            else await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             // The post-write crash cut must include every transactional write.
             await options
                 .InvokeBeforeCommitAsync(CreateAppendContext(batch, new StreamVersion(nextVersion)), cancellationToken)

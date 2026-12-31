@@ -81,7 +81,11 @@ internal sealed partial class SqlServerWorkflowStore
                                 .ConfigureAwait(false);
                         authority!.Committed(batch);
                         if (ordinary is not null)
-                            await Authority.SaveOrdinaryAsync(connection, transaction, ordinary, batch, writeToken).ConfigureAwait(false);
+                        {
+                            await Authority.SaveOrdinaryAndOwnerAsync(connection, transaction, ordinary, batch, writeToken)
+                                .ConfigureAwait(false);
+                            return;
+                        }
                     }
                     await Authority.SaveAsync(connection, transaction, authority!, writeToken).ConfigureAwait(false);
                 }).ConfigureAwait(false);

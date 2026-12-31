@@ -53,3 +53,27 @@ the atomic rollback matrix, clock and confirmation schedules, resource
 parking and worker loss. The three unit projects passed 1,657 cases.
 The first distributed campaign and its failure record remain unchanged.
 A pilot does not close the timing gate.
+
+## Election and final writes
+
+The [three-host profile](stage-72-09386a7c.md) still missed the p95
+limit after the first improvement. [Empty-queue detection](stage-42-recovery.md#empty-queues-and-already-due-heads)
+removed unnecessary recovery scans. A separate change removes two
+round trips while holding the PostgreSQL budget lock.
+
+- The provider sends the ordered owner read, optional queue-head read
+  and separate election time statement together. It must receive the
+  expected IDs, store incarnation, queue results and clock in order.
+- The budget and current authority are updated in the same request, in
+  that order. Each predicate is a primary-key equality. Two affected
+  rows are mandatory. Expired witness updates still precede this pair
+  and competing waiters are still notified only after commit.
+- SQL Server writes the budget and owner separately under the existing
+  reservations. Both providers save the owner exactly once.
+
+The three-host diagnostic completed 10,000 writes with p95 105.12 ms.
+The associated targeted runs passed 24 InMemory, 48 PostgreSQL and
+46 SQL Server tests. All 1,657 unit tests passed. The first broad
+integration run passed 431 of 432. The #101 observation failure needs
+its own correction and rerun. Retain the separate timing campaign as
+the verdict on performance.

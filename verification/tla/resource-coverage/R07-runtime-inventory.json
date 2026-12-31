@@ -64,11 +64,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "2f75b4428163ed3827033b4b1cdb4a4046f3b454529fab11aebc0e76679b18bc"
+      "sha256": "a5aff85cee68d3ded9f1a6465452805d5cbbcec667b2cfc8bb568b40d50036c5"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "8ee7c7ae76dfbaca33d3bef0878b9fd7d9342cc1c3898473428a368b54e1c987"
+      "sha256": "ed546898c292e962d1a722dbeebfbd09c237f5ae074eceb31f256825826c4b43"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -308,7 +308,7 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/RelationalInstanceAuthority.cs",
-      "sha256": "351827752724ce65b933274a99e70dd58f1f71e6f6b3a11e986cc4be161f803d"
+      "sha256": "5f1572e73f402a4aa362afa5f7e0fb46f11f651ecf0e6a54e87a4bda94099f67"
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/SqlServerActivation.cs",
@@ -364,7 +364,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.PostgreSql/PostgreSqlWorkflowStore.cs",
-      "sha256": "998e19eebdc1363b0f4ddd96a06e42d63f2ac97ee260d800bc6b210bcf2d9f52"
+      "sha256": "3fa56c7c87be18244e7efa205f75ac132375e2ede0a6b1cdc265bea1d3925874"
     },
     {
       "path": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerResourceGovernanceStore.cs",
@@ -412,7 +412,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "c2889050b4c15f5f97c8f1417f8745e2e29e35b66334b2eaab65dd3b86ad237c"
+      "sha256": "64f9db2cec5576b506d05251f90f278f1ee8d7b09f96f8d7a0458a3ca3127b6e"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
