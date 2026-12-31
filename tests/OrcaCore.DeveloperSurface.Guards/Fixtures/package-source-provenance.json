@@ -40,7 +40,7 @@
     {
       "id": "OrcaCore.Provider.Abstractions",
       "project": "src/OrcaCore.Provider.Abstractions/OrcaCore.Provider.Abstractions.csproj",
-      "sourceSha256": "ed4990acdecbe163b9298d2b0e77362d6e2be2f0c9cc281df572a00dce4ec492"
+      "sourceSha256": "43e4bd375cca56a65d5d2b9622e53c7edd50b43d7b8fcc05038150743e76da85"
     },
     {
       "id": "OrcaCore.Providers.InMemory",

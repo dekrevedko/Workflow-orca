@@ -67,4 +67,4 @@ latter includes both ordinary and non-resource work. There were 7,808
 worker discoveries with only five rows returned. These times include
 blocking and parallel sessions and must not be added to estimate latency.
 The original campaign stopped here. Do not use this build to qualify
-distributed limits. A new runtime needs fresh package measurements.
+distributed limits. The [PostgreSQL changes](stage-72-postgres-locks.md) require fresh package measurements.

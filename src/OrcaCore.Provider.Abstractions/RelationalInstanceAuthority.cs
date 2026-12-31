@@ -54,8 +54,12 @@ internal sealed partial class RelationalInstanceAuthority(
         if (clock.TestUtcNow is { } test) return test();
         await using var command = Command(connection, transaction, "select " + NowSql);
         var value = await command.ExecuteScalarAsync(token).ConfigureAwait(false);
-        return value is DateTime utc ? new DateTimeOffset(utc, TimeSpan.Zero) : ((DateTimeOffset)value!).ToUniversalTime();
+        return ToUtc(value!);
     }
+
+    private static DateTimeOffset ToUtc(object value) => value is DateTime utc
+        ? new DateTimeOffset(utc, TimeSpan.Zero)
+        : ((DateTimeOffset)value).ToUniversalTime();
 
     internal async ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token)
     {
@@ -113,34 +117,51 @@ internal sealed partial class RelationalInstanceAuthority(
     }
 
     internal async ValueTask<(InstanceAuthority Row, DateTimeOffset Now)> LockAsync(
-        DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token, bool requireExisting = false)
+        DbConnection connection, DbTransaction transaction, Guid instance, CancellationToken token)
     {
-        if (!postgres)
+        InstanceAuthority row;
+        bool initialize;
+        DateTimeOffset? lockedAt = null;
+        if (postgres)
+        {
+            // A concurrent inserter can win the unique key. Use a second
+            // READ COMMITTED statement after that conflict resolves, in
+            // the same request. Only our own insert may initialize a row.
+            // Keep time in a third statement. A timestamp in the locking
+            // SELECT could be evaluated before it finishes waiting.
+            await using var command = Command(connection, transaction, $"""
+                insert into {table} (instance_id) values (@id) on conflict do nothing returning 1;
+                select payload, (select incarnation from {store} where protocol=2)
+                from {table} where instance_id=@id for update;
+                select clock_timestamp()
+                """, ("id", instance));
+            await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+            var created = await reader.ReadAsync(token).ConfigureAwait(false);
+            if (!await reader.NextResultAsync(token).ConfigureAwait(false) ||
+                !await reader.ReadAsync(token).ConfigureAwait(false))
+                throw new InvalidOperationException("Missing instance authority.");
+            (row, initialize) = ReadAuthority(reader, instance, created);
+            if (!await reader.NextResultAsync(token).ConfigureAwait(false) ||
+                !await reader.ReadAsync(token).ConfigureAwait(false))
+                throw new InvalidOperationException("Missing provider time after locking instance authority.");
+            if (!initialize && clock.TestUtcNow is null) lockedAt = ToUtc(reader.GetValue(0));
+        }
+        else
         {
             await VerifyStoreAsync(connection, transaction, token).ConfigureAwait(false);
             await SqlServerTransactionLocks.ReserveAsync(connection, transaction, store, "aggregate",
                 instance.ToString("D"), token).ConfigureAwait(false);
-        }
-        // The aggregate reservation covers absence as well as presence. A serializable
-        // range lock here would couple distinct new streams sharing an empty index gap.
-        var claim = postgres
-            ? $"insert into {table} (instance_id) values (@id) on conflict do nothing returning 1"
-            : $"if not exists (select 1 from {table} with (readcommittedlock,forceseek) where instance_id=@id) " +
-              $"begin insert into {table} (instance_id) values (@id); select 1; end";
-        var created = false;
-        if (!requireExisting)
-        {
-            await using var insert = Command(connection, transaction, claim, ("id", instance));
-            created = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) is 1;
-        }
-        var source = postgres ? table : table + " with (updlock,holdlock,forceseek)";
-        var sql = $"select payload, (select incarnation from {store} where protocol=2) from {source} where instance_id=@id" +
-                  (postgres ? " for update" : "");
-        InstanceAuthority row;
-        bool initialize;
-        await using (var read = Command(connection, transaction, sql, ("id", instance)))
-        await using (var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false))
-        {
+            // The aggregate reservation covers absence as well as presence.
+            // Avoid a serializable range lock across unrelated streams.
+            var claim = $"if not exists (select 1 from {table} with (readcommittedlock,forceseek) where instance_id=@id) " +
+                $"begin insert into {table} (instance_id) values (@id); select 1; end";
+            bool created;
+            await using (var insert = Command(connection, transaction, claim, ("id", instance)))
+                created = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) is 1;
+            var sql = $"select payload, (select incarnation from {store} where protocol=2) " +
+                $"from {table} with (updlock,holdlock,forceseek) where instance_id=@id";
+            await using var read = Command(connection, transaction, sql, ("id", instance));
+            await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
             if (!await reader.ReadAsync(token).ConfigureAwait(false))
                 throw new InvalidOperationException("Missing instance authority.");
             (row, initialize) = ReadAuthority(reader, instance, created);
@@ -148,7 +169,7 @@ internal sealed partial class RelationalInstanceAuthority(
         // Even a rejected cold governance proposal can commit the lock row
         // without validating its fence. Keep this inert epoch-zero row restorable.
         if (initialize) await SaveAsync(connection, transaction, row, token).ConfigureAwait(false);
-        return (row, await TimeAsync(connection, transaction, token).ConfigureAwait(false));
+        return (row, lockedAt ?? await TimeAsync(connection, transaction, token).ConfigureAwait(false));
     }
 
     private (InstanceAuthority Row, bool Initialize) ReadAuthority(DbDataReader reader, Guid instance, bool created)

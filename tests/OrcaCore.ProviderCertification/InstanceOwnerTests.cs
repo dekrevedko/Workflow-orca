@@ -823,7 +823,19 @@ public static partial class InstanceOwnerTests
                 now = now.AddSeconds(30);
                 var successor = await Prepare(hot);
                 await VerifyStagedRollbackAsync(left, right, database, prefix, successor, token, incumbent);
-                Assert.True((await right.AppendAsync(successor, token)).IsSuccess);
+                // The election samples time once after locking both owners.
+                // An independent sample per witness would cost one extra
+                // round trip per holder under the shared budget lock.
+                var clockSource = ((IFencedTimerScheduler)right).InstanceAuthorityClock;
+                var originalClock = clockSource.TestUtcNow;
+                var samples = 0;
+                try
+                {
+                    clockSource.TestUtcNow = () => { Interlocked.Increment(ref samples); return now; };
+                    Assert.True((await right.AppendAsync(successor, token)).IsSuccess);
+                }
+                finally { clockSource.TestUtcNow = originalClock; }
+                if (prefix.Length == 0) Assert.Equal(1, samples);
                 Assert.True(await authority.UpdateAuthorityAsync(incumbent.Grant.Instance,
                     (row, _) => row.Activity[incumbent.Id] is { OrdinaryExpired: true, Residual: true }, token));
                 await Return(successor);
@@ -1430,6 +1442,48 @@ public static partial class InstanceOwnerTests
         Assert.Null(final.Current);
         Assert.NotNull(final.Activity[dispatch.Id].Returned);
         Assert.Equal(0, warnings);
+    }
+
+    public static async Task VerifyPostgreSqlClockAfterRowLockAsync(IWorkflowEventStore store,
+        DbConnection blocker, CancellationToken token)
+    {
+        var peer = (IInstanceAuthorityStore)store;
+        var instance = Guid.NewGuid();
+        await peer.UpdateAuthorityAsync(instance, (_, time) => time, token);
+        await blocker.OpenAsync(token);
+        await using var transaction = await blocker.BeginTransactionAsync(token);
+        await using var hold = blocker.CreateCommand();
+        hold.Transaction = transaction;
+        hold.CommandText = $"select instance_id from orcacore_instance_authority where instance_id='{instance:D}' for update";
+        Assert.Equal(instance, await hold.ExecuteScalarAsync(token));
+
+        // Observe the actual block. A clock_timestamp() evaluated as part
+        // of the locking SELECT would already have returned the old time.
+        var reading = peer.UpdateAuthorityAsync(instance, (_, time) => time, token).AsTask();
+        await using var barrier = blocker.CreateCommand();
+        barrier.Transaction = transaction;
+        barrier.CommandText = """
+            select clock_timestamp() where exists (
+                select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid)))
+            """;
+        DateTime observed;
+        while (true)
+        {
+            if (await barrier.ExecuteScalarAsync(token) is DateTime at)
+            {
+                observed = at;
+                break;
+            }
+            if (reading.IsCompleted)
+            {
+                await reading;
+                Assert.Fail("The authority read bypassed the held row.");
+            }
+            await Task.Yield();
+        }
+        await transaction.RollbackAsync(token);
+        Assert.True(await reading >= new DateTimeOffset(observed, TimeSpan.Zero),
+            "The authority time predates the observed PostgreSQL lock wait.");
     }
 
     public static async Task VerifyBlockedRenewalAsync(IWorkflowEventStore holder,

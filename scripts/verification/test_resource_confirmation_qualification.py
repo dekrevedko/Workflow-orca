@@ -7,9 +7,9 @@ from pathlib import Path
 import argparse, hashlib, json, os, re, subprocess, xml.etree.ElementTree as ET
 from test_resource_settlement_qualification import ROOT, NS, sha, git, native, assert_trx, assert_compile
 
-RUNTIME_SHA = '5dd253277c3bbb7ca5dc87804561c10c3d73aa591989f7ab573dee14febdb057'
+RUNTIME_SHA = '48acea2e3d8cb93ab89983a9f5036853e807fc14340f68ffedadd138797d6603'
 MODEL_SHA = '15f68f59d1bcaa22adcefbe3b226a810012facf14ef2abdef02a603e8ced6967'
-CONTROL_SHA = '07eedb5917c6e3d3de26ab380bd0f56e0f96218324599f9093d7e688646614c3'
+CONTROL_SHA = '27ab6c3edb639eced054bdec1635d61ed64b32596e2421d506a339f0c5a815de'
 
 
 def process_proofs(directory, project, trx):

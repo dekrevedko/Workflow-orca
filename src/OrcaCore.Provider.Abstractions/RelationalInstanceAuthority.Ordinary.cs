@@ -42,19 +42,17 @@ internal sealed partial class RelationalInstanceAuthority
     {
         var key = request.Key;
         var empty = OrdinaryBudget.Empty(request);
-        if (postgres)
-        {
-            await using var insert = Command(connection, transaction,
-                $"insert into {budgets}(resource_key,payload) values (@key,@payload) on conflict do nothing",
-                ("key", key), ("payload", JsonSerializer.Serialize(empty, OrdinaryJson.Default.OrdinaryBudget)));
-            await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
-        }
-        else ArgumentNullException.ThrowIfNull(reservedOwners);
-
-        var sql = postgres
-            ? $"select payload from {budgets} where resource_key=@key for update"
-            : $"select payload from {budgets} with (updlock,readcommittedlock,forceseek) where resource_key=@key";
-        await using var read = Command(connection, transaction, sql, ("key", key));
+        if (!postgres) ArgumentNullException.ThrowIfNull(reservedOwners);
+        // Separate statements preserve READ COMMITTED visibility after a
+        // concurrent cold insert. Send both in one PostgreSQL request.
+        await using var read = postgres
+            ? Command(connection, transaction, $"""
+                insert into {budgets}(resource_key,payload) values (@key,@payload) on conflict do nothing;
+                select payload from {budgets} where resource_key=@key for update
+                """, ("key", key), ("payload", JsonSerializer.Serialize(empty, OrdinaryJson.Default.OrdinaryBudget)))
+            : Command(connection, transaction,
+                $"select payload from {budgets} with (updlock,readcommittedlock,forceseek) where resource_key=@key",
+                ("key", key));
         var raw = await read.ExecuteScalarAsync(token).ConfigureAwait(false);
         if (postgres && raw is null) throw new InvalidDataException("Ordinary budget disappeared.");
         var budget = raw is null ? empty : DecodeBudget((string)raw);
@@ -63,15 +61,42 @@ internal sealed partial class RelationalInstanceAuthority
         Dictionary<Guid, InstanceAuthority> owners = [];
         if (postgres)
         {
-            foreach (var id in ids)
-            {
-                var (row, _) = await LockAsync(connection, transaction, id, token, requireExisting: true).ConfigureAwait(false);
-                owners.Add(id, row);
-            }
+            var heads = await ReadPostgreSqlOwnersAsync(connection, transaction, ids, owners, request, token).ConfigureAwait(false);
+            return new(budget, owners, false, key, heads);
         }
-        else await ReadReservedOwnersAsync(connection, transaction, ids, owners, token).ConfigureAwait(false);
+        await ReadReservedOwnersAsync(connection, transaction, ids, owners, token).ConfigureAwait(false);
         return new(budget, owners, raw is null, key,
-            await ReadHeadsAsync(connection, transaction, request, token).ConfigureAwait(false));
+            await ReadSqlServerHeadsAsync(connection, transaction, request, token).ConfigureAwait(false));
+    }
+
+    // Lock in the same sorted GUID order as the existing one-row path.
+    // No witness is initialized on this path. Take the election time only
+    // once, after the last owner and the separate queue-head statement.
+    private async Task<List<OrdinaryHead>> ReadPostgreSqlOwnersAsync(DbConnection connection, DbTransaction transaction,
+        Guid[] ids, Dictionary<Guid, InstanceAuthority> owners, OrdinaryAdmission request, CancellationToken token)
+    {
+        var classes = request.Policy.QueueClasses;
+        var sql = $"""
+            select a.payload,(select incarnation from {store} where protocol=2),a.instance_id
+            from unnest(@ids) with ordinality as i(id,position)
+            join {table} a on a.instance_id=i.id
+            order by i.position for update of a
+            """;
+        await using var command = classes is null
+            ? Command(connection, transaction, sql, ("ids", ids))
+            : Command(connection, transaction, sql + "; " + Heads,
+                ("ids", ids), ("key", request.Key), ("classes", classes));
+        await using var reader = await command.ExecuteReaderAsync(token).ConfigureAwait(false);
+        foreach (var id in ids)
+        {
+            if (!await reader.ReadAsync(token).ConfigureAwait(false) || reader.GetGuid(2) != id)
+                throw new InvalidOperationException("Missing instance authority.");
+            owners.Add(id, ReadAuthority(reader, id, created: false).Row);
+        }
+        if (classes is null) return [];
+        if (!await reader.NextResultAsync(token).ConfigureAwait(false))
+            throw new InvalidDataException("Missing ordinary queue heads.");
+        return await ReadHeadsAsync(reader, token).ConfigureAwait(false);
     }
 
     // SQL Server's append transaction already pinned the store and reserved

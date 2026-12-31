@@ -171,6 +171,8 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
     {
         await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
         await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await using (var blocker = new Npgsql.NpgsqlConnection(container.GetConnectionString()))
+            await InstanceOwnerTests.VerifyPostgreSqlClockAfterRowLockAsync(peer, blocker, TestContext.Current.CancellationToken);
         await InstanceOwnerTests.VerifyBlockedRenewalAsync((IWorkflowEventStore)CreateTimerScheduler(),
             peer, TestContext.Current.CancellationToken);
     }

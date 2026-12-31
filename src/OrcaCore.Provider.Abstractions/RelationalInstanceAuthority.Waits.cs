@@ -29,18 +29,23 @@ internal sealed partial class RelationalInstanceAuthority
             ) head;
         """;
 
-    private async Task<List<OrdinaryHead>> ReadHeadsAsync(DbConnection connection, DbTransaction transaction,
+    private async Task<List<OrdinaryHead>> ReadSqlServerHeadsAsync(DbConnection connection, DbTransaction transaction,
         OrdinaryAdmission request, CancellationToken token)
     {
         if (request.Policy.QueueClasses is not { } classes) return [];
         // A head removed between the SQL Server reads still counts as a predecessor.
         // Its class may hold a later wait that this candidate must not overtake.
-        await using var query = Command(connection, transaction, postgres ? Heads : $"""
+        await using var query = Command(connection, transaction, $"""
             {Heads}
             select h.wait_id,h.queue_seq,h.class_key,w.class_limit from @heads h
             left join {waits} w on w.wait_id=h.wait_id
             """, ("key", request.Key), ("classes", classes));
         await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
+        return await ReadHeadsAsync(reader, token).ConfigureAwait(false);
+    }
+
+    private static async Task<List<OrdinaryHead>> ReadHeadsAsync(DbDataReader reader, CancellationToken token)
+    {
         List<OrdinaryHead> heads = [];
         while (await reader.ReadAsync(token).ConfigureAwait(false))
             heads.Add(new(reader.GetGuid(0), reader.GetInt64(1), (byte[])reader[2],
