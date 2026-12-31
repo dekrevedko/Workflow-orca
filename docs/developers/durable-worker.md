@@ -57,6 +57,10 @@ static class DurableRegistration
 
 ### Share an orders database across workers
 
+For running examples, migration and custom allocation, see
+[execution resource limits](execution-resources.md). For an existing incident
+use the [operator runbook](execution-resource-operations.md).
+
 Use the same resource name and partition on every worker connected to the same
 workflow store. After registering PostgreSQL or the experimental SQL Server
 provider, configure the budget once. This example allows four active step

@@ -45,10 +45,10 @@ The [Stage 2.6 host and recovery record](artifacts/stage-26-host.md) adds mixed 
 
 ## 6. Documentation and runnable examples
 
-- [ ] 6.1 Publish an app guide for A and B, policy selection, splitting long steps and migration. Publish an operator runbook for clock faults, partitions, hung steps, incompatible workers and recovery.
+- [x] 6.1 Publish an app guide for A and B, policy selection, splitting long steps and migration. Publish an operator runbook for clock faults, partitions, hung steps, incompatible workers and recovery.
 - [ ] 6.2 Ship the host-local orders and distributed bank examples with executable assertions, two different named step types and a replacement-host script.
-- [ ] 6.3 Ship total-rate, per-lane, combined and slow-class examples with virtual-time tests plus a real-time smoke run. Show separate resource keys as a contrast to a sublimit.
-- [ ] 6.4 Ship the advanced allocation and protected render examples. Document provider-independent extension constraints, effect evidence and when to retain AcquireResources. Run every example against the packaged API.
+- [x] 6.3 Ship total-rate, per-lane, combined and slow-class examples with virtual-time tests plus a real-time smoke run. Show separate resource keys as a contrast to a sublimit.
+- [x] 6.4 Ship the advanced allocation and protected render examples. Document provider-independent extension constraints, effect evidence and when to retain AcquireResources. Run every example against the packaged API.
 
 ## 7. Qualification and release
 

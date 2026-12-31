@@ -9,6 +9,7 @@ and therefore participates in the normal build.
 | [OrcaCore.Examples](OrcaCore.Examples/README.md) | Typed ephemeral, structured execution and DAG examples. Use `--structured` or `--dag` for the additional routes. | `dotnet run --project samples\OrcaCore.Examples\OrcaCore.Examples.csproj` |
 | [Real-world workflows](../docs/developers/real-world.md) | Run all 24 workflows or append a name from `--list`. | `dotnet run --project samples/OrcaCore.Examples -- --real-world` |
 | [PostgreSQL jobs](OrcaCore.Examples/PostgreSql/README.md) | Choose one of 12 business transactions and batches. | `dotnet run --project samples/OrcaCore.Examples -- --postgres` |
+| [Shared execution limits](../eng/qualification/ExecutionResources/README.md) | Limit 10,000 orders, replace a bank worker and verify a render licence. | Build the five standalone consumers from a local feed. |
 | [Protected bank postings](OrcaCore.Examples/PostgreSql/README.md#run-protected-bank-postings) | Reconcile 64 transfers on three workers with eight verified SQL rollbacks. | `dotnet run --project samples/OrcaCore.Examples -- --protected-bank` |
 | [Kubernetes companion](OrcaCore.KubernetesCompanion/README.md) | Submit a Job and correlate its completion report. | [Environment and runner](../eng/qualification/KubernetesCompanion/README.md) |
 | `OrcaCore.SampleHost` | Minimal durable engine setup using the process-local development provider. | `dotnet run --project samples\OrcaCore.SampleHost\OrcaCore.SampleHost.csproj -- --environment Development` |
