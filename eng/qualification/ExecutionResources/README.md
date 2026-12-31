@@ -131,3 +131,36 @@ deployment and never use an exception or missing record as proof.
 
 For the historical invoice regression use the
 [replay instructions](../../../openspec/changes/add-shared-execution-resource-limits/artifacts/stage-71-controls.md).
+
+## [Comparison](Comparison/Program.cs) measures package overhead
+
+[compare_packages.py](compare_packages.py) builds the same one-write workflow from
+two external feeds. Use the reviewed control at `b158355e` and the exact
+candidate under review. Record both source revisions alongside the package
+maps. Use an idle machine for the measurements.
+
+```powershell
+$runner = "eng/qualification/ExecutionResources/compare_packages.py"
+python -B $runner $control $candidate "$work/check-pg" --provider pg --profile unbound --smoke
+python -B $runner $control $candidate "$work/check-sql" --provider sql --profile distributed-3 --smoke
+```
+
+The smoke flag runs eight workflows on each side with no timing verdict.
+Without it, each invocation creates twelve clean databases in sequence,
+a warm-up pair followed by five alternating pairs of 10,000 jobs. Run each
+provider with `unbound`, `local`, `distributed` and `distributed-3` in separate
+fresh output directories. The last profile uses three hosts. Unbound submits
+eight jobs at once. Each bound comparison externally paces both arms to
+four jobs. Timing starts at the committed start command's activity stop
+and ends when the caller observes the correct output. Total throughput
+includes submission. A duplicate body or a missing start observation fails
+the run. The shuffled seed, fixed workflow ID and job names match in each pair.
+
+Inspect the raw timestamps, host settings, database versions, package hashes,
+logs and statement data before interpreting the paired ratios. PostgreSQL
+uses pg_stat_statements. SQL Server counts ad hoc and stored procedure
+statements with Extended Events. Each database must count exactly one receipt
+insert per job. The resource-table counter includes background discovery.
+It cannot by itself attribute an extra command to a particular step or prove
+the absence of periodic renewal writes. Compare timings within one provider.
+A timing pass alone does not qualify a provider for release.
