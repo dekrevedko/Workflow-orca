@@ -15,6 +15,7 @@ digests of the retained raw timing and statement files.
 |---|---:|---:|---:|---:|---|---|
 | [PostgreSQL unbound confirmation](stage-72-pg-unbound-confirmation.json) | 1 | 8 | 0.9626 | 1.0530 | ≥0.95 and ≤1.10 | Pass |
 | [PostgreSQL host-local](stage-72-pg-local.json) | 1 | 4 | 1.0246 | 1.0732 | ≥0.85 and ≤1.25 | Pass |
+| [PostgreSQL distributed](stage-72-pg-distributed.json) | 1 | 4 | 0.8249 | 1.4582 | ≥0.85 and ≤1.25 | **Fail** |
 
 ## Unbound confirmation
 
@@ -50,3 +51,20 @@ delivery drain from these uncontended output measurements. The
 
 Timing alone cannot satisfy the [full qualification
 plan](qualification.md). SQL Server remains experimental.
+
+## Distributed four-slot failure
+
+The candidate missed both budgets in every pair. Median throughput was
+32.18 jobs/s versus 39.08 on control. Median p95 was 119.41 ms versus
+81.82 ms. All 10,000 writes reconciled in every arm. Median peak body
+concurrency was only two versus four on control. The maximum in-flight
+population was four, including jobs preparing a dispatch or committing
+a result.
+
+In candidate pair three, PostgreSQL attributed 79.57 aggregate seconds
+to 10,000 budget row locks and 146.96 seconds to authority reads. The
+latter includes both ordinary and non-resource work. There were 7,808
+worker discoveries with only five rows returned. These times include
+blocking and parallel sessions and must not be added to estimate latency.
+The original campaign stopped here. Do not use this build to qualify
+distributed limits. A new runtime needs fresh package measurements.
