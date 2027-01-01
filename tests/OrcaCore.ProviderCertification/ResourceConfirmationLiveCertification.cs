@@ -24,7 +24,10 @@ public static partial class ResourceSettlementCertification
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
         await using var f = new Fixture(services, deadline.Token, Case.FailedOutcomeQuarantinesBeforeMerge, TimeSpan.FromHours(2), withDeadline: withDeadline);
         await f.InitializeAsync(providerType);
-        var actor = f.Actor(); var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Exercise a deterministic pre-entry handoff in the receipt-mismatch case.
+        var forceYield = !advanceParent && !withDeadline;
+        var actor = f.Actor(singleCommand: forceYield);
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); f.Finally.Add(() => resume.TrySetResult());
         actor.After = async (cut, ct) =>
         {
@@ -33,7 +36,24 @@ public static partial class ResourceSettlementCertification
             if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult())
                 await resume.Task.WaitAsync(ct);
         };
+        async Task ReachQuarantineAsync(Task firstVisit)
+        {
+            await firstVisit;
+            if (forceYield) Assert.False(f.FirstEntered.Task.IsCompleted);
+            if (failed.Task.IsCompleted) return;
+            // The submission turn can end before even the first lease fact.
+            // Only a committed, still pending continuation permits another visit.
+            var instance = actor.Cuts.Last().Batch.StreamId.InstanceId;
+            await ProtectedLeaseVisits.DriveAsync(actor.Runtime, instance, f.OutboxStore,
+                () => actor.Cuts.Last().Batch, f.Ct, afterYield: true);
+        }
+
         var running = StartOwnerAsync(f, actor, toCompletion: advanceParent);
+        if (!advanceParent)
+        {
+            running = ReachQuarantineAsync(running);
+            f.Tasks.Add(running);
+        }
         try
         {
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R06.LiveChildPhysicalEntry");
