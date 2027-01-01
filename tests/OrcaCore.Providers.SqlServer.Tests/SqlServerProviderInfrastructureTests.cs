@@ -1,6 +1,8 @@
 using OrcaCore.Abstractions.Durable.Dag;
 using OrcaCore.Abstractions.Providers.Dag;
 using System.Data;
+using System.Diagnostics;
+using Microsoft.Data.SqlClient.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -142,7 +144,11 @@ public sealed class SqlServerProviderInfrastructureTests(SqlServerContainerFixtu
         var schema = SqlServerContainerFixture.CreateSchemaName();
         var store = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
         var streamId = new WorkflowStreamId(InstanceId.Parse(Guid.CreateVersion7().ToString()));
-        _ = await store.AppendAsync(Batch(streamId), TestContext.Current.CancellationToken);
+        var token = TestContext.Current.CancellationToken;
+        Assert.True((await store.AppendAsync(Batch(streamId) with
+        {
+            OutboxRecords = [new(OutboxRecordId.New(), "status", [1, 2, 3])]
+        }, token)).IsSuccess);
         var revisionBefore = await ReadStateRevisionAsync(schema);
 
         _ = await store.LoadTailAsync(
@@ -156,6 +162,53 @@ public sealed class SqlServerProviderInfrastructureTests(SqlServerContainerFixtu
             "read-only provider ports must not create a storage mutation or a competing-writer conflict");
         statistics.ProviderName.Should().Be(
             OrcaCore.Abstractions.Diagnostics.OrcaCoreDiagnostics.SqlServerProviderName);
+        Assert.Equal(1, statistics.Pressure.StreamEventCount);
+
+        // A metadata mismatch fails only on decoding. The read-only snapshot
+        // must already have committed and released its exclusive admission lock.
+        await using var connection = new SqlConnection(container.ConnectionString);
+        await connection.OpenAsync(token);
+        await using var drift = connection.CreateCommand();
+        drift.CommandText = $"update [{schema}].orcacore_workflow_records set writer_key='drift' where family='outbox'";
+        Assert.Equal(1, await drift.ExecuteNonQueryAsync(token));
+        using var commits = new StatisticsCommitObserver(schema);
+        using var subscription = commits.Subscribe();
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => store.GetOperatorStatisticsAsync(token));
+        Assert.Contains("metadata disagrees", error.Message, StringComparison.Ordinal);
+        Assert.True(commits.Committed);
+    }
+
+    private sealed class StatisticsCommitObserver(string schema)
+        : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<IDisposable> subscriptions = new();
+        private SqlConnection? observed;
+        internal bool Committed { get; private set; }
+
+        internal IDisposable Subscribe() => DiagnosticListener.AllListeners.Subscribe(this);
+
+        public void OnNext(DiagnosticListener listener)
+        {
+            if (listener.Name == "SqlClientDiagnosticListener")
+                subscriptions.Enqueue(listener.Subscribe(this,
+                    name => name is SqlClientCommandBefore.Name or SqlClientTransactionCommitAfter.Name));
+        }
+
+        public void OnNext(KeyValuePair<string, object?> value)
+        {
+            if (value.Value is SqlClientCommandBefore before &&
+                before.Command.CommandText.Contains($"[{schema}].orcacore_stream_heads", StringComparison.Ordinal))
+                observed = before.Command.Connection;
+            if (value.Value is SqlClientTransactionCommitAfter after &&
+                observed is not null && ReferenceEquals(after.Connection, observed)) Committed = true;
+        }
+
+        public void OnError(Exception error) { }
+        public void OnCompleted() { }
+        public void Dispose()
+        {
+            while (subscriptions.TryDequeue(out var item)) item.Dispose();
+        }
     }
 
     [Fact]

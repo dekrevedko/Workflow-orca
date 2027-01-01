@@ -44,6 +44,18 @@ internal sealed partial class SqlServerWorkflowRecords(SqlConnection connection,
         return engine;
     }
 
+    // Hand off only materialized values. No reader, transaction or connection
+    // escapes the statistics snapshot's exclusive store reservation.
+    internal sealed record StatisticsRows(WorkflowRecord[] Rows, IReadOnlyList<WorkflowStreamState> Streams,
+        IReadOnlyDictionary<Guid, long> Heads)
+    {
+        internal SqlServerWorkflowStateEngine Open(TimeProvider time) =>
+            new(Decode(Rows, 0, new OrderedKeys(), Streams), time) { Versions = Heads };
+    }
+
+    internal StatisticsRows DetachStatistics() =>
+        new(original.Values.Select(v => v.Record).ToArray(), streams, heads);
+
     internal async Task LoadCounterAsync(CancellationToken token)
     {
         await using var command = Command($"select high_water from {prefix}orcacore_acceptance where singleton=1");

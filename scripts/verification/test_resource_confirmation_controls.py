@@ -6,7 +6,7 @@ from pathlib import Path
 import argparse, json, subprocess
 from test_resource_settlement_controls import ROOT, sha, replace_once, run
 
-RUNTIME_SHA = 'cea3e9a4b2d05e4d5959cb99b2fb6cb165120ed3c92dbc7f35555a65a7adbf54'
+RUNTIME_SHA = 'bdc41a9d7aa2e8037838cf70d8bdf2f1c4e2ce70117548b273bfd929e87402cd'
 RECOVERY = 'src/OrcaCore.Engine.Durable/Driver/DurableResourceLeaseRecovery.cs'
 AUTHORITY = 'src/OrcaCore.Engine.Durable/Driver/DurableLeaseGrantAuthority.cs'
 LIVE = 'src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseReconciliation.cs'

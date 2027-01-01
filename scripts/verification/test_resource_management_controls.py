@@ -11,7 +11,7 @@ from test_resource_management_qualification import check_inventory, RUNTIME_SHA
 
 # Frozen after the combined implementation review; draft data is not qualification.
 INVENTORY_SHA = 'cc16357ea497247d685eed9b9ecadc40d0b02269ee1a3e0f57485e6e0aa8fea6'
-QUALIFIER_SHA = 'c48306076bec50ce4544749e1fa66c2c81abe417b8b41475d92776cd46099b93'
+QUALIFIER_SHA = 'ee63aeeaaabf400bdd8e1c68593248e8828c428b31f790b4ee9a3d2d4538eae1'
 
 
 def sha(path):

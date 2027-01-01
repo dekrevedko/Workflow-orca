@@ -1339,7 +1339,8 @@ internal sealed partial class SqlServerWorkflowStateEngine :
         ReadStatisticsAsync(null, cancellationToken);
 
     internal Task<WorkflowOperatorStatistics> ReadStatisticsAsync(
-        WorkflowOperatorStatisticsRequest? observation, CancellationToken cancellationToken)
+        WorkflowOperatorStatisticsRequest? observation, CancellationToken cancellationToken,
+        WorkflowOperationalPressure? dag = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -1366,13 +1367,14 @@ internal sealed partial class SqlServerWorkflowStateEngine :
                     group.Key.Status,
                     group.LongCount()))
                 .ToArray();
-            var pressure = new WorkflowOperationalPressure
+            var pressure = (dag ?? new WorkflowOperationalPressure()) with
             {
                 ActiveInstanceCount = summaries.Values.LongCount(snapshot => IsActive(snapshot.InstanceId)),
                 StuckInstanceCount = summaries.Values.LongCount(IsStuck),
                 ActiveWaitCount = summaries.Values.Sum(snapshot => (long)snapshot.ActiveWaits.Count),
-                StreamEventCount = streams.Sum(stream => Versions.GetValueOrDefault(stream.Key.InstanceId.Value, (long)stream.Value.Count)),
-                CheckpointCount = checkpoints.Count,
+                StreamEventCount = checked((dag?.StreamEventCount ?? 0) + streams.Sum(stream =>
+                    Versions.GetValueOrDefault(stream.Key.InstanceId.Value, (long)stream.Value.Count))),
+                CheckpointCount = checked((dag?.CheckpointCount ?? 0) + checkpoints.Count),
                 CheckpointLag = streams
                     .Select(stream => Math.Max(
                         0,

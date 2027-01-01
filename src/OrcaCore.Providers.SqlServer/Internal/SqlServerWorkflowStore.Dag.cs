@@ -113,15 +113,18 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<WorkflowOperatorStatistics> ReadDagAndWorkflowStatisticsAsync(
         WorkflowOperatorStatisticsRequest? observation, CancellationToken token)
     {
-        return await TransactionAsync(async (connection, transaction, records, ct) =>
+        // Concurrent hosted sweeps queue behind each other and block every start.
+        // Capture both stores at one cut, then decode and validate off the lock.
+        var (snapshot, dag) = await TransactionAsync(async (connection, transaction, records, ct) =>
         {
             await records.LoadAsync("family in ('summary','checkpoint','outbox')", ct).ConfigureAwait(false);
             await records.LoadHeadsAsync(ct).ConfigureAwait(false);
-            var statistics = await records.Open(timeProvider).ReadStatisticsAsync(observation, ct).ConfigureAwait(false);
-            var pressure = await DagStore.ReadPressureAsync(connection, transaction, statistics.Pressure, ct, observation)
+            var pressure = await DagStore.ReadPressureAsync(connection, transaction, new(), ct, observation)
                 .ConfigureAwait(false);
-            return statistics with { Pressure = pressure };
+            return (records.DetachStatistics(), pressure);
         }, token, exclusive: true).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return await snapshot.Open(timeProvider).ReadStatisticsAsync(observation, token, dag).ConfigureAwait(false);
     }
 
     private DagRunSqlStore? dagStore;
