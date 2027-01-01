@@ -130,7 +130,7 @@
     {
       "path": "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs",
       "predecessorSha256": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad",
-      "sha256": "c498aa54b920393ed399b7f7f50ab911f6bbe36b7a3dd008987c95d0e42c9757"
+      "sha256": "bc3191f86c90e2205a8f2aeb4776b301637e4079ae0fe793b638bcb5718e32d5"
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/GovernanceRecoveryTests.ScopedFixtures.cs",
@@ -190,7 +190,7 @@
     },
     {
       "path": "tests/OrcaCore.Hosting.Tests/LeaseConfirmationRaceTests.Autonomous.cs",
-      "sha256": "94ef2eb367781accfb2253beaf0caf6f1fa2e1453fd0dc240aa8dbb65c9f3f99"
+      "sha256": "c46933d22924f661118e8ea1d12ea9c0e8172c408c750d63309d6abe50ca6e78"
     }
   ],
   "explicitAdditions": [
@@ -268,7 +268,7 @@
       {
         "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
         "predecessorSha256": "b9ab6ad9f529a0d26acd05892eae1db671cb7ee61817760b7e52d714050503ed",
-        "sha256": "40e52b01dee3033379de42e98decad6d1fd691126c0562508959d6577a97e030"
+        "sha256": "219d3e2f344a10728248cbae0471a471793f54038cb543729396a40b0b07c8e1"
       },
       {
         "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
@@ -283,7 +283,7 @@
       },
       {
         "path": "tests/OrcaCore.Hosting.Tests/HostedPolicyTimingTests.cs",
-        "sha256": "5241aceb64d591511dc3dba7959b533c233d313dfcd14fe9731fd0f7a7255f98"
+        "sha256": "1c220c68edb8f4bdb39e36461179a49cfb0e8939fc732f4a802055f7e0d9d4c5"
       }
     ],
     "ordinaryAdditions": [

@@ -172,7 +172,7 @@ Both engines SHALL validate the installed definition and exact required readers 
 
 ### Requirement: Internal transition checks and application share one decision
 
-For workflow lifecycle commands, protected lease reconciliation and outbox attempt settlement, the owning component SHALL define legal transitions in one deterministic typed policy per lifecycle. A permission query and application with identical validated facts SHALL agree on eligibility and the resulting action. The policy SHALL distinguish a permitted change from an idempotent outcome, rejection or required revalidation. Evaluating it SHALL perform no I/O, state mutation, dispatch, clock sampling or authority acquisition. Only the existing authorized owner or transaction MAY apply the result.
+For workflow lifecycle commands, protected lease reconciliation and outbox attempt settlement, the owning component SHALL define legal transitions in one deterministic typed policy per lifecycle. A permission query and application with identical validated facts SHALL agree on eligibility and the resulting action. Evaluating it SHALL perform no I/O, state mutation, dispatch, clock sampling or authority acquisition. Only the existing authorized owner or transaction MAY apply the result.
 
 #### Scenario: An earlier permission check becomes stale
 
@@ -208,3 +208,4 @@ For workflow lifecycle commands, protected lease reconciliation and outbox attem
 - **WHEN** the state, signal or evidence combination has no legal rule
 - **THEN** evaluation SHALL grant no mutation and SHALL supply no usable target state
 - **AND** the caller SHALL preserve existing invalid-input, conflict, recovery and diagnostic behavior for that operation
+- **AND** The policy SHALL distinguish a permitted change from an idempotent outcome, rejection or required revalidation.

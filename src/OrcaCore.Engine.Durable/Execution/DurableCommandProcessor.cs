@@ -386,7 +386,13 @@ internal sealed partial class DurableCommandProcessor
         ArgumentNullException.ThrowIfNull(command);
         return RunInLaneAsync(
             command.InstanceId,
-            aggregate => aggregate.DecideYield(command),
+            aggregate => aggregate.DecideYield(command) with
+            {
+                Ordinary = command.Ordinary,
+                Parking = command.Parking is { } wait
+                    ? (wait.Id, aggregate.DecideYield(command with { Envelope = wait.Envelope }).Checkpoint!, wait.Visit)
+                    : null
+            },
             cancellationToken,
             commandType: nameof(DurableYieldCommand),
             expectedVersion: command.ExpectedStreamVersion);
@@ -1507,6 +1513,7 @@ internal sealed record DurableCommandResult(
     StreamVersion StreamVersion,
     bool Evicted = false)
 {
+    internal OrdinaryWait? Parked { get; init; }
     internal DurableLifecycleDisposition LifecycleDisposition { get; init; }
     internal DurableCommandConflict Conflict { get; init; }
 }

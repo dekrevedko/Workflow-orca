@@ -138,6 +138,7 @@ internal sealed record EngineRoleRegistration(string Role, EphemeralWorkflowEngi
         left.TerminalRetention == right.TerminalRetention &&
         left.StepThrottles.Count == right.StepThrottles.Count &&
         left.StepThrottles.All(pair => right.StepThrottles.TryGetValue(pair.Key, out var value) && value == pair.Value) &&
+        left.ExecutionResources.EquivalentTo(right.ExecutionResources) &&
         left.TransientPools.Count == right.TransientPools.Count &&
         left.TransientPools.All(pair => right.TransientPools.TryGetValue(pair.Key, out var value) && value == pair.Value);
 }

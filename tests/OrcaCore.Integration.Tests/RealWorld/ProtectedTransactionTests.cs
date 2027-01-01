@@ -3,9 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Examples.PostgreSql;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
+using OrcaCore.ProviderCertification;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
+using OrcaCore.TestSupport;
 
 namespace OrcaCore.Integration.Tests.RealWorld;
 
@@ -13,8 +16,6 @@ namespace OrcaCore.Integration.Tests.RealWorld;
 [Trait("Container", "PostgreSql")]
 public sealed partial class ProtectedTransactionTests : IAsyncLifetime
 {
-    public static bool RunUnattendedLoad => Environment.GetEnvironmentVariable("ORCACORE_RUN_KNOWN_GAPS") == "1";
-
     private readonly JobDatabase database = new();
     private static readonly ResourcePoolName LedgerPool = ResourcePoolName.Create("settlement-lane");
     private static readonly ResourcePoolName SignerPool = ResourcePoolName.Create("signing-lane");
@@ -52,6 +53,7 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         public TaskCompletionSource<InstanceId> RejectionEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource FinishRejection { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool GateRejection { get; init; }
+        public bool GateRollback { get; init; }
         public TaskCompletionSource FinishPosting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ParentEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal ConcurrentQueue<(long Version, byte[] Workflow, long Sequence, byte[] Governance)> ParentReads { get; } = new();
@@ -122,6 +124,11 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
 
             if (posting.Mode is "abort-after-sql" or "escaped-send" && attempt == 1)
             {
+                if (GateRollback)
+                {
+                    Entered.TrySetResult();
+                    await FinishPosting.Task.WaitAsync(token);
+                }
                 if (posting.Mode == "escaped-send") await Evidence!.SendAsync(operation, token);
                 await using var invalid = new NpgsqlCommand("SELECT 1/0", connection, transaction);
                 try { await invalid.ExecuteNonQueryAsync(token); }
@@ -383,29 +390,32 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         Assert.Equal(1L, (await ledger.Read(ct)).Receipts);
     }
 
-    [Fact(Skip = "https://github.com/dekrevedko/Workflow-orca/issues/77",
-        SkipUnless = nameof(RunUnattendedLoad))]
+    [Fact]
     [Trait("KnownIssue", "77")]
-    public Task LongProtectedTransactionsUnderThreeWorkerLoadReconcileBothPoolsAndEveryAccount() =>
-        RunProtectedLoadAsync(reconcile: false);
+    public async Task LongProtectedTransactionsUnderThreeWorkerLoadReconcileBothPoolsAndEveryAccount()
+    {
+        using var budget = Budget(150);
+        var report = await ProtectedBank.RunAsync(database.ConnectionString, budget.Token);
+        Assert.Equal((64, 8, 0, 0), (report.Receipts, report.Rollbacks, report.Reserved, report.Queued));
+    }
 
     [Fact]
     [Trait("KnownIssue", "77")]
     public Task AttestedRollbacksDrainAllFourProtectedPostingWavesWithoutConfirmation() =>
-        RunProtectedLoadAsync(reconcile: false, attest: true);
+        RunProtectedLoadAsync(reconcile: false);
 
     [Fact]
     [Trait("KnownIssue", "77")]
     public Task VerifiedStopRecoveryDrainsAllFourProtectedPostingWaves() =>
         RunProtectedLoadAsync(reconcile: true);
 
-    private async Task RunProtectedLoadAsync(bool reconcile, bool attest = false)
+    private async Task RunProtectedLoadAsync(bool reconcile)
     {
         using var budget = Budget(150);
         var ct = budget.Token;
-        var ledger = new BankLedger(database.Data) { Evidence = attest ? new(database.Data) : null };
+        var ledger = new BankLedger(database.Data) { Evidence = reconcile ? null : new(database.Data) };
         await ledger.Initialize(ct);
-        var configure = attest ? ConfigureWithEvidence<BookPosting>(ledger) : Configure(ledger);
+        var configure = reconcile ? Configure(ledger) : ConfigureWithEvidence<BookPosting>(ledger);
         await using var cluster = new RecoveryWorkers<Posting, int>(database, Definition(), configure, Pools(4));
         var hosts = new[] { await cluster.AddAsync(ct), await cluster.AddAsync(ct), await cluster.AddAsync(ct) };
         const int size = 64;
@@ -425,25 +435,22 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         Assert.Equal(Enumerable.Range(1, 8).Select(account => postings.Where(p => p.Account == account).Sum(p => p.Cents)), stored.Balances);
         Assert.Equal(size, ledger.Attempts.Select(call => call.Operation).Distinct().Count());
         Assert.Equal(size, ledger.Attempts.Select(call => call.Token).Distinct().Count());
-        if (attest) Assert.Equal((8, 0), await ledger.Evidence!.CountsAsync(ct));
+        if (!reconcile) Assert.Equal((8, 0), await ledger.Evidence!.CountsAsync(ct));
         await AssertReserved(hosts[2], 0, ct);
-        if (attest || reconcile)
+        Assert.All(ledger.Attempts, call => Assert.True(ledger.IsSettled(call.Token)));
+        var pools = await hosts[2].Services.GetRequiredService<IDurableResourcePoolManagement>().ListAsync(ct);
+        Assert.All(pools, pool => Assert.Equal(0, pool.QueuedRequestCount));
+        var aborted = postings.Where(p => p.Mode == "abort-after-sql").Select(p => p.Reference).ToHashSet();
+        var retried = ledger.Attempts.Where(call => aborted.Contains(call.Reference))
+            .DistinctBy(call => call.Token).ToArray();
+        Assert.Equal(8, retried.Length);
+        if (reconcile) Assert.True(confirmed.SetEquals(retried.Select(call => call.Token)));
+        foreach (var call in retried)
         {
-            Assert.All(ledger.Attempts, call => Assert.True(ledger.IsSettled(call.Token)));
-            var pools = await hosts[2].Services.GetRequiredService<IDurableResourcePoolManagement>().ListAsync(ct);
-            Assert.All(pools, pool => Assert.Equal(0, pool.QueuedRequestCount));
-            var aborted = postings.Where(p => p.Mode == "abort-after-sql").Select(p => p.Reference).ToHashSet();
-            var retried = ledger.Attempts.Where(call => aborted.Contains(call.Reference))
-                .DistinctBy(call => call.Token).ToArray();
-            Assert.Equal(8, retried.Length);
-            if (reconcile) Assert.True(confirmed.SetEquals(retried.Select(call => call.Token)));
-            foreach (var call in retried)
-            {
-                var (_, checkpoint) = await ReadCheckpointAsync(call.Instance, ct);
-                var lease = Assert.Single(checkpoint.OwnedObligations, o => o.ProtectionToken == call.Token.Value);
-                Assert.Equal("Released", lease.LeasePhase);
-                Assert.Equal(reconcile, lease.AcceptedConfirmationId is not null);
-            }
+            var (_, checkpoint) = await ReadCheckpointAsync(call.Instance, ct);
+            var lease = Assert.Single(checkpoint.OwnedObligations, o => o.ProtectionToken == call.Token.Value);
+            Assert.Equal("Released", lease.LeasePhase);
+            Assert.Equal(reconcile, lease.AcceptedConfirmationId is not null);
         }
     }
 
@@ -470,7 +477,25 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
             i == 0 ? "abort-after-sql" : "hold")).ToArray();
         var instance = await cluster.StartAsync(first, lines, "protected-fanout", ct);
         var remote = await cluster.ReopenAsync(third, instance.InstanceId, ct);
-        Assert.Equal(12, Assert.Single(await RequireOutputs(third, [remote], ledger, ct)));
+        var references = lines.Select(line => line.Reference).ToArray();
+        using var observation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var output = remote.WaitForOutputAsync(observation.Token).AsTask();
+        try
+        {
+            var final = await FanoutProgress.WaitAsync(
+                token => ReadFanoutAsync(instance.InstanceId, references, token), TimeProvider.System, ct);
+            Assert.Equal(12, await output);
+            Assert.Equal(new FanoutProgress(12, 12, Merged: true, Terminal: true), final);
+        }
+        catch (TimeoutException error)
+        {
+            Assert.Fail($"{error.Message} {await Describe(third, [remote], ledger, ct)}");
+        }
+        finally
+        {
+            await observation.CancelAsync();
+        }
+
         var stored = await ledger.Read(ct);
         Assert.Equal(12L, stored.Receipts);
         Assert.Equal(2400, stored.Balances.Sum());
@@ -478,9 +503,30 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         await AssertReserved(second, 0, ct);
     }
 
-    [Fact]
+    private async Task<FanoutProgress> ReadFanoutAsync(InstanceId instance, string[] references, CancellationToken token)
+    {
+        // One committed snapshot. Retries, ownership changes and checkpoint rewrites are not progress.
+        await using var command = database.Data.CreateCommand("""
+            SELECT (SELECT count(DISTINCT reference)::int FROM protected_receipts WHERE reference = ANY($2)),
+                   count(*) FILTER (WHERE event_type = 'WorkflowStepCompletedEvent'
+                                    AND payload->>'stepPath' LIKE '%:branch-return')::int,
+                   count(*) FILTER (WHERE event_type = 'WorkflowStepCompletedEvent'
+                                    AND payload->>'stepPath' LIKE '%:merge') > 0,
+                   count(*) FILTER (WHERE event_type = 'WorkflowTerminalEvent') > 0
+            FROM orcacore_events WHERE stream_id = $1
+            """);
+        command.Parameters.AddWithValue(instance.Value);
+        command.Parameters.AddWithValue(references);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        Assert.True(await reader.ReadAsync(token));
+        return new(reader.GetInt32(0), reader.GetInt32(1), reader.GetBoolean(2), reader.GetBoolean(3));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("KnownIssue", "77")]
-    public async Task OfflineBankCommitOrderResumesHeldTwoPoolTicketOnReplacement()
+    public async Task OfflineBankCommitOrderResumesHeldTwoPoolTicketOnReplacement(bool competingOwner)
     {
         using var budget = Budget();
         var ct = budget.Token;
@@ -492,14 +538,37 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
                 .Wait(CommitOrder, s => CorrelationId.Create(s.Value.Reference))
                 .Then<BookPosting>())
             .End(s => s.Value.Applied).Build();
-        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, Configure(ledger), Pools(1));
+        var handoff = competingOwner ? new StorageReservationProbe.StartHandoff() : null;
+        await using var cluster = new RecoveryWorkers<Posting, int>(database, definition, services =>
+        {
+            Configure(ledger)(services);
+            handoff?.Register(services);
+        }, Pools(1));
         var first = await cluster.AddAsync(ct);
         var instance = await cluster.StartAsync(first, new("offline-transfer", 2, 1800, "long-hold"), "offline-transfer", ct);
-        var diagnostics = new List<DurableResourceLeaseObligationSnapshot>();
-        await foreach (var obligation in Diagnostics(first).EnumerateOutstandingAsync(ct))
-            diagnostics.Add(obligation);
-        var held = Assert.Single(diagnostics);
+        if (handoff is not null)
+        {
+            var started = await instance.GetSnapshotAsync(ct);
+            Assert.Equal(WorkflowInstanceStatus.Running, started.Status);
+            Assert.Empty(started.ActiveWaits);
+            Assert.Empty(await OutstandingAsync());
+            await AssertReserved(first, 0, ct);
+            await handoff.ReleaseAsync(instance.InstanceId, first.Services, ct);
+        }
+
+        // Waiting for capacity can precede registration of the bank event.
+        var parked = await DurableObservation.ReadUntilAsync(instance,
+            snapshot => snapshot.ActiveWaits.Count != 0, ct);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, parked.Status);
+        var wait = Assert.Single(parked.ActiveWaits);
+        Assert.Equal(CommitOrder, wait.EventContract);
+        Assert.Equal(CorrelationId.Create("offline-transfer"), wait.CorrelationId);
+
+        var held = Assert.Single(await OutstandingAsync());
+        Assert.Equal(instance.InstanceId, held.InstanceId);
         Assert.Equal(DurableResourceLeaseObligationStatus.Held, held.Status);
+        Assert.Equal(2, held.Tickets.Count);
+        await AssertReserved(first, 1, ct);
         await cluster.RemoveAsync(first);
         var ingress = await cluster.AddAsync(ct, configureIngress: services => services.AddOrcaCoreEventReader(CommitOrder));
         Assert.IsType<WorkflowEventAcceptanceResult.Accepted>(await ingress.Services.GetRequiredService<IWorkflowEventIngress>().AcceptAsync(
@@ -517,6 +586,14 @@ public sealed partial class ProtectedTransactionTests : IAsyncLifetime
         Assert.True(remaining is null or { Status: DurableResourceLeaseObligationStatus.Released },
             $"Completed offline posting retained lease status {remaining?.Status}.");
         await AssertReserved(replacement, 0, ct);
+
+        async Task<List<DurableResourceLeaseObligationSnapshot>> OutstandingAsync()
+        {
+            var obligations = new List<DurableResourceLeaseObligationSnapshot>();
+            await foreach (var obligation in Diagnostics(first).EnumerateOutstandingAsync(ct))
+                obligations.Add(obligation);
+            return obligations;
+        }
     }
 
     private async Task<string> Describe(IHost host, IEnumerable<WorkflowInstanceHandle<int>> handles, BankLedger ledger,

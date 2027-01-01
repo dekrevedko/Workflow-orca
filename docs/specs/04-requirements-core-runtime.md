@@ -524,3 +524,7 @@ A pure structural failure creates no new effect. A completed synchronous step re
 ### CR-082 Internal lifecycle decisions
 
 For workflow command eligibility, protected lease reconciliation and outbox attempt settlement, each owning component SHALL declare legal transitions with typed state, signal and required facts. The read-only query and application SHALL agree under identical facts. Only a permitted change may supply a target. Preserve distinct replay, rejection and revalidation behavior. The query SHALL perform no mutation, I/O, clock sampling or effect. It SHALL confer no authority. Application SHALL revalidate current evidence and authority at the existing serialization or transaction boundary. Preserve CR-030 through CR-032 and CR-040 through CR-044, aggregate fiber status, terminal immutability and separately authorized cleanup.
+
+## Ordinary execution resources
+
+Admit all applicable ordinary limits together. Require positive ceilings and windows. The total rate counts all starts in (now − window, now]. Per-lane rates require fixed concurrency and replace the total rate. Each retry spends a new start. Return frees concurrency only, even on failure. Local grants survive logical timeout until physical return.

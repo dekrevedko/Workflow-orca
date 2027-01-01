@@ -6,6 +6,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
+using OrcaCore.ProviderCertification;
 using OrcaCore.Providers.InMemory;
 
 namespace OrcaCore.Integration.Tests.CurrentSurface;
@@ -71,11 +72,13 @@ public sealed class HostedContinuationRecoveryTests
         await second.StopAsync(ct);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("AC", "DR-AC-006")]
     [Trait("AC", "DR-AC-032")]
-    public Task Restart_ResumesOnlyTheNestedConditionalThatOwnsTheWait() =>
-        RecoverJoinAsync(outcomes: false, failSibling: false, cancel: false);
+    public Task Restart_ResumesOnlyTheNestedConditionalThatOwnsTheWait(bool holdStart) =>
+        RecoverJoinAsync(outcomes: false, failSibling: false, cancel: false, holdStart: holdStart);
 
     [Fact]
     [Trait("AC", "DR-AC-032")]
@@ -91,14 +94,17 @@ public sealed class HostedContinuationRecoveryTests
         RecoverJoinAsync(outcomes: true, failSibling: true, cancel: false);
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
     [Trait("AC", "DR-AC-032")]
     [Trait("AC", "AC-205")]
-    public Task Restart_ParentCancellationSuppressesBothMerges(bool outcomes) =>
-        RecoverJoinAsync(outcomes, failSibling: false, cancel: true);
+    public Task Restart_ParentCancellationSuppressesBothMerges(bool outcomes, bool competingOwner) =>
+        RecoverJoinAsync(outcomes, failSibling: false, cancel: true, competingOwner);
 
-    private static async Task RecoverJoinAsync(bool outcomes, bool failSibling, bool cancel)
+    private static async Task RecoverJoinAsync(bool outcomes, bool failSibling, bool cancel,
+        bool competingOwner = false, bool holdStart = false)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(20));
@@ -129,17 +135,33 @@ public sealed class HostedContinuationRecoveryTests
             .End(s => s.Value).Build();
 
         using var stores = DurableTestHosts.CreateSharedInMemoryStores();
-        using var first = Worker(stores, flow);
+        var startOwner = holdStart ? new StorageReservationProbe.StartHandoff() : null;
+        using var first = Worker(stores, flow, startOwner);
         await first.StartAsync(ct);
         var started = (await Handle(first, flow).StartOrGetAsync(0, StartIdempotencyKey.Create("join"), ct))
             .GetHandleOrThrow();
         var id = started.InstanceId;
-        while (true)
+        async Task<bool> JoinReadyAsync()
         {
-            var checkpoint = (await stores.EventStore.LoadCheckpointAsync(id, ct)).Value;
-            var fibers = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Payload).Fibers;
-            if (fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Wait) &&
-                fibers.Any(f => f.Phase == (failSibling ? DurableFiberPhase.Failed : DurableFiberPhase.Completed))) break;
+            // Start commits before the first owner drives the branches.
+            var checkpoint = await stores.EventStore.LoadCheckpointAsync(id, ct);
+            if (!checkpoint.HasValue) return false;
+            var fibers = DurableExecutionEnvelopeV2.Deserialize(checkpoint.Value.Payload).Fibers;
+            return fibers.Any(f => f.Blocked?.Reason == DurableFiberBlockedReason.Wait) &&
+                   fibers.Any(f => f.Phase == (failSibling ? DurableFiberPhase.Failed : DurableFiberPhase.Completed));
+        }
+
+        if (startOwner is not null)
+        {
+            try
+            {
+                Assert.False((await stores.EventStore.LoadCheckpointAsync(id, ct)).HasValue);
+                Assert.False(await JoinReadyAsync());
+            }
+            finally { await startOwner.ReleaseAsync(id, first.Services, ct); }
+        }
+        while (!await JoinReadyAsync())
+        {
             Assert.Null((await started.GetSnapshotAsync(ct)).CompletedAt);
             await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, ct);
         }
@@ -148,13 +170,25 @@ public sealed class HostedContinuationRecoveryTests
         Assert.Equal(0, merges);
         await first.StopAsync(ct);
 
-        using var replacement = Worker(stores, flow);
+        var peer = competingOwner ? new StorageReservationProbe.CancellationHandoff(id) : null;
+        using var replacement = Worker(stores, flow, peer);
         await replacement.StartAsync(ct);
         var restored = await Handle(replacement, flow).GetInstanceAsync(id, ct);
         Assert.Equal(wait.WaitId, Assert.Single((await restored.GetSnapshotAsync(ct)).ActiveWaits).WaitId);
         if (cancel)
         {
             Assert.Equal(WorkflowCancellationRequestStatus.Requested, await restored.RequestCancellationAsync(ct));
+            // The request can be committed while another owner still blocks finalization.
+            var terminal = restored.WaitForTerminalAsync(ct);
+            if (peer is not null)
+            {
+                Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await restored.GetSnapshotAsync(ct)).Status);
+                Assert.False(terminal.IsCompleted);
+                Assert.Equal(0, merges);
+                Assert.Empty(replacement.Services.GetRequiredService<Increment>().Inputs);
+                await peer.ReleaseAsync(replacement.Services, ct);
+            }
+            Assert.Equal(WorkflowInstanceStatus.Cancelled, (await terminal).Status);
             Assert.Equal(WorkflowInstanceStatus.Cancelled, (await restored.GetSnapshotAsync(ct)).Status);
         }
         else
@@ -172,7 +206,12 @@ public sealed class HostedContinuationRecoveryTests
         Assert.Equal(cancel || (failSibling && !outcomes) ? 0 : 1, merges);
         var facts = await stores.EventStore.LoadTailAsync(new(id), StreamVersion.Empty, ct);
         Assert.Single(facts.OfType<WorkflowWaitRegisteredEvent>());
-        if (cancel) Assert.Empty(facts.OfType<WorkflowWaitMatchedEvent>());
+        if (cancel)
+        {
+            Assert.Single(facts.OfType<WorkflowCancellationRequestedEvent>());
+            Assert.Equal(WorkflowInstanceStatus.Cancelled, Assert.Single(facts.OfType<WorkflowTerminalEvent>()).Status);
+            Assert.Empty(facts.OfType<WorkflowWaitMatchedEvent>());
+        }
         else Assert.Equal(wait.WaitId, Assert.Single(facts.OfType<WorkflowWaitMatchedEvent>()).WaitId);
         var resumed = replacement.Services.GetRequiredService<Increment>().Inputs;
         if (cancel) Assert.Empty(resumed);
@@ -191,7 +230,8 @@ public sealed class HostedContinuationRecoveryTests
     }
 
     private static IHost Worker(
-        DurableTestHosts.SharedInMemoryDurableStores stores, DurableWorkflowDefinition<int, int> flow)
+        DurableTestHosts.SharedInMemoryDurableStores stores, DurableWorkflowDefinition<int, int> flow,
+        StorageReservationProbe.ActivationHandoff? handoff = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddOrcaCoreInMemoryDurableProvider()
@@ -201,6 +241,7 @@ public sealed class HostedContinuationRecoveryTests
         builder.Services.AddOrcaCoreEventReader(Gate);
         builder.Services.AddSingleton<Increment>();
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
+        handoff?.Register(builder.Services);
         return builder.Build();
     }
 

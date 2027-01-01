@@ -1,55 +1,55 @@
 {
   "docs/specs/04-requirements-core-runtime.md": {
-    "Current": "79315cd85a2b969caddfa619a54e9e31a50682f78f623bca00827d22c8591b73",
-    "Original": "ca8918a13ffc0ca5f1cbd3567ff9f63ad7edbb7dfcb23dd3f7cfe624ce4e3cd8",
+    "Current": "e6924b3aee67d2fef3c2a3429efc5c7bad2da4aa9c16dd506e4ac7630fcf464d",
+    "Original": "798e443e2a0107ddc0e155c382a16c7fe8222e6041ed7bcd31e954a291ac0568",
     "Edits": [
       {
-        "Start": 43986,
+        "Start": 43989,
         "Length": 768,
         "Previous": ""
       }
     ]
   },
   "docs/specs/12-acceptance-criteria.md": {
-    "Current": "4c7a9d3841020e4a0f8b35ee66e0b24c32fe83df894f9c670972bc7662a7371c",
-    "Original": "90da393e67761722b72c6cffc860d2740d2d413152fde4f75964d63af4049bc9",
+    "Current": "7774209f9ef9c064bd40cf235c5b95128eaeb42d60367d63085b65d1c94584da",
+    "Original": "e3333d2800d86cbe86592c26f59b63a1aa6472d1623d74a67ad20e868df90ec4",
     "Edits": [
       {
-        "Start": 100478,
-        "Length": 617,
+        "Start": 101466,
+        "Length": 616,
         "Previous": ""
       }
     ]
   },
   "docs/normative-source-map.md": {
-    "Current": "4adecc81e44e15f8c8ebd174db152a2a314c38ebfb626f534df6db5130650626",
-    "Original": "01c760434ea4a24159d94503a87d97f6d90b4f38419cb1e79ef28439ec85d89f",
+    "Current": "49d38a4ad52c1d4a236478bc502113e81d1810ca5468cf10b6f0d1a4f72dc1b4",
+    "Original": "573b20e095f538ddb7423026c6a3cdf40a081693e93eeb841ac09b373ab40fe6",
     "Edits": [
       {
-        "Start": 22444,
+        "Start": 23543,
         "Length": 777,
         "Previous": ""
       }
     ]
   },
   "openspec/specs/quality-and-verification/spec.md": {
-    "Current": "a927a08fff107c3acbffe605fb4beecc4afb022b80184ed46cc14febeeb26220",
-    "Original": "b73be8583c83d19708e40f8347a5ce2917c098c12ff1e9f370612abe70c8de3b",
+    "Current": "c46834ec0e1da49449ed01534e70a98234ad33101472dd6fb92e8d62e25af026",
+    "Original": "5c81c1322c4360ed9fc1391d981c63b01f770f8641a263fa242baaff25c13cd2",
     "Edits": [
       {
-        "Start": 93859,
+        "Start": 99486,
         "Length": 2055,
         "Previous": ""
       }
     ]
   },
   "openspec/specs/state-driven-runtime/spec.md": {
-    "Current": "a17e24553879a71f7cffc773422f8b3bee7354e016b8e443080c5a768a1ec43c",
+    "Current": "53ee5b27830eeae7343f13b77a7e0a8d7d1e9b22887a7077fe17726fffaeb814",
     "Original": "ee48da523f954386c00cbe8c4c4d7256bc30fc35ab2320b8ebd266eac8e4890a",
     "Edits": [
       {
         "Start": 14483,
-        "Length": 2894,
+        "Length": 2904,
         "Previous": ""
       }
     ]

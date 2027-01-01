@@ -114,7 +114,13 @@ internal sealed class EphemeralWorkflowBuilder<TInput, TState>
         return this;
     }
 
-    /// <summary>Decorates the preceding business step with retry.</summary>
+    /// <summary>Attaches one ordinary resource to the preceding named step.</summary>
+    public EphemeralWorkflowBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        builder.DecoratePreviousWithResource(resource, workloadClass);
+        return this;
+    }
+
     public EphemeralWorkflowBuilder<TInput, TState> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null)
     {
         builder.DecoratePreviousWithRetry(maxAttempts, fixedDelay);
@@ -333,7 +339,13 @@ internal sealed class DurableWorkflowBuilder<TInput, TState>
         return this;
     }
 
-    /// <summary>Decorates the preceding business step with retry.</summary>
+    /// <summary>Attaches one ordinary resource to the preceding named step.</summary>
+    public DurableWorkflowBuilder<TInput, TState> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        builder.DecoratePreviousWithResource(resource, workloadClass);
+        return this;
+    }
+
     public DurableWorkflowBuilder<TInput, TState> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null)
     {
         builder.DecoratePreviousWithRetry(maxAttempts, fixedDelay);

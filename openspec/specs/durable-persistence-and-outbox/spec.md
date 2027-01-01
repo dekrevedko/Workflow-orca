@@ -2,6 +2,8 @@
 
 Define the persistence, outbox, serialization, and retention capabilities required by OrcaCore durable execution.
 
+Include atomic ordinary dispatch admission and recoverable wait state.
+
 ## Requirements
 
 ### Requirement: Workflow store persists first-class durable records
@@ -821,19 +823,21 @@ Activation SHALL require independent verification of original identities, payloa
 
 ### Requirement: Pending confirmation repair survives owner contention and transfer
 
-InMemory, PostgreSQL and SQL Server SHALL commit the accepted identity, release of the complete original grant, disposition evidence and independently discoverable repair duty atomically under the existing governance fences. The workflow checkpoint update SHALL remain a separate owner-fenced operation at the expected version. A deferred update requires authoritative acceptance evidence and either the exact pending duty or proof of completed reconciliation. A stale owner, late reply or retry SHALL NOT alter a successor grant. No delivery or in-process notification SHALL be required for rediscovery.
+InMemory, PostgreSQL and SQL Server SHALL commit the accepted identity, release of the complete original grant, disposition evidence and independently discoverable repair duty atomically under the existing governance fences. The workflow checkpoint update SHALL remain a separate owner-fenced operation at the expected version. A deferred update requires authoritative acceptance evidence and either the exact pending duty or proof of completed reconciliation.
 
 #### Scenario: Repair runs after the confirming host disappears
 
 - **WHEN** the confirming host stops immediately after release and the current owner yields, expires or is replaced
 - **THEN** an eligible owner discovers the outstanding duty, reloads the current checkpoint and original grant evidence and records the winning confirmation once
 - **AND** the duty clears only with the matching checkpoint commit, without replaying the external operation or provider release
+- **AND** No delivery or in-process notification SHALL be required for rediscovery.
 
 #### Scenario: Owner changes while repair is being attempted
 
 - **WHEN** the first repair encounters an occupied grant, an advanced workflow version or a completed competing repair
 - **THEN** the runtime distinguishes these outcomes, revalidates current evidence when needed and preserves the original caller's committed result
 - **AND** an occupied grant with verified pending repair ends the inline attempt without consuming repeated conflict retries
+- **AND** A stale owner, late reply or retry SHALL NOT alter a successor grant.
 
 #### Scenario: Deadline or cancellation wins workflow control
 
@@ -852,3 +856,117 @@ InMemory, PostgreSQL and SQL Server SHALL commit the accepted identity, release 
 - **WHEN** a compatible worker opens retained state containing a pending release or an already reconciled confirmation and interruption recurs
 - **THEN** it preserves the original proof, prevents premature cleanup and converges on one matching closure once an eligible owner can progress
 - **AND** an existing confirmed token remains idempotent through the required retention interval
+
+### Requirement: Ordinary distributed admission commits with dispatch authorization
+The provider SHALL atomically serialize permit, start charge, exact attempt checkpoint, dispatch authority, control check and matching wait removal. Each unique physical dispatch SHALL bind store incarnation, partition, resource, policy revision, instance generation, fiber occurrence, instruction, operation, ordinal and current owner fence. Uncertainty SHALL require exact identity reconciliation. User code SHALL require confirmed current authority and run outside provider transactions.
+
+#### Scenario: Concurrent last-slot contenders
+- **WHEN** two hosts race for the final slot and start allowance
+- **THEN** exactly one can commit authorization, and the other durably waits without any debit or entry
+- **AND** a transaction aborted between writes leaves neither dispatch nor charge
+
+#### Scenario: Missing keys and unrelated workflow progress
+- **WHEN** the first transaction creating a budget pauses after exclusion and other hosts request the same key and a distinct key in the same partition
+- **THEN** only contenders for the same budget serialize on it. A distinct budget and an unrelated workflow append can commit before the pause ends
+- **AND** the provider pins the store, reserves discovered keys in a consistent order before instance authority, then revalidates dependencies and samples authoritative time. A changed dependency can restart only before mutation within the original budget
+
+#### Scenario: A parked timed step has no speculative attempt
+- **WHEN** a fresh timed step waits longer than its configured step timeout across several scheduler visits
+- **THEN** no attempt-in-flight checkpoint or step deadline is committed until the single granting decision. A due workflow deadline prevents entry. An uncertain prior attempt keeps its original ordinal and absolute deadline
+
+#### Scenario: A budget examines another instance's expiring permit
+- **WHEN** reclaiming a grant needs the activity of a different instance while that instance is returning or being stopped
+- **THEN** all affected keys and owners follow the same exclusion order in both paths. A changed owner set causes rediscovery before mutation. No path holding instance authority acquires an earlier budget reservation
+
+#### Scenario: Restore and mixed versions
+- **WHEN** a store is restored with pending waits, charged starts, live grants and a previous decision whose reply was lost
+- **THEN** the supported recovery procedure preserves decision identity, charge history, ordering and the last confirmed horizon, fences stale incarnations and rejects incompatible workers before dispatch
+- **AND** no ordinary operation changes protected governance records or converts unresolved obligations
+
+#### Scenario: Lost reply and replacement
+- **WHEN** the commit response is lost and the same decision is queried more than once
+- **THEN** reconciliation returns its existing identity without a second invocation, grant or debit
+- **AND** any permitted new invocation uses a new dispatch ID while preserving the existing operation, ordinal and deadline on uncertain redispatch
+
+#### Scenario: Conflicting control or disconnected worker
+- **WHEN** an accepted stop, due deadline, stale owner, changed revision or unavailable store prevents confirmation
+- **THEN** no unconfirmed body starts, and an uncertain decision is reconciled before redispatch without falling back to a local grant
+
+### Requirement: Durable ordinary waits retain exact identity and a next action
+The provider SHALL atomically record a denied occurrence and its ordered wait, eligibility time or release dependency, independent recovery path and safe disposition of the triggering work before relinquishing the last durable delivery. The record SHALL distinguish loop iterations, parallel branches, item occurrences, generations and attempts. Local Durable waits SHALL retain re-admission intent only. Discovery SHALL be bounded, capability-aware and indexed.
+
+#### Scenario: Crash around parking
+- **WHEN** the request races a release or the process exits before or after the wait commit
+- **THEN** a surviving delivery or recoverable exact wait remains and a concurrent release cannot strand the request
+- **AND** replay creates no duplicate queue entry or restart-surviving local slot
+
+#### Scenario: Cancellation races a grant
+- **WHEN** a branch loses, a generation ends or cancellation commits while a wake is outstanding
+- **THEN** a winning cancellation removes the corresponding pending request before fiber retirement, invalidates the wake and reconsiders the next eligible waiter
+- **AND** a prior winning grant follows active-body fencing and return rules without a second release
+
+#### Scenario: Recover after all hosts stop
+- **WHEN** every host stops with pending local and distributed requests and a compatible host later starts
+- **THEN** that host discovers due work, rechecks current local capacity and preserves distributed queue order and spent starts
+- **AND** inconsistent indexes are reconciled against authoritative occurrences without resurrecting terminal work
+
+### Requirement: Outbox marks accept only dispatch outcomes
+
+InMemory, PostgreSQL and SQL Server SHALL accept only Dispatched, Retryable or Poisoned as requested MarkAsync outcomes for any outbox kind. A valid target SHALL still require the current positive attempt, a live claim, existing applicable authority checks and required entry proof at settlement. Invalid targets SHALL return false on an otherwise authorized live claim and SHALL NOT change its state or effects.
+
+#### Scenario: Invalid assignment on a live claim
+
+- **WHEN** a worker requests Pending, Claimed or any undefined value on a live ordinary, internal, untyped or typed record
+- **THEN** the request returns false and preserves the attempt, lease deadline, entry proof, identity, payload, retry schedule, failure count, poison details, ledger and successor wakes
+- **AND** a subsequent otherwise legal settlement can consume that same attempt exactly once
+
+#### Scenario: Direct settlement and redrive have different authority requirements
+
+- **WHEN** an otherwise eligible direct generation-zero attempt has no ambient worker grant
+- **THEN** settlement continues to work and any supplied grant remains subject to incarnation checks
+- **AND** a redriven record requires the current attempt and a grant matching the store incarnation, destination and writer key, even if the same worker held a previous generation
+
+#### Scenario: Typed dispatch has not entered
+
+- **WHEN** a matching worker requests an ordinary mark on a typed publication before authorized send entry
+- **THEN** even a permitted outcome is refused without fabricating send evidence
+- **AND** existing conditional release and authorized materialization failure handling remain distinct
+
+#### Scenario: An invalid target arrives after an authority change
+
+- **WHEN** a worker has lost authority, the attempt was replaced, the caller is canceled or the lease expires during a lock wait
+- **THEN** no requested disposition applies and existing cancellation, authority and stale-handle rules retain precedence
+- **AND** a matching authorized attempt found expired at settlement is retired under existing rules and cannot revive on clock rollback
+
+#### Scenario: A permitted request can produce a different stored outcome
+
+- **WHEN** a current entered publication reaches its failure limit on a Retryable request
+- **THEN** it records the existing terminal poison decision once with the required evidence
+- **AND** a repeated mark after a lost reply cannot charge that attempt again or affect a newer claim
+
+### Requirement: Historical invalid outbox states retain their evidence
+
+Providers SHALL preserve the original record and evidence for a persisted undefined outbox state. Operators SHALL have a documented read-only way to identify affected records. Encountering the state alone SHALL NOT authorize dispatch, claim, success, deletion, automatic reset, poison or redrive.
+
+#### Scenario: A store contains a previously accepted unknown value
+
+- **WHEN** a retained store is inspected or reopened with an outbox state outside the defined storage domain
+- **THEN** the inspection can identify the affected key, kind, attempt and raw state without exposing the business payload or modifying the record
+- **AND** normal recovery neither fabricates delivery proof nor makes that row eligible for another send
+
+#### Scenario: An unknown state prevents destructive maintenance
+
+- **WHEN** an undefined outbox state is the deciding blocker for an otherwise maintainable instance
+- **THEN** inspection reports PendingOutboxDispatch and archive and purge recheck the state atomically and return Rejected with that blocker
+- **AND** no record is reclassified as Pending and no related evidence is removed, even after an earlier favorable inspection
+
+#### Scenario: A notice cannot be classified during observer cleanup
+
+- **WHEN** unsubscribe or expiry pruning encounters an unknown state among the addressed notices for a run, subscription and boot recipient
+- **THEN** the subscription expires normally but the coordinate and its notices remain protected without consuming live capacity or counting a removal
+- **AND** bounded scans still advance and wrap, prune unrelated eligible coordinates and resume pruning this coordinate within the normal bound once safe
+
+#### Scenario: The record has a valid nonterminal state
+
+- **WHEN** a persisted row is Pending or Claimed
+- **THEN** that value alone is insufficient to classify the row as corrupt and its existing eligibility and expiry rules continue to apply

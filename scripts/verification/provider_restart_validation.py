@@ -15,11 +15,13 @@ orcacore_inbox_fanout_targets orcacore_inbox_routes orcacore_instance_projection
 orcacore_resource_audit orcacore_resource_expired_tickets orcacore_resource_governance_records orcacore_resource_governance_streams
 orcacore_resource_pools orcacore_resource_tickets orcacore_resource_waiters orcacore_schema_migrations orcacore_start_idempotency
 orcacore_subscription_members orcacore_failure_episodes orcacore_recovery_receipts orcacore_recovery_audit
-orcacore_stream_heads orcacore_timers orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
+orcacore_stream_heads orcacore_timers orcacore_execution_store orcacore_instance_authority
+orcacore_ordinary_budgets orcacore_ordinary_waits p04_store_identity'''.split())
 SQL_COMPONENTS = set('''dag_run_events dag_run_lease_requests dag_run_nodes dag_run_operations dag_run_subscriptions dag_runs
 doc:resource-governance:streams orcacore_activation orcacore_workflow_records orcacore_subscription_members
 orcacore_stream_heads orcacore_stream_events orcacore_acceptance orcacore_worker_turn
-orcacore_contract_bindings orcacore_migrations orcacore_provider_state orcacore_execution_store orcacore_instance_authority p04_store_identity'''.split())
+orcacore_contract_bindings orcacore_migrations orcacore_provider_state orcacore_execution_store orcacore_instance_authority
+orcacore_ordinary_budgets orcacore_ordinary_waits p04_store_identity'''.split())
 
 SQL_ZERO_MESSAGES = {
     'outageErrors': 'A connection was successfully established with the server, but then an error occurred during the pre-login handshake. (provider: TCP Provider, error: 0 - Success)',

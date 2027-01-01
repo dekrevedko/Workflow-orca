@@ -217,6 +217,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
 
         try
         {
+            if (batch.Ordinary is not null)
+                await Authority.VerifyStoreAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
             var waitKey = batch.WaitContract is { } entry
                 ? await Catalog.PrepareWaitAsync(connection, transaction, entry, cancellationToken).ConfigureAwait(false)
                 : null;
@@ -322,10 +324,17 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 }
             }
 
-            var (authority, electionTime) = await Authority.LockAsync(connection, transaction,
-                batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false);
-            if (!authority.Allows(batch, electionTime))
+            var ordinary = batch.Ordinary is { } request
+                ? await Authority.LockOrdinaryAsync(connection, transaction, request, null, cancellationToken).ConfigureAwait(false)
+                : null;
+            var (authority, electionTime) = ordinary is null
+                ? await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false)
+                : (ordinary.Owners[batch.StreamId.InstanceId.Value],
+                    await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
+            if (!authority.Allows(batch, electionTime) || ordinary is not null && !ordinary.Prepare(ref batch, electionTime))
             {
+                if (ordinary is not null)
+                    await Authority.DiscardColdBudgetAsync(connection, transaction, ordinary, cancellationToken).ConfigureAwait(false);
                 // Even expiry rejection must survive a subsequent clock rollback.
                 await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -435,13 +444,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 await Catalog.InsertWaitAsync(connection, transaction, waitKey, batch.WaitContract!.Canonical, cancellationToken)
                     .ConfigureAwait(false);
             authority.Committed(batch);
+            if (ordinary is not null)
+                await Authority.SaveOrdinaryAsync(connection, transaction, ordinary, batch, cancellationToken).ConfigureAwait(false);
             await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             // The post-write crash cut must include every transactional write.
             await options
                 .InvokeBeforeCommitAsync(CreateAppendContext(batch, new StreamVersion(nextVersion)), cancellationToken)
                 .ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion)));
+            return Result<AppendEventsResult>.Success(new AppendEventsResult(new StreamVersion(nextVersion))
+            { Parked = batch.Parked, ResourceWake = authority.ReleasedResources is not null });
         }
         catch (WaitContractMismatchException)
         {
@@ -1501,7 +1513,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         var state = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         return state is null
             ? Option<OutboxRecordState>.None
-            : Option<OutboxRecordState>.Some(Enum.Parse<OutboxRecordState>((string)state));
+            : Option<OutboxRecordState>.Some(StoredOutboxState((string)state));
     }
 
     /// <inheritdoc />
@@ -1526,7 +1538,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         }
 
         return Option<OutboxDispatchSnapshot>.Some(
-            new OutboxDispatchSnapshot(Enum.Parse<OutboxRecordState>(reader.GetString(0)))
+            new OutboxDispatchSnapshot(StoredOutboxState(reader.GetString(0)))
             {
                 PoisonCode = reader.IsDBNull(1) ? null : reader.GetString(1),
                 PoisonDetail = reader.IsDBNull(2) ? null : reader.GetString(2)
@@ -1564,6 +1576,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 .ConfigureAwait(false);
         // Sample after the row lock, including when another transaction made
         // this statement wait. An expired attempt cannot revive on clock rollback.
+        // A refused target updates no live row but still retires an expired one.
         await using var command = new NpgsqlCommand(
             """
             with locked as materialized (
@@ -1576,15 +1589,16 @@ internal sealed partial class PostgreSqlWorkflowStore :
             )
             update orcacore_outbox o set
                 state = case when d.live then @state else o.state end,
-                claimed_until = case when d.live and @state = @claimed then o.claimed_until else null end,
+                claimed_until = null,
                 poison_code = case when d.live then @code else o.poison_code end,
                 poison_detail = case when d.live then @detail else o.poison_detail end
-            from decision d where o.outbox_record_id = d.outbox_record_id
+            from decision d where o.outbox_record_id = d.outbox_record_id and (@allowed or not d.live)
             returning d.live;
             """, connection, transaction);
         command.Parameters.AddWithValue("id", id.Value);
         command.Parameters.AddWithValue("attempt", attempt);
         command.Parameters.AddWithValue("state", state.ToString());
+        command.Parameters.AddWithValue("allowed", OutboxStoreRules.IsDispatchOutcome(state));
         command.Parameters.Add("test_now", NpgsqlDbType.TimestampTz).Value = (object?)InstanceAuthorityClock.TestUtcNow?.Invoke() ?? DBNull.Value;
         command.Parameters.AddWithValue("claimed", OutboxRecordState.Claimed.ToString());
         command.Parameters.Add("code", NpgsqlDbType.Text).Value = (object?)code ?? DBNull.Value;

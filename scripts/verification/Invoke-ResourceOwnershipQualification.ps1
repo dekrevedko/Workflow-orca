@@ -9,9 +9,9 @@ $output=New-EphemeralEvidenceDirectory ([IO.Path]::GetFullPath($OutputDirectory,
 $records=@()
 $runtimePath='verification/tla/resource-coverage/R03-runtime-inventory.json'
 $modelPath='verification/tla/resource-coverage/R03-model-inventory.json'
-if((Get-FileHash $runtimePath).Hash -ine '75eb9476e091b4e5e04e9d7bfee3d2d7f3f3ce23921d113d1d5cb16e8859a05f' -or
+if((Get-FileHash $runtimePath).Hash -ine '365894f8b808ae9932b16e059c2f0f91944ce7aac2757f6ed500651aaf7dcd98' -or
    (Get-FileHash $modelPath).Hash -ine 'a56045a56c00ef2b3f96e53564db2ff1aef0cab253f0ce335dba6535b81d3fca' -or
-   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine 'f18c9b44e2de8dde0eb34d0d5c2728fd8afd2bd77ef5ea13cd3b26eac65b3d30'){
+   (Get-FileHash 'scripts/verification/test_resource_ownership_controls.py').Hash -ine 'e3ef761fefb5cf9c156da33318ae0a8f76158a8e1f03bd14c9284f8614c0e56d'){
     throw '[R03.ReviewedInputs] Reviewed runtime/model/control identity changed.'
 }
 $runtime=Get-Content $runtimePath -Raw|ConvertFrom-Json

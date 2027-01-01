@@ -38,6 +38,7 @@ public sealed class NativeMetadataApiGuards
     [InlineData("same-context-race")]
     [InlineData("reentrant-registration")]
     [InlineData("native-missing-install")]
+    [InlineData("execution-resource")]
     [InlineData("static-bootstrap")]
     [InlineData("f1-positive-generated")]
     [InlineData("f1-positive-legacy")]

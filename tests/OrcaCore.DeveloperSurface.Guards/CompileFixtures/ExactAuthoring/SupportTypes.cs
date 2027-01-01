@@ -12,6 +12,7 @@ public sealed class StartIdempotencyKey;
 public sealed class StartIdempotencyConflict;
 public sealed class WorkflowOutcomeName;
 public sealed class AuthoredBranchId;
+public sealed class ExecutionResourceName;
 public sealed class TransientPoolName;
 public sealed class ResourceLeaseRequest;
 public sealed class ReadOnlyStateSnapshot<T>;

@@ -5,6 +5,7 @@ using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
+using OrcaCore.ProviderCertification;
 using OrcaCore.Providers.PostgreSql;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
 using Testcontainers.PostgreSql;
@@ -19,8 +20,10 @@ public sealed class LeaseFailureBoundaryTests
     private static readonly ResourceLeaseRequest Pair = ResourceLeaseRequest.Create(
         ResourceLeaseRequirement.Require(Press), ResourceLeaseRequirement.Require(Crane));
 
-    [Fact]
-    public async Task Issue127_ReviewOnOnePoolUpdatesBothDiagnosticViewsWithoutReclaimingEitherTicket()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Issue127_ReviewOnOnePoolUpdatesBothDiagnosticViewsWithoutReclaimingEitherTicket(bool competingOwner)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(50));
@@ -51,7 +54,8 @@ public sealed class LeaseFailureBoundaryTests
         Assert.Equal(instance.InstanceId, prior.InstanceId);
         await first.StopAsync(ct);
         await Task.Delay(TimeSpan.FromMilliseconds(400), TimeProvider.System, ct);
-        using var next = Worker(db, flow, new Reject(), reviewPress: true);
+        var peer = competingOwner ? new StorageReservationProbe.CancellationHandoff(instance.InstanceId) : null;
+        using var next = Worker(db, flow, new Reject(), reviewPress: true, handoff: peer);
         await next.StartAsync(ct);
         var diagnostics = next.Services.GetRequiredService<IDurableResourceLeaseDiagnostics>();
         var listed = await SingleAsync(next, ct);
@@ -77,6 +81,16 @@ public sealed class LeaseFailureBoundaryTests
         var handle = next.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
         var recovered = await handle.GetInstanceAsync(instance.InstanceId, ct);
         Assert.Equal(WorkflowCancellationRequestStatus.Requested, await recovered.RequestCancellationAsync(ct));
+        // Requested acknowledges the command. A peer can still own the instance before cleanup.
+        var terminal = recovered.WaitForTerminalAsync(ct);
+        if (peer is not null)
+        {
+            Assert.Equal(WorkflowInstanceStatus.CancellationRequested, (await recovered.GetSnapshotAsync(ct)).Status);
+            Assert.False(terminal.IsCompleted);
+            await AssertReservedAsync(next, 1, ct);
+            await peer.ReleaseAsync(next.Services, ct);
+        }
+        Assert.Equal(WorkflowInstanceStatus.Cancelled, (await terminal).Status);
         await AssertReservedAsync(next, 0, ct);
         await next.StopAsync(ct);
     }
@@ -257,12 +271,14 @@ public sealed class LeaseFailureBoundaryTests
         Assert.Equal(expected, (await pools.GetAsync(Crane, ct)).ReservedUnits);
     }
 
-    private static IHost Worker(PostgreSqlContainer db, DurableWorkflowDefinition<int, int> flow, Reject reject, bool reviewPress = false)
+    private static IHost Worker(PostgreSqlContainer db, DurableWorkflowDefinition<int, int> flow, Reject reject,
+        bool reviewPress = false, StorageReservationProbe.CancellationHandoff? handoff = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddSingleton<IMessageDispatcher, Lifecycle>().AddSingleton(reject);
         reject.RejectionSource?.Register<Reject>(builder.Services);
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
+        handoff?.Register(builder.Services);
         builder.Services.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
         {
             StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 2, StepThrottles = [] },

@@ -6,6 +6,8 @@ The workflow, a capacity obligation and a delivery attempt can have different li
 
 The local baseline is `codex/lease-confirmation-outcomes` at `5aa87e41`. Its [confirmation policy](../../../src/OrcaCore.Engine.Durable/Driver/LeaseConfirmationTransitions.cs) already describes six permitted publication edges. It is a useful reference for checking a transition without doing I/O. Its attempt state is distinct from the persisted obligation. This proposal does not assume that branch is merged.
 
+The branch now includes master `1f3014f2`. See [what changed for this design](artifacts/combined-openspec-provenance-2026-12-31.md#effect-on-this-change) before starting a migration slice.
+
 ## Goals / Non-Goals
 
 Make “is this transition allowed, and what follows?” answerable without mutation. Eliminate duplicated decisions at the selected boundaries. Preserve public results, error precedence, telemetry, wire values, transactions, clock sampling, dispatch counts, data recovery and each engine's guarantees. Keep the implementation small enough to audit.

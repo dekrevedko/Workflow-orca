@@ -832,7 +832,10 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
                 ActiveStep = activeStep,
                 LifecycleEvents = lifecycleEvents.ToArray()
             };
-            Volatile.Write(ref publishedSnapshot, snapshot);
+            // The reader can build a terminal snapshot before CommitSnapshot has
+            // detached its root state. Do not let output observers see it yet.
+            if (!LifecycleMachine.TerminalStatuses.Contains(snapshot.Status))
+                Volatile.Write(ref publishedSnapshot, snapshot);
             return snapshot;
         }
     }
@@ -890,7 +893,7 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
 
     bool IWorkflowInstance.HasPublishedState => Volatile.Read(ref hasPublishedState);
 
-    void IWorkflowInstance.PublishState()
+    void IWorkflowInstance.PublishState(EphemeralWorkflowInstanceSnapshot committed)
     {
         stateAccess.Wait();
         try
@@ -900,6 +903,8 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
             {
                 publishedState = snapshot;
                 Volatile.Write(ref hasPublishedState, true);
+                if (LifecycleMachine.TerminalStatuses.Contains(committed.Status))
+                    Volatile.Write(ref publishedSnapshot, committed);
             }
         }
         finally

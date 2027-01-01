@@ -22,9 +22,13 @@ internal sealed class ResourceGovernanceCoordinator
     private readonly ObservableGauge<long>[] gauges;
     private int waiterCount;
 
-    internal ResourceGovernanceCoordinator(EphemeralWorkflowEngineOptions options)
+    private readonly IReadOnlyDictionary<ExecutionResourceName, LocalResourceBudget> ordinary;
+
+    internal ResourceGovernanceCoordinator(EphemeralWorkflowEngineOptions options, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ordinary = options.ExecutionResources.Profiles.ToDictionary(p => p.Key,
+            p => new LocalResourceBudget(options.ExecutionResources, p.Key, clock ?? TimeProvider.System));
         governanceWaitStarting = options.GovernanceWaitStarting;
         transientPools = options.TransientPools.ToDictionary(
             pair => pair.Key,
@@ -51,6 +55,14 @@ internal sealed class ResourceGovernanceCoordinator
                 OrcaCoreMetrics.GovernanceCancellations,
                 () => Observe(snapshot => snapshot.Cancellations))
         ];
+    }
+
+    internal LocalResourceBudget Budget(ExecutionResourceBinding binding) => ordinary[binding.Resource];
+
+    internal Task<GovernanceLease> WaitForOrdinaryAsync(ExecutionResourceBinding binding, CancellationToken token)
+    {
+        governanceWaitStarting?.Invoke();
+        return Budget(binding).AcquireAsync(binding.WorkloadClass, token);
     }
 
     internal async ValueTask<GovernanceLease> EnterStepAsync(
@@ -248,10 +260,15 @@ internal sealed class GovernanceLease : IAsyncDisposable
     private int disposed;
     private int disposalTransferred;
 
-    internal GovernanceLease(Action? release)
+    private readonly Func<bool>? authorize;
+
+    internal GovernanceLease(Action? release, Func<bool>? authorize = null)
     {
         this.release = release;
+        this.authorize = authorize;
     }
+
+    internal bool Authorize() => Volatile.Read(ref disposed) == 0 && (authorize?.Invoke() ?? true);
 
     public ValueTask DisposeAsync()
     {

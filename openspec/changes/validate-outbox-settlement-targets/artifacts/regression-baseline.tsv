@@ -1,0 +1,393 @@
+provider	test	outcome
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "continuation", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "continuation", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "custom", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "custom", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-ready", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-ready", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-start", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-start", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "entered", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "entered", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "untyped", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.CanceledRequestChangesNothing(shape: "untyped", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "continuation", episodes: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "custom", episodes: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "dag-start", episodes: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "entered", episodes: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "untyped", episodes: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.FailureLimitRecordsOnePoisonDecision(target: 3)	Passed
+InMemory	InMemoryOutboxTargetTests.FailureLimitRecordsOnePoisonDecision(target: 4)	Passed
+InMemory	InMemoryOutboxTargetTests.MaterializationFailureNeedsAWorkerGrantAndKeepsDetail	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "continuation", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "continuation", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "custom", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "custom", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-ready", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-ready", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-start", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-start", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "entered", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "entered", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "untyped", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "untyped", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 3, state: "Retryable", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "absent", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "absent", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "destination", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "destination", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "earlier-attempt", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "earlier-attempt", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "incarnation", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "incarnation", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "writer", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "writer", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: -1)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: -2147483648)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 0)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 2)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 2147483647)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 5)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 999)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: -1)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: -2147483648)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 0)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 2)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 2147483647)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 5)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 999)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: -1)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: -2147483648)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 0)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 2)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 2147483647)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 5)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 999)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: -1)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: -2147483648)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 0)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 2)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 2147483647)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 5)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 999)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: -1)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: -2147483648)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 2147483647)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 5)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: -1)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: -2147483648)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 0)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 2)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 2147483647)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 5)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 999)	Failed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: -1)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: -2147483648)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 0)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 2)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 2147483647)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 5)	Passed
+InMemory	InMemoryOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.RetryChargesOneFailureAndKeepsItsSchedule	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "continuation", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "continuation", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "custom", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "custom", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-ready", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-ready", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-start", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-start", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "entered", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "entered", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "untyped", target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "untyped", target: 999)	Passed
+InMemory	InMemoryOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 1)	Passed
+InMemory	InMemoryOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 3)	Passed
+InMemory	InMemoryOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 4)	Passed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: -1, accepted: False)	Failed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: 0, accepted: False)	Failed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: 1, accepted: True)	Passed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: 2, accepted: False)	Failed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: 3, accepted: True)	Passed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: 4, accepted: True)	Passed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: 5, accepted: False)	Failed
+InMemory	TestStoreOutboxTargetTests.TargetIsLimitedToDispatchOutcomes(target: 999, accepted: False)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "continuation", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "continuation", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "custom", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "custom", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-ready", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-ready", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-start", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-start", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "entered", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "entered", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "untyped", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.CanceledRequestChangesNothing(shape: "untyped", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "continuation", episodes: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "custom", episodes: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "dag-start", episodes: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "entered", episodes: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "untyped", episodes: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.FailureLimitRecordsOnePoisonDecision(target: 3)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.FailureLimitRecordsOnePoisonDecision(target: 4)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.MaterializationFailureNeedsAWorkerGrantAndKeepsDetail	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "continuation", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "continuation", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "custom", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "custom", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-ready", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-ready", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-start", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-start", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "entered", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "entered", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "untyped", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "untyped", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 3, state: "Retryable", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "absent", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "absent", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "destination", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "destination", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "earlier-attempt", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "earlier-attempt", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "incarnation", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "incarnation", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "writer", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "writer", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: -1)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: -2147483648)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 0)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 2)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 2147483647)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 5)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 999)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: -1)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: -2147483648)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 0)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 2)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 2147483647)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 5)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 999)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: -1)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: -2147483648)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 0)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 2)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 2147483647)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 5)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 999)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: -1)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: -2147483648)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 0)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 2)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 2147483647)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 5)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 999)	Failed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: -1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: -2147483648)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 2147483647)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 5)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: -1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: -2147483648)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 2147483647)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 5)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: -1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: -2147483648)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 0)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 2)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 2147483647)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 5)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.RetryChargesOneFailureAndKeepsItsSchedule	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "continuation", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "continuation", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "custom", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "custom", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-ready", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-ready", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-start", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-start", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "entered", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "entered", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "untyped", target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "untyped", target: 999)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 1)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 3)	Passed
+PostgreSql	PostgreSqlOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 4)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "continuation", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "continuation", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "custom", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "custom", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-ready", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-ready", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-start", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "dag-start", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "entered", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "entered", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "untyped", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.CanceledRequestChangesNothing(shape: "untyped", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "continuation", episodes: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "custom", episodes: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "dag-start", episodes: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "entered", episodes: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.ExplicitPoisonDetailSurvivesLaterMarks(shape: "untyped", episodes: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.FailureLimitRecordsOnePoisonDecision(target: 3)	Passed
+SqlServer	SqlServerOutboxTargetTests.FailureLimitRecordsOnePoisonDecision(target: 4)	Passed
+SqlServer	SqlServerOutboxTargetTests.MaterializationFailureNeedsAWorkerGrantAndKeepsDetail	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "continuation", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "continuation", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "custom", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "custom", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-ready", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-ready", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-start", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "dag-start", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "entered", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "entered", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "untyped", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.OnlyTheCurrentLiveAttemptSettles(shape: "untyped", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "continuation", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "custom", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-ready", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "dag-start", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 3, state: "Retryable", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "entered", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 1, state: "Dispatched", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 3, state: "Retryable", nextAttempt: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.PermittedTargetConsumesTheAttemptOnceWithoutAGrant(shape: "untyped", target: 4, state: "Poisoned", nextAttempt: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "absent", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "absent", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "destination", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "destination", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "earlier-attempt", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "earlier-attempt", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "incarnation", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "incarnation", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "matching", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "writer", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.RedriveRequiresItsCurrentAttemptAndMatchingGrant(defect: "writer", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: -1)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: -2147483648)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 0)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 2)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 2147483647)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 5)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "continuation", target: 999)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: -1)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: -2147483648)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 0)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 2)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 2147483647)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 5)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "custom", target: 999)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: -1)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: -2147483648)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 0)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 2)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 2147483647)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 5)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-ready", target: 999)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: -1)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: -2147483648)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 0)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 2)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 2147483647)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 5)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "dag-start", target: 999)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: -1)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: -2147483648)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 2147483647)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 5)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "entered", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: -1)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: -2147483648)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 0)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 2)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 2147483647)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 5)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "untyped", target: 999)	Failed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: -1)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: -2147483648)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 0)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 2)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 2147483647)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 5)	Passed
+SqlServer	SqlServerOutboxTargetTests.RefusedTargetKeepsTheLiveAttempt(shape: "waiting", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.RetryChargesOneFailureAndKeepsItsSchedule	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "continuation", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "continuation", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "custom", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "custom", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-ready", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-ready", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-start", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "dag-start", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "entered", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "entered", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "untyped", target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.SuppliedIncarnationIsCheckedOnDirectSettlement(shape: "untyped", target: 999)	Passed
+SqlServer	SqlServerOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 1)	Passed
+SqlServer	SqlServerOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 3)	Passed
+SqlServer	SqlServerOutboxTargetTests.UnenteredPublicationRefusesEveryOrdinaryMark(target: 4)	Passed

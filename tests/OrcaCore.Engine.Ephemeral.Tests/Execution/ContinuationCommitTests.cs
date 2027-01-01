@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using OrcaCore.Abstractions.Ids;
 using OrcaCore.Engine.Ephemeral.Execution;
 using OrcaCore.Hosting;
 using Xunit;
@@ -494,6 +495,63 @@ public sealed class ContinuationCommitTests
             await AssertCancellationDuringFinalSelector(throwSelector: false);
             await AssertCancellationDuringFinalSelector(throwSelector: true);
             await AssertEarlierTerminalPreservesAcceptedRequest();
+        }
+    }
+
+    [Trait("AC", "AC-641")]
+    [Theory]
+    [InlineData(WorkflowInstanceStatus.Completed)]
+    [InlineData(WorkflowInstanceStatus.Failed)]
+    [InlineData(WorkflowInstanceStatus.Cancelled)]
+    public async Task TerminalOutputCannotPrecedeItsCommittedState(WorkflowInstanceStatus status)
+    {
+        var clock = new FakeTimeProvider(Now);
+        using var publication = new PublicationGate();
+        await using var host = new Host(clock, storage: publication);
+        var selecting = Signal();
+        using var resume = new ManualResetEventSlim();
+        var definition = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(role => new State { Role = role }).Delay(TimeSpan.FromSeconds(1))
+            .Then(context => { context.State.Count++; return ValueTask.CompletedTask; })
+            .End(state =>
+            {
+                selecting.TrySetResult();
+                if (!resume.Wait(Guard, Token)) throw new TimeoutException("selector was not released");
+                if (status == WorkflowInstanceStatus.Failed) throw new InvalidOperationException("selector failed");
+                return state.Value.Count;
+            }).Build();
+        var job = (await host.Registry.Register(definition).GetHandleOrThrow().StartOrGetAsync(
+            "terminal", StartIdempotencyKey.Create("terminal"), Token)).GetHandleOrThrow();
+        (await job.GetStateAsync<State>(Token)).Count.Should().Be(0);
+        Task<WorkflowCancellationRequestStatus>? request = null;
+        try
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            await selecting.Task.WaitAsync(Guard, Token);
+            if (status == WorkflowInstanceStatus.Cancelled)
+                request = job.RequestCancellationAsync(Token).AsTask();
+            resume.Set();
+            await publication.Entered.Task.WaitAsync(Guard, Token);
+            (await job.GetOutputAsync(Token)).Should().BeOfType<WorkflowOutputResult<int>.Pending>();
+            (await job.GetSnapshotAsync(Token)).Status.Should().NotBe(status);
+            (await job.GetStateAsync<State>(Token)).Count.Should().Be(0);
+            var waiting = job.WaitForOutputAsync(Token).AsTask();
+            waiting.IsCompleted.Should().BeFalse();
+            publication.Resume.Set();
+            if (status == WorkflowInstanceStatus.Completed)
+                (await waiting.WaitAsync(Guard, Token)).Should().Be(1);
+            else
+                await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(() => waiting.WaitAsync(Guard, Token));
+            (await job.GetSnapshotAsync(Token)).Status.Should().Be(status);
+            (await job.GetStateAsync<State>(Token)).Count.Should().Be(1);
+            if (request is not null)
+                (await request.WaitAsync(Guard, Token)).Should().Be(WorkflowCancellationRequestStatus.Requested);
+            await job.WaitForSettlementAsync(Token).AsTask().WaitAsync(Guard, Token);
+        }
+        finally
+        {
+            resume.Set();
+            publication.Resume.Set();
         }
     }
 
@@ -1119,14 +1177,42 @@ public sealed class ContinuationCommitTests
                 : new StepResult.WaitForEvent(Ready, Key));
     }
 
+    // Hold the lane between constructing the terminal snapshot and publishing
+    // its detached state. Facade reads can still look up the instance.
+    private sealed class PublicationGate : IInstanceRegistry, IDisposable
+    {
+        private readonly InMemoryInstanceRegistry inner = new();
+        private int held;
+        internal TaskCompletionSource Entered { get; } = Signal();
+        internal ManualResetEventSlim Resume { get; } = new();
+
+        public bool TryGet(InstanceId id, out object? instance)
+        {
+            var found = inner.TryGet(id, out instance);
+            if (instance is IWorkflowInstance runtime && runtime.Lifetime.IsTerminal &&
+                Interlocked.Exchange(ref held, 1) == 0)
+            {
+                Entered.TrySetResult();
+                if (!Resume.Wait(Guard, Token)) throw new TimeoutException("terminal state publication was not released");
+            }
+            return found;
+        }
+
+        public void Save<T>(WorkflowInstance<T> instance) => inner.Save(instance);
+        public IReadOnlyCollection<object> GetMany(IReadOnlyCollection<InstanceId> ids) => inner.GetMany(ids);
+        public IReadOnlyCollection<object> List() => inner.List();
+        public bool Remove(InstanceId id) => inner.Remove(id);
+        public void Dispose() => Resume.Dispose();
+    }
+
     private sealed class Host : IAsyncDisposable
     {
         private readonly ServiceProvider services;
-        internal Host(TimeProvider? clock = null, InstanceExecutionLane? lane = null, BodyGate? gate = null)
+        internal Host(TimeProvider? clock = null, InstanceExecutionLane? lane = null, BodyGate? gate = null, IInstanceRegistry? storage = null)
         {
             services = new ServiceCollection().AddSingleton(gate ?? new BodyGate()).AddTransient<GateStep>()
                 .AddTransient<DynamicWaitStep>().AddTransient<RollbackEntryStep>().AddTransient<FailSiblingStep>().BuildServiceProvider();
-            Storage = new InMemoryInstanceRegistry();
+            Storage = storage ?? new InMemoryInstanceRegistry();
             Lane = lane ?? new InstanceExecutionLane();
             Engine = new EphemeralWorkflowEngine(clock ?? TimeProvider.System,
                 new EphemeralWorkflowEngineOptions { MaxConcurrentExecutionPathsPerInstance = 3 },
@@ -1135,7 +1221,7 @@ public sealed class ContinuationCommitTests
             Router = new EphemeralWorkflowEventRouter(Engine, Registry);
         }
         internal EphemeralWorkflowEngine Engine { get; }
-        internal InMemoryInstanceRegistry Storage { get; }
+        internal IInstanceRegistry Storage { get; }
         internal InstanceExecutionLane Lane { get; }
         internal EphemeralWorkflowDefinitionRegistry Registry { get; }
         internal EphemeralWorkflowEventRouter Router { get; }

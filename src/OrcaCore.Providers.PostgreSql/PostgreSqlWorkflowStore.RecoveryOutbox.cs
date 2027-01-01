@@ -26,6 +26,12 @@ internal sealed partial class PostgreSqlWorkflowStore : IExternalDispatchGuard
         return stored with { Payload = write.Payload, DispatchAttempt = write.DispatchAttempt };
     }
 
+    // Only the exact name that this provider writes is a state. Enum parsing also accepts numbers, other casing,
+    // padding and lists of names. Such text reads as -1, which is never defined, so nothing settles or resends it.
+    private static OutboxRecordState StoredOutboxState(string stored) =>
+        Enum.TryParse<OutboxRecordState>(stored, out var state) && state.ToString() == stored
+            ? state : (OutboxRecordState)(-1);
+
     private static async Task<Publication?> LockPublicationAsync(NpgsqlConnection connection,
         NpgsqlTransaction transaction, Guid id, CancellationToken token)
     {
@@ -44,7 +50,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IExternalDispatchGuard
             WorkerWriterKey = reader.IsDBNull(5) ? null : reader.GetString(5)
         };
         return new(RestorePublication(write, reader.IsDBNull(6) ? null : reader.GetString(6)), reader.GetGuid(0),
-            Enum.Parse<OutboxRecordState>(reader.GetString(3)),
+            StoredOutboxState(reader.GetString(3)),
             reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4));
     }
 
@@ -135,8 +141,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IExternalDispatchGuard
             await transaction.CommitAsync(token).ConfigureAwait(false);
             return false;
         }
-        if (state is not (OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned))
-            return false;
+        if (!OutboxStoreRules.IsDispatchOutcome(state)) return false;
         if (write.EventIdentity is not null && !release && write.EnteredAttempt != attempt)
         {
             if (state != OutboxRecordState.Poisoned || code != RecoveryRules.MaterializationFailed ||

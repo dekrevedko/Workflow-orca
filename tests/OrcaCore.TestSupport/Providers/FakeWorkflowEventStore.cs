@@ -607,12 +607,13 @@ public sealed class FakeWorkflowEventStore :
 
         lock (gate)
         {
-            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record)
+            if (CurrentClaim(outboxRecordId, dispatchAttempt) is { } record &&
+                state is OutboxRecordState.Dispatched or OutboxRecordState.Retryable or OutboxRecordState.Poisoned)
             {
                 outbox[outboxRecordId] = record with
                 {
                     State = state,
-                    ClaimedUntil = state == OutboxRecordState.Claimed ? record.ClaimedUntil : null
+                    ClaimedUntil = null
                 };
                 return Task.FromResult(true);
             }

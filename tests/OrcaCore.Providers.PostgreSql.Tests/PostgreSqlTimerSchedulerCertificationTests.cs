@@ -35,6 +35,17 @@ public sealed class PostgreSqlTimerSchedulerCertificationTests : TimerSchedulerC
     }
 
     [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task AtomicOrdinaryDispatch()
+    {
+        await using var peer = new PostgreSqlWorkflowStore(container.GetConnectionString());
+        await peer.InitializeAsync(TestContext.Current.CancellationToken);
+        await using var database = new Npgsql.NpgsqlConnection(container.GetConnectionString());
+        await InstanceOwnerTests.VerifyOrdinaryAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            peer, TestContext.Current.CancellationToken, database);
+    }
+
+    [Fact]
     [Trait("AC", "AC-648")]
     public async Task BlockedOwnerRenewalTimesOutAndCannotReviveAfterTakeover()
     {

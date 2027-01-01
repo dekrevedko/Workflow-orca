@@ -16,6 +16,8 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
     private volatile ExecutionGrant grant;
     private int retired;
     private int responsive = 1;
+    private bool ordinary;
+    private bool interruptedRenewal;
     private Driver.DurableContinuationWake? pendingWake;
 
     // Nested commits share the outer grant. Coalesce their hints until the
@@ -79,6 +81,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         ProtectedPosition? position = null;
         var inspecting = false;
         var pendingConfirmations = false;
+        var wake = false;
         var taken = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
             // Definition-less callbacks can adopt an existing partition only for the
             // matched inbox command. They cannot create a binding or run a definition.
@@ -92,9 +95,12 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
                     row.ElectedStop is null && row.EvidenceCheckAt is null;
                 position = row.ProtectedHead;
                 inspecting = row.EvidenceCheckAt is not null;
-                return (runtime.Partition ?? row.Partition) is { } partition
+                var grant = (runtime.Partition ?? row.Partition) is { } partition
                     ? row.Take(runtime.Boot, partition, now, control, driving) : null;
+                wake = row.ReleasedResources is not null;
+                return grant;
             }, token).ConfigureAwait(false);
+        if (wake) runtime.ContinuationWake?.SignalResource();
         return taken is null ? null : new DurableInstanceOwner(runtime, instance, taken)
             { HasPendingConfirmations = pendingConfirmations, inheritedPosition = position, inspectingEvidence = inspecting };
     }
@@ -162,10 +168,32 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-        catch (Exception) { /* Uncertain renewal permanently retires this owner. */ }
+        // SqlClient can report cancellation of a blocked renewal as a database
+        // error. Disposal can resolve that uncertainty only by releasing the
+        // same revision. A renewal that committed without a reply fails that check.
+        catch (System.Data.Common.DbException) when (ordinary && token.IsCancellationRequested)
+        {
+            interruptedRenewal = true;
+            return;
+        }
+        catch (Exception)
+        {
+            if (ordinary) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("owner_renewal_uncertain");
+        }
         if (token.IsCancellationRequested) return;
         Interlocked.Exchange(ref retired, 1);
         runtime.RequestStepCancellation(instance, epoch: grant.Epoch);
+    }
+
+    internal async ValueTask<PhysicalDispatch?> ConfirmOrdinaryAsync(PhysicalDispatch dispatch,
+        CancellationToken token, CancellationToken admissionToken)
+    {
+        if (Retired || runtime.Authority is not IOrdinaryAdmissionStore store) return null;
+        ordinary = true;
+        // This is an entry check, never a second authorization or charge.
+        var current = await store.UpdateAuthorityAsync(instance.Value, (row, now) =>
+            !admissionToken.IsCancellationRequested && row.ConfirmOrdinary(dispatch, now), token).ConfigureAwait(false);
+        return current && !Retired && !admissionToken.IsCancellationRequested ? dispatch : null;
     }
 
     internal async ValueTask<PhysicalDispatch?> BeginAsync(long generation, string operation, int attempt,
@@ -213,7 +241,25 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception error) { step.SignalActivity(error); }
+        // The body has returned when its supervision token is stopped. SqlClient
+        // can report the interrupted observation as a database exception. The
+        // independent return write and publication fence must still succeed.
+        catch (System.Data.Common.DbException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (ordinary) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("activity_uncertain");
+            step.SignalActivity(error);
+        }
+    }
+
+    internal async Task WithdrawUnenteredAsync(PhysicalDispatch entry)
+    {
+        if (await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+                (row, now) => row.WithdrawUnentered(entry, now), CancellationToken.None).ConfigureAwait(false))
+        {
+            Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("unentered");
+            runtime.ContinuationWake?.SignalResource();
+        }
     }
 
     internal async Task ReturnedAsync(PhysicalDispatch entry)
@@ -223,8 +269,12 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             try
             {
                 var recorded = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-                    (row, now) => row.RecordReturn(entry, now), CancellationToken.None).ConfigureAwait(false);
-                if (!recorded) throw new InvalidOperationException("Physical dispatch identity mismatch.");
+                    (row, now) => (Ok: row.RecordReturn(entry, now), Wake: row.ReleasedResources is not null,
+                        Overlap: row.Activity.GetValueOrDefault(entry.Id)?.OrdinaryExpired == true),
+                    CancellationToken.None).ConfigureAwait(false);
+                if (!recorded.Ok) throw new InvalidOperationException("Physical dispatch identity mismatch.");
+                if (recorded.Wake) runtime.ContinuationWake?.SignalResource();
+                if (recorded.Overlap) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("possible_overlap");
                 return;
             }
             catch (Exception) when (i < 2)
@@ -240,8 +290,17 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         await renewal.ConfigureAwait(false);
         stopped.Dispose();
         if (Interlocked.Exchange(ref retired, 1) != 0) return;
-        var released = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-            (row, now) => row.Release(grant, now, Retry), CancellationToken.None).ConfigureAwait(false);
+        var released = false;
+        try
+        {
+            released = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
+                (row, now) => row.Release(grant, now, Retry), CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (interruptedRenewal && !released)
+                Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("owner_renewal_uncertain");
+        }
         if (released) pendingWake?.Signal();
     }
 }

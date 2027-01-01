@@ -21,7 +21,7 @@
       "capability": "state-driven-runtime",
       "operation": "ADDED",
       "requirement": "Internal transition checks and application share one decision",
-      "blockSha256": "79df1355de765b4b9bd897008273c4f4858d9f5af22cb7499ec83a21b99bd6bd"
+      "blockSha256": "b8a74d52dd4de5c6a3701fda2e5b3f0695944b03ee776bfbec19db1ee4e27409"
     }
   ],
   "canonicalEdits": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/internal-lifecycle-canonical.json",
@@ -51,5 +51,6 @@
     "5.1",
     "5.2"
   ],
+  "formattingRevision": "The integration with master 1f3014f2 moves one existing sentence of the state-driven-runtime requirement into its last scenario for strict OpenSpec 2.4 validation. The requirement hash above includes that move. The provenance hash identifies the original adoption record.",
   "provenanceSha256": "54598bd7f7a33d10d8382392dd237afb845fd837f550c455e7c7c993c508998f"
 }

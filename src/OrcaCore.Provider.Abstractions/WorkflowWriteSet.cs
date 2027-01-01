@@ -21,6 +21,12 @@ internal static class WorkflowWriteSet
 
     internal static ProviderCommitBatch Capture(ProviderCommitBatch source) => source with
     {
+        WaitIds = source.WaitIds?.ToArray(),
+        Parking = source.Parking is { } parking ? parking with
+        {
+            Checkpoint = parking.Checkpoint with { Payload = parking.Checkpoint.Payload.ToArray() },
+            Attempts = new Dictionary<string, AttemptPosition>(parking.Attempts)
+        } : null,
         Events = source.Events.Select(DetachEvent).ToArray(),
         Subscriptions = source.Subscriptions?.Select(s => s with { Members = s.Members.ToArray() }).ToArray(),
         Activation = source.Activation is { } activation

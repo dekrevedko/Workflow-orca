@@ -66,6 +66,9 @@ public sealed class HostedPolicyTimingTests
         try
         {
             var (_, drain) = await claims.Requests.Reader.ReadAsync(token);
+            // The scheduler creates one disarmed resource wake timer before claiming work.
+            Assert.Equal(Timeout.InfiniteTimeSpan, await clock.Delays.Reader.ReadAsync(token));
+            Assert.False(clock.Delays.Reader.TryPeek(out _));
             Task? stop = null;
             if (applicationFirst) lifetime.StopApplication();
             else stop = pump.StopAsync(outer.Token);

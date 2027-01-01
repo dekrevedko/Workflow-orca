@@ -5,6 +5,7 @@ using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
+using OrcaCore.ProviderCertification;
 using OrcaCore.Providers.PostgreSql;
 using OrcaCore.TestSupport;
 using Testcontainers.PostgreSql;
@@ -14,8 +15,10 @@ namespace OrcaCore.Integration.Tests.CurrentSurface;
 [Trait("Container", "PostgreSql")]
 public sealed class ColdRecoveryTests
 {
-    [Fact]
-    public async Task Issue104_OldWorkerLeavesNewVersionRunnableForOwner()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Issue104_OldWorkerLeavesNewVersionRunnableForOwner(bool holdStart)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(45));
@@ -26,18 +29,38 @@ public sealed class ColdRecoveryTests
         var old = Workflow.Durable<int>(id, DefinitionVersion.Initial).Init<int>(i => i).End(_ => -1).Build();
         var current = Workflow.Durable<int>(id, new DefinitionVersion(2)).Init<int>(i => i)
             .Delay(TimeSpan.FromSeconds(2)).End(s => s.Value).Build();
-        using var first = Worker(db, current);
+        var handoff = holdStart ? new StorageReservationProbe.StartHandoff() : null;
+        using var first = Worker(db, current, handoff);
         await first.StartAsync(ct);
         var instance = (await Handle(first, current).StartOrGetAsync(42, StartIdempotencyKey.Create("upgrade"), ct)).GetHandleOrThrow();
+        // A returned start handle can precede the first drive. Only the v2 worker
+        // can register this delay, so hand over the timer after that commit.
+        var stream = new WorkflowStreamId(instance.InstanceId);
+        var source = first.Services.GetRequiredService<IWorkflowEventStore>();
+        async Task<WorkflowTimerScheduledEvent?> ScheduledAsync() =>
+            (await source.LoadTailAsync(stream, StreamVersion.Empty, ct)).OfType<WorkflowTimerScheduledEvent>().SingleOrDefault();
+
+        if (handoff is not null)
+        {
+            try { Assert.Null(await ScheduledAsync()); }
+            finally { await handoff.ReleaseAsync(instance.InstanceId, first.Services, ct); }
+        }
+        WorkflowTimerScheduledEvent? scheduled;
+        while ((scheduled = await ScheduledAsync()) is null)
+            await Task.Delay(TimeSpan.FromMilliseconds(40), TimeProvider.System, ct);
         await first.StopAsync(ct);
         using var previous = Worker(db, old);
         await previous.StartAsync(ct);
-        await Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, ct);
         var events = previous.Services.GetRequiredService<IWorkflowEventStore>();
+        // Leave the old worker alone for the original interval, including on a slow
+        // sweep. The owner cannot mask a missing fire or an incompatible-worker park.
+        await Task.Delay(TimeSpan.FromSeconds(5), TimeProvider.System, ct);
+        while (!(await events.LoadTailAsync(stream, StreamVersion.Empty, ct)).OfType<WorkflowTimerFiredEvent>().Any())
+            await Task.Delay(TimeSpan.FromMilliseconds(40), TimeProvider.System, ct);
         async Task CheckAsync()
         {
-            var journal = await events.LoadTailAsync(new WorkflowStreamId(instance.InstanceId), StreamVersion.Empty, ct);
-            Assert.Single(journal.OfType<WorkflowTimerFiredEvent>());
+            var journal = await events.LoadTailAsync(stream, StreamVersion.Empty, ct);
+            Assert.Equal(scheduled.TimerId, Assert.Single(journal.OfType<WorkflowTimerFiredEvent>()).TimerId);
             Assert.Empty(journal.OfType<WorkflowParkedEvent>());
             Assert.Empty(journal.OfType<WorkflowContinuationAttemptFailedEvent>());
         }
@@ -95,6 +118,10 @@ public sealed class ColdRecoveryTests
         var instance = (await Handle(first, flow).StartOrGetAsync(42, StartIdempotencyKey.Create("parked"), ct)).GetHandleOrThrow();
         var projections = first.Services.GetRequiredService<IWorkflowProjectionStore>();
         const string diagnostic = "Continuation advancement failed 5 times; last: NotSupportedException: value refused";
+        // Start acceptance can precede the worker's commit of the delay.
+        var parked = await DurableObservation.ReadUntilAsync(instance,
+            snapshot => snapshot.Status == WorkflowInstanceStatus.Waiting, ct);
+        Assert.Equal(WorkflowInstanceStatus.Waiting, parked.Status);
         // Reproduce an old stored diagnostic. A live managed stream rejects
         // standalone projection imports, so seed the historical row in the fixture database.
         await using (var connection = new Npgsql.NpgsqlConnection(db.GetConnectionString()))
@@ -217,13 +244,15 @@ public sealed class ColdRecoveryTests
     private static DurableDefinitionHandle<T, T> Handle<T>(IHost host, DurableWorkflowDefinition<T, T> flow) =>
         host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
 
-    private static IHost Worker<T>(PostgreSqlContainer db, DurableWorkflowDefinition<T, T> flow)
+    private static IHost Worker<T>(PostgreSqlContainer db, DurableWorkflowDefinition<T, T> flow,
+        StorageReservationProbe.StartHandoff? handoff = null)
     {
         var builder = Host.CreateEmptyApplicationBuilder(null);
         builder.Services.AddTransient<Increment>().AddSingleton<IMessageDispatcher, Lifecycle>();
         builder.Services.AddOrcaCorePostgreSqlDurableProvider(new(db.GetConnectionString(), "public"));
         builder.Services.AddOrcaCoreEventReader(WorkflowEventContract.Create(EventName.Create("resume"), EventContractVersion.Initial));
         builder.Services.AddOrcaCoreDurableEngine(DurableTestHosts.CreateOptions()).AddWorkflow(flow);
+        handoff?.Register(builder.Services);
         return builder.Build();
     }
 

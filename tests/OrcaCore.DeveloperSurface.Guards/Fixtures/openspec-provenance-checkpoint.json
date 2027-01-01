@@ -1,11 +1,24 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 373,
-  "recordBytes": 99098,
-  "recordSha256": "54598bd7f7a33d10d8382392dd237afb845fd837f550c455e7c7c993c508998f",
-  "semanticApprovalEligible": true,
-  "pendingCanonicalOperations": [],
+  "recordCount": 391,
+  "recordBytes": 103776,
+  "recordSha256": "ad4453b45f91ce659d348b3e9d0b96703d2ea25ce191cac39b6583ba3e970382",
+  "semanticApprovalEligible": false,
+  "pendingCanonicalOperations": [
+    {
+      "capability": "durable-runtime",
+      "count": 2,
+      "turnsGreenChange": "plan-resource-aware-scheduling",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "workflow-contracts",
+      "count": 3,
+      "turnsGreenChange": "add-managed-resource-integration",
+      "turnsGreenTask": "1.2"
+    }
+  ],
   "activeNewCapabilitiesOutsideCanonical": [
     {
       "capability": "spec-driven-planning",
@@ -242,11 +255,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 119,
-  "capabilityDirectoryBytes": 9715,
-  "capabilityDirectorySha256": "905c90b911ea2d43c968cae47b535e515854eca947e7294f4d37a9d87a0666ff",
-  "artifactPath": "openspec/changes/centralize-internal-lifecycle-transitions/artifacts/sync-openspec-provenance-2026-12-24.md",
-  "artifactNormalizedSha256": "3733ba625d7833c1bac4442dea1177c06cf666328f577fa22d4c65acdc747010",
+  "capabilityDirectoryCount": 129,
+  "capabilityDirectoryBytes": 10546,
+  "capabilityDirectorySha256": "534e0f7a435b74830f6f4a1e3cf91b274a73f9db8cf678fec040671327a1f09c",
+  "artifactPath": "openspec/changes/centralize-internal-lifecycle-transitions/artifacts/combined-openspec-provenance-2026-12-31.md",
+  "artifactNormalizedSha256": "dcaedfc926665e5f5da74c25682b4a69c83ec1710a66da8cf8bb8186dfdcb2a2",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

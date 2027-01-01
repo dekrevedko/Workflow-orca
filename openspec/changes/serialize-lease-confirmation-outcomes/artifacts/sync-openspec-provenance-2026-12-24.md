@@ -4,9 +4,11 @@ Adoption follows the [approved contract packet](contracts.md) and [amendment rec
 
 Stage 2 at b1740096 retains the earlier pre-acceptance correction. Its IDs and master were checked for the five proposed additions. Integration must preserve both regressions and resolve the separate AC-699 and AC-700 overlap.
 
+PR #145 moves three normative sentences into the matching scenarios in the deltas and synchronized specifications for OpenSpec 2.4.0. Only those two synchronized rows change relative to the adoption record at 64a87865. The numbered contracts remain unchanged.
+
 - record rows: 371
 - record bytes: 98,517
-- record SHA-256: `7b8682589ee71c03f794ee52f531545baec9f56c585982ad42b977e23577b73c`
+- record SHA-256: `726d92572159d886a2163052414917936938fda49f49f7b0ea04d73773f3bfcf`
 - synchronized operations: 292
 - pending canonical operations: 0
 - declared new-capability requirements outside the canonical set: 30

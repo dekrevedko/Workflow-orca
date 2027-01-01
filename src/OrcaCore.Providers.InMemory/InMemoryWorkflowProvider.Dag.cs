@@ -233,8 +233,7 @@ internal sealed partial class InMemoryWorkflowProvider
                                                o.Write.DagRunSubscriptionId == observer.Subscription.SubscriptionId &&
                                                o.Write.RecipientHostId == observer.Subscription.RecipientHostId)
             .ToArray();
-        if (notices.Any(n => n.State == OutboxRecordState.Poisoned ||
-                             n.State == OutboxRecordState.Claimed && n.ClaimedUntil > now)) return false;
+        if (!notices.All(n => OutboxStoreRules.CanPruneNotice(n.State, n.ClaimedUntil, now))) return false;
         foreach (var notice in notices) outbox.Remove(notice.Write.OutboxRecordId);
         return run.Observers.Remove(observer.Subscription.SubscriptionId);
     }

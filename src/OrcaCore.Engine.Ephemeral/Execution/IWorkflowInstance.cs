@@ -22,7 +22,7 @@ internal interface IWorkflowInstance
 
     bool HasPublishedState { get; }
 
-    void PublishState();
+    void PublishState(EphemeralWorkflowInstanceSnapshot committed);
 
     EphemeralWorkflowInstanceSnapshot Timeout(DateTimeOffset deadline, DateTimeOffset observedAt);
 

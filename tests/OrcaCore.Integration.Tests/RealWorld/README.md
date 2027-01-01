@@ -24,8 +24,11 @@ dotnet test tests/OrcaCore.Integration.Tests -c Release --filter "FullyQualified
 
 [JobExecution](JobExecution.cs) submits the same batch under two different start keys. It disconnects before one commit and loses the next acknowledgement. The test sums results across both starts, checks the receipt count and verifies business rows. A third run must write nothing. The [sample store](../../../samples/OrcaCore.Examples/PostgreSql/JobStore.cs) supplies the real transaction in every case.
 
+## Protected recovery
+
+The default suite runs the [unattended bank sample](../../../samples/OrcaCore.Examples/PostgreSql/README.md#run-protected-bank-postings), trusted rollback and verified-stop controls for [#77](https://github.com/dekrevedko/Workflow-orca/issues/77). The two-host negative control checks both retained tickets and the blocked successor before confirming settlement. See [the test guide](../../../docs/testing/real-world-resource-leases.md#protected-bank-recovery).
+
 ## Separate runs
 
-- [Issue #77](https://github.com/dekrevedko/Workflow-orca/issues/77) remains open. Set `ORCACORE_RUN_KNOWN_GAPS=1` for the 64-posting reproduction without stop confirmations. The default suite exercises verified recovery at the same load.
 - [Worker loss](../../../docs/testing/real-world-journeys.md) has a separate explicit test because a claim can remain live for five minutes.
 - `ClearingWorker` is an explicit child process entry point. Launch it through the [parent tests](ClearingCrashTests.cs) so its database and crash boundaries are set.

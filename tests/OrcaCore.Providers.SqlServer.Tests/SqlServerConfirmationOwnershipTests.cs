@@ -10,6 +10,8 @@ namespace OrcaCore.Providers.SqlServer.Tests;
 public sealed class SqlServerConfirmationOwnershipTests(SqlServerContainerFixture container)
 {
     [Theory]
+    [Trait("AC", "AC-707")]
+    [Trait("AC", "AC-708")]
     [InlineData(false)]
     [InlineData(true)]
     public Task ConfirmationOwnership_RepairSurvivesCallerLoss(bool cancelAfterAcceptance)

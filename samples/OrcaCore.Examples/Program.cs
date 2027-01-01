@@ -20,6 +20,7 @@ if (args is ["--help"] or ["-h"])
         Explore         --list                      List in-process business workflows
                         --real-world [name]         Run one workflow or the full catalogue
                         --postgres [batch]          List jobs or run a job on a disposable database
+                        --protected-bank            Verify rollback evidence across three PostgreSQL workers
 
         Basics          no arguments                Run a typed workflow
                         --structured                Run branches and batches
@@ -29,12 +30,12 @@ if (args is ["--help"] or ["-h"])
 }
 else if (args is ["--postgres"])
     Console.WriteLine(string.Join(Environment.NewLine, SqlJob.All.Select(job => job.Batch)));
-else if (args is ["--postgres", var batch])
+else if (args is ["--postgres", _] or ["--protected-bank"])
 {
-    var job = SqlJob.All.SingleOrDefault(job => job.Batch == batch);
-    if (job is null)
+    var job = args.Length == 2 ? SqlJob.All.SingleOrDefault(job => job.Batch == args[1]) : null;
+    if (args.Length == 2 && job is null)
     {
-        Console.Error.WriteLine($"Unknown batch '{batch}'. Run --postgres to list the available jobs.");
+        Console.Error.WriteLine($"Unknown batch '{args[1]}'. Run --postgres to list the available jobs.");
         Environment.ExitCode = 2;
         return;
     }
@@ -45,7 +46,12 @@ else if (args is ["--postgres", var batch])
         Environment.ExitCode = 2;
         return;
     }
-    Console.WriteLine(await RunJob.RunAsync(job, database, shutdown.Token));
+    if (job is null)
+    {
+        shutdown.CancelAfter(TimeSpan.FromMinutes(3));
+        Console.WriteLine(await ProtectedBank.RunAsync(database, shutdown.Token));
+    }
+    else Console.WriteLine(await RunJob.RunAsync(job, database, shutdown.Token));
 }
 else if (args is ["--list"])
     Console.WriteLine(string.Join(Environment.NewLine, RealWorldExamples.Names));
@@ -64,4 +70,4 @@ else if (args is ["--structured"])
 else if (args.Length == 0)
     await ExampleRunner.RunAllAsync(shutdown.Token).ConfigureAwait(false);
 else
-    throw new ArgumentException("Usage: OrcaCore.Examples [--terminal|--dag|--structured|--list|--postgres [batch]|--real-world [name]]");
+    throw new ArgumentException("Usage: OrcaCore.Examples [--terminal|--dag|--structured|--list|--postgres [batch]|--protected-bank|--real-world [name]]");

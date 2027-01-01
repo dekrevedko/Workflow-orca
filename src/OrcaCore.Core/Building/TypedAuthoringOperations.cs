@@ -76,6 +76,25 @@ internal sealed class TypedAuthoringOperations : ITypedAuthoringOperations
         }
     }
 
+    public void UsingResource<TInput, TState, TResult>(
+        AuthoringKernelHandle handle,
+        ExecutionResourceName resource,
+        string? workloadClass)
+    {
+        switch (handle.Value)
+        {
+            case EphemeralWorkflowBuilder<TInput, TState> builder: builder.UsingResource(resource, workloadClass); break;
+            case DurableWorkflowBuilder<TInput, TState> builder: builder.UsingResource(resource, workloadClass); break;
+            case EphemeralNestedBuilder<TInput, TState> builder: builder.UsingResource(resource, workloadClass); break;
+            case DurableNestedBuilder<TInput, TState> builder: builder.UsingResource(resource, workloadClass); break;
+            case EphemeralBranchBuilder<TState, TResult> builder: builder.UsingResource(resource, workloadClass); break;
+            case EphemeralItemBuilder<TState, TResult> builder: builder.UsingResource(resource, workloadClass); break;
+            case DurableBranchBuilder<TState, TResult> builder: builder.UsingResource(resource, workloadClass); break;
+            case DurableItemBuilder<TState, TResult> builder: builder.UsingResource(resource, workloadClass); break;
+            default: Invalid(handle, nameof(UsingResource)); break;
+        }
+    }
+
     public void WithRetry<TInput, TState, TResult>(
         AuthoringKernelHandle handle,
         int maxAttempts,

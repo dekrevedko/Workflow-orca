@@ -126,6 +126,10 @@ internal static class OpenSpec24History
         ReadAmendments("storage-scenarios-canonical.json",
             "cd191dc8a84fcb2d5d7dd4d4ff95306db335a1c870a45fa231ecb161580cdb89"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> ExecutionResources = new(() =>
+        ReadAmendments("execution-resources-canonical.json",
+            "a546d75668d5f9743eab613f4c905cff5bb5e1b31b5ce881427a680274872fbe"));
+
     private static readonly Lazy<Dictionary<string, Amendment>> DurableTerminal = new(() =>
         ReadAmendments("durable-terminal-canonical.json",
             "820f4c0bb983a569cd572e5a0caba52f1ad5a00219398243ba4c0a92776201f6"));
@@ -136,7 +140,7 @@ internal static class OpenSpec24History
 
     private static readonly Lazy<Dictionary<string, Amendment>> InternalLifecycle = new(() =>
         ReadAmendments("internal-lifecycle-canonical.json",
-            "622b19075397355d1da2a2896f789b5e166699e185fa3789a8c5f76777895baf"));
+            "4d166a2e40ed2ec832f72f6d575d2658a91239b9ccc38f74011425316b384918"));
 
     internal static void VerifyInternalLifecycle()
     {
@@ -144,9 +148,19 @@ internal static class OpenSpec24History
             _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
+    private static readonly Lazy<Dictionary<string, Amendment>> OutboxSettlement = new(() =>
+        ReadAmendments("outbox-settlement-canonical.json",
+            "ab880c8c0b399d626fee0a845d86038ae60b2dc84bca4d5b9c9dd0a5f4c2051a"));
+
+    internal static void VerifyOutboxSettlement()
+    {
+        foreach (var path in OutboxSettlement.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     private static readonly Lazy<Dictionary<string, Amendment>> LeaseConfirmation = new(() =>
         ReadAmendments("lease-confirmation-canonical.json",
-            "b554c7bc5f2341fca0b724d570c04f38107fd9072cfd38c29d8500bd5e056ce6"));
+            "ff1f9476f091990ffb3de9e5703d34dcc7e79ded071b26af3ef83f64dbcdb3c7"));
 
     internal static void VerifyLeaseConfirmation()
     {
@@ -163,7 +177,7 @@ internal static class OpenSpec24History
     internal static void VerifyStorageIsolation()
     {
         foreach (var path in StorageIsolation.Value.Keys.Union(StorageActivation.Value.Keys)
-                     .Union(ProviderOptimization.Value.Keys).Union(StorageScenarios.Value.Keys))
+                     .Union(ProviderOptimization.Value.Keys).Union(StorageScenarios.Value.Keys).Union(ExecutionResources.Value.Keys))
             _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
     }
 
@@ -221,6 +235,8 @@ internal static class OpenSpec24History
     internal static string BeforeTypedEvents(string path, string live)
     {
         var reviewed = Revert(InternalLifecycle.Value, path, live);
+        reviewed = Revert(OutboxSettlement.Value, path, reviewed);
+        reviewed = Revert(ExecutionResources.Value, path, reviewed);
         reviewed = Revert(LeaseConfirmation.Value, path, reviewed);
         reviewed = Revert(DurableTerminalGuidance.Value, path, reviewed);
         reviewed = Revert(DurableTerminal.Value, path, reviewed);
@@ -243,6 +259,8 @@ internal static class OpenSpec24History
 
     private static bool IsAmended(string path) =>
         InternalLifecycle.Value.ContainsKey(path) ||
+        OutboxSettlement.Value.ContainsKey(path) ||
+        ExecutionResources.Value.ContainsKey(path) ||
         LeaseConfirmation.Value.ContainsKey(path) ||
         DurableTerminalGuidance.Value.ContainsKey(path) || DurableTerminal.Value.ContainsKey(path) ||
         StorageScenarios.Value.ContainsKey(path) ||

@@ -6,6 +6,7 @@ using OrcaCore.Abstractions.Providers;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Provider.Abstractions.ResourceGovernance;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
+using OrcaCore.TestSupport;
 using Testcontainers.MsSql;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -15,9 +16,13 @@ namespace OrcaCore.Hosting.Tests;
 public sealed partial class LeaseConfirmationRaceTests
 {
     [Fact(Explicit = true)]
+    [Trait(Traits.Container, "PostgreSql")]
+    [Trait("AC", "AC-708")]
     public Task PostgreSqlAutonomousConfirmationRepair() => AutonomousConfirmationRepair("PostgreSql");
 
     [Fact(Explicit = true)]
+    [Trait(Traits.Container, "SqlServer")]
+    [Trait("AC", "AC-708")]
     public Task SqlServerAutonomousConfirmationRepair() => AutonomousConfirmationRepair("SqlServer");
 
     private static async Task AutonomousConfirmationRepair(string provider)

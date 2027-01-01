@@ -18,6 +18,12 @@ internal sealed class EphemeralBranchBuilder<TState, TResult>
     public EphemeralBranchBuilder<TState, TResult> Then(Func<StepContext<TState>, CancellationToken, ValueTask> body)
     { ArgumentNullException.ThrowIfNull(body); builder.Then(() => new InlineEphemeralStep<TState>(body)); return this; }
 
+    public EphemeralBranchBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        builder.DecoratePreviousWithResource(resource, workloadClass);
+        return this;
+    }
+
     public EphemeralBranchBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null)
     { builder.DecoratePreviousWithRetry(maxAttempts, fixedDelay); return this; }
 
@@ -70,6 +76,12 @@ internal sealed class EphemeralItemBuilder<TState, TResult>
     { branch.Then(body); return this; }
     public EphemeralItemBuilder<TState, TResult> Then(Func<StepContext<TState>, CancellationToken, ValueTask> body)
     { branch.Then(body); return this; }
+    public EphemeralItemBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        branch.UsingResource(resource, workloadClass);
+        return this;
+    }
+
     public EphemeralItemBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null)
     { branch.WithRetry(maxAttempts, fixedDelay); return this; }
     public EphemeralItemBuilder<TState, TResult> WithStepTimeout(TimeSpan timeout)
@@ -109,6 +121,12 @@ internal sealed class DurableBranchBuilder<TState, TResult>
 
     public DurableBranchBuilder<TState, TResult> Then<TStep>() where TStep : IStep<TState>
     { builder.AddNamedStep<TStep>(); return this; }
+    public DurableBranchBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        builder.DecoratePreviousWithResource(resource, workloadClass);
+        return this;
+    }
+
     public DurableBranchBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null)
     { builder.DecoratePreviousWithRetry(maxAttempts, fixedDelay); return this; }
     public DurableBranchBuilder<TState, TResult> WithStepTimeout(TimeSpan timeout)
@@ -149,6 +167,12 @@ internal sealed class DurableItemBuilder<TState, TResult>
     private readonly DurableBranchBuilder<TState, TResult> branch;
     internal DurableItemBuilder(global::OrcaCore.Core.Building.BranchBuilder<TState, TResult> builder) => branch = new(builder);
     public DurableItemBuilder<TState, TResult> Then<TStep>() where TStep : IStep<TState> { branch.Then<TStep>(); return this; }
+    public DurableItemBuilder<TState, TResult> UsingResource(ExecutionResourceName resource, string? workloadClass = null)
+    {
+        branch.UsingResource(resource, workloadClass);
+        return this;
+    }
+
     public DurableItemBuilder<TState, TResult> WithRetry(int maxAttempts, TimeSpan? fixedDelay = null) { branch.WithRetry(maxAttempts, fixedDelay); return this; }
     public DurableItemBuilder<TState, TResult> WithStepTimeout(TimeSpan timeout) { branch.WithStepTimeout(timeout); return this; }
     public DurableItemBuilder<TState, TResult> If(Func<ReadOnlyStateSnapshot<TState>, bool> condition, Action<DurableItemBuilder<TState, TResult>> then, Action<DurableItemBuilder<TState, TResult>>? otherwise = null)

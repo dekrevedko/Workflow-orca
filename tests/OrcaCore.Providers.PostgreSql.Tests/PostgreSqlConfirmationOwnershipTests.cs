@@ -11,6 +11,8 @@ public sealed class PostgreSqlConfirmationOwnershipTests(PostgreSqlResourceGover
     : IClassFixture<PostgreSqlResourceGovernanceCertificationTests.Database>
 {
     [Theory]
+    [Trait("AC", "AC-707")]
+    [Trait("AC", "AC-708")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ConfirmationOwnership_RepairSurvivesCallerLoss(bool cancelAfterAcceptance)
