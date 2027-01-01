@@ -18,6 +18,7 @@ internal sealed partial class SqlServerWorkflowRecords(SqlConnection connection,
     private DateTimeOffset? latestExpiry;
     private long highWater;
     private bool counterLoaded;
+    private bool distributedAdmission;
 
     internal const string Active = "family not in ('dispatch','projection','history')";
 
@@ -211,6 +212,7 @@ internal sealed partial class SqlServerWorkflowRecords(SqlConnection connection,
     {
         var discovery = new SqlServerWorkflowRecords(connection, transaction, prefix);
         var witnesses = await discovery.ReserveAppendAsync(batch, token).ConfigureAwait(false);
+        distributedAdmission = batch.Ordinary is { Policy.Local: false };
         await lockAuthority(connection, transaction, witnesses).ConfigureAwait(false);
         await DiscoverAppendAsync(batch, token).ConfigureAwait(false);
         if (original.Count != discovery.original.Count ||

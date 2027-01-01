@@ -64,11 +64,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "cce656aef1a8084b4d746a8ef143dd3d93b0313b8db8536354b6e3f790d8aa35"
+      "sha256": "38f40295475c43a3723029b8e4f50a0bb5f3a6d74c35007f28bec81bfc3ecf8f"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "06f1cf7d1fceb7c1118dbc0d54a8e1d8b5261add24c543dbdf78c0b8aa6df7b7"
+      "sha256": "72f0b71fa61adc0d59246e1fa87eb777ab9b8d979b8794b4739eda1996304629"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -380,7 +380,7 @@
     },
     {
       "path": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowRecords.cs",
-      "sha256": "54070fccaafe130f21a1710a37106574203a838fb42aba878353e3172440597c"
+      "sha256": "9f7ae6564162e36c20c3591fb1fbd3cb599314f0a186eeff166afffc6a4884b1"
     },
     {
       "path": "src/OrcaCore.Providers.SqlServer/Internal/SqlServerWorkflowStore.Authority.cs",
@@ -412,7 +412,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "a5c22ee00d06192f7500c29452009e9d32382312cece0ec604c46a046950ab1f"
+      "sha256": "40ec8746da8e21862b935858978d55d99ce1587aaeee611ecac6fcb389766eb1"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -552,7 +552,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "fd945ac1eba6ad55121dcf363ad800c669818cfa727f83000588143a5d47aca5"
+      "sha256": "ee931bbdac3d75b77d8ebfb51bf011ee89a40d3253c1d08607857bf92fba272c"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",

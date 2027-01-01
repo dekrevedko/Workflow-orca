@@ -1101,11 +1101,20 @@ public static partial class InstanceOwnerTests
                         new(new System.Diagnostics.Stopwatch(), TimeSpan.Zero))
                 };
             }
+            else if (!postgres)
+            {
+                // The checkpoint cut must roll back an earlier outbox insert on
+                // both a cold grant and reclamation of an expired permit.
+                batch = original with { OutboxRecords = [new(OutboxRecordId.New(), "status", [1, 2, 3])] };
+            }
             foreach (var (table, op, filter) in steps)
             {
                 var cut = filter == witness ? "incumbent" : table;
                 var marker = $"injected_{cut}_{op}_{(park ? "park" : "grant")}";
-                await FailOrdinaryWriteAsync(database, prefix, table, op, filter, marker,
+                var condition = !park && table == "workflow_records"
+                    ? filter + $" and exists (select 1 from {prefix}orcacore_workflow_records where {identity} and family='outbox')"
+                    : filter;
+                await FailOrdinaryWriteAsync(database, prefix, table, op, condition, marker,
                     () => store.AppendAsync(batch, token), token);
 
                 // Observe through another provider and independently check the
@@ -1123,6 +1132,8 @@ public static partial class InstanceOwnerTests
                     select (select count(*) from {prefix}orcacore_stream_heads where {identity})
                          + (select count(*) from {prefix}orcacore_ordinary_waits where {identity})
                     """;
+                if (!postgres)
+                    check.CommandText += $" + (select count(*) from {prefix}orcacore_workflow_records where {identity})";
                 Assert.Equal(0, Convert.ToInt32(await check.ExecuteScalarAsync(token)));
             }
         }

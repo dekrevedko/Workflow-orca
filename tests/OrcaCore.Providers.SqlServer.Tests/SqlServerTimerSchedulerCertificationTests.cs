@@ -94,12 +94,15 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     {
         private readonly IDisposable all;
         private readonly string table;
-        private readonly InstanceOwnerTests.BudgetBarrier barrier;
+        private readonly InstanceOwnerTests.BudgetBarrier? barrier;
+        private readonly string records;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<SqlTransaction, List<(string Family, int Bytes)>> writes = new();
         private readonly System.Collections.Concurrent.ConcurrentQueue<IDisposable> subscriptions = new();
 
-        internal BudgetWriteObserver(string schema, InstanceOwnerTests.BudgetBarrier barrier)
+        internal BudgetWriteObserver(string schema, InstanceOwnerTests.BudgetBarrier? barrier = null)
         {
             table = $"[{schema}].orcacore_ordinary_budgets";
+            records = $"[{schema}].orcacore_workflow_records";
             this.barrier = barrier;
             all = DiagnosticListener.AllListeners.Subscribe(this);
         }
@@ -112,11 +115,30 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
 
         void IObserver<KeyValuePair<string, object?>>.OnNext(KeyValuePair<string, object?> value)
         {
-            if (value.Value is not SqlClientCommandBefore before || before.Command.Transaction is null) return;
-            var sql = before.Command.CommandText;
+            if (value.Value is not SqlClientCommandBefore before || before.Command.Transaction is not { } transaction) return;
+            var command = before.Command;
+            var sql = command.CommandText;
             if (sql.StartsWith($"insert into {table}(", StringComparison.Ordinal) ||
                 sql.StartsWith($"update {table} ", StringComparison.Ordinal))
-                barrier.ReachAsync().GetAwaiter().GetResult();
+            {
+                if (barrier is null) writes.TryAdd(transaction, []);
+                else barrier.ReachAsync().GetAwaiter().GetResult();
+            }
+            if (!writes.TryGetValue(transaction, out var batch) ||
+                !sql.Contains(records, StringComparison.Ordinal) ||
+                !command.Parameters.Contains("@family") || !command.Parameters.Contains("@payload")) return;
+            var characters = sql.Length + command.Parameters.Cast<SqlParameter>()
+                .Sum(p => p.Value is string text ? text.Length : 0);
+            batch.Add(((string)command.Parameters["@family"].Value, characters * sizeof(char)));
+        }
+
+        internal void AssertCompactAdmission()
+        {
+            // Measure only the fixed example's command and string arguments,
+            // independent of network latency or a particular execution plan.
+            Assert.Contains(writes.Values, batch =>
+                batch.Select(row => row.Family).Order().SequenceEqual(["checkpoint", "outbox", "projection", "summary"]) &&
+                batch.All(row => row.Bytes < 8000));
         }
 
         public void OnError(Exception error) { }
@@ -135,8 +157,10 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
     {
         var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
         await using var database = new SqlConnection(container.ConnectionString);
+        using var observer = new BudgetWriteObserver(schema);
         await InstanceOwnerTests.VerifyOrdinaryAsync((IWorkflowEventStore)CreateTimerScheduler(),
             peer, TestContext.Current.CancellationToken, database, $"[{schema}].");
+        observer.AssertCompactAdmission();
     }
 
     [Fact]

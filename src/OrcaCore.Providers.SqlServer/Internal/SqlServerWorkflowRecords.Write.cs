@@ -137,7 +137,13 @@ internal sealed partial class SqlServerWorkflowRecords
         }
         // Cap the JSON shredding and index maintenance per statement. Every page runs
         // under the original exclusion, single transaction and shared time budget.
-        if (changes.Count <= rowsPerStatement) await WriteChangesAsync(changes, token).ConfigureAwait(false);
+        if (SmallAdmission(changes))
+        {
+            // Match the set writer's update-before-insert and stable insertion order.
+            foreach (var change in changes.OrderBy(change => change.Prior is null))
+                await WriteAdmissionRecordAsync(change, token).ConfigureAwait(false);
+        }
+        else if (changes.Count <= rowsPerStatement) await WriteChangesAsync(changes, token).ConfigureAwait(false);
         else
             foreach (var page in changes.Chunk(rowsPerStatement))
                 await WriteChangesAsync([.. page], token).ConfigureAwait(false);
@@ -165,6 +171,60 @@ internal sealed partial class SqlServerWorkflowRecords
             """);
         command.Parameters.AddWithValue("@id", record.Instance!.Value);
         command.Parameters.Add(TextParameter("@members", deleted ? "[]" : Json(members)));
+        await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+    }
+
+    // The common grant holds the shared budget until commit. Binding the payload
+    // directly avoids embedding it in a second, much larger JSON document. Keep
+    // the general writer for other shapes and for pages with many records.
+    private bool SmallAdmission(List<Change> changes) =>
+        distributedAdmission && changes.Count <= 4 && changes.All(c => !c.Delete &&
+            (c.Item.Family is "checkpoint" or "summary" or "projection" ||
+             c.Item.Family == "outbox" && c.Prior is null));
+
+    private async Task WriteAdmissionRecordAsync(Change change, CancellationToken token)
+    {
+        var item = change.Item;
+        var outbox = item.Family == "outbox";
+        var columns = outbox ? """
+            ,due_at,claimed_until,worker_turn,generation,attempt,recipient_id,subscription_id,worker_instance,writer_key,destination
+            """ : "";
+        var values = outbox ? ",@due,@until,@turn,@generation,@attempt,@recipient,@subscription,@worker,@writer,@destination" : "";
+        var statement = change.Prior.HasValue
+            ? $"""
+                update {prefix}orcacore_workflow_records
+                set revision=revision+1,instance_id=@instance,record_id=@id,state=@state,lane=@lane,payload_json=@payload
+                where family=@family and key_digest=hashbytes('SHA2_256',@key) and revision=@prior;
+                """
+            : $"""
+                insert {prefix}orcacore_workflow_records
+                    (family,key_digest,key_text,instance_id,record_id,state,lane,payload_json{columns})
+                values (@family,hashbytes('SHA2_256',@key),@key,@instance,@id,@state,@lane,@payload{values});
+                """;
+        await using var command = Command(statement + " if @@rowcount<>1 throw 51000,'Stale workflow record revision.',1;");
+        void Add(string name, SqlDbType type, object? value, int size = 0) =>
+            command.Parameters.Add(name, type, size).Value = value ?? DBNull.Value;
+        Add("@family", SqlDbType.VarChar, item.Family, 20);
+        Add("@key", SqlDbType.NVarChar, item.Key, -1);
+        Add("@payload", SqlDbType.NVarChar, item.Payload, -1);
+        Add("@instance", SqlDbType.UniqueIdentifier, item.Instance);
+        Add("@id", SqlDbType.UniqueIdentifier, item.Id);
+        Add("@state", SqlDbType.Int, item.State);
+        Add("@lane", SqlDbType.NVarChar, item.Lane, -1);
+        if (change.Prior is { } prior) Add("@prior", SqlDbType.BigInt, prior);
+        if (outbox)
+        {
+            Add("@due", SqlDbType.DateTimeOffset, item.Due);
+            Add("@until", SqlDbType.DateTimeOffset, item.Until);
+            Add("@turn", SqlDbType.BigInt, item.Turn);
+            Add("@generation", SqlDbType.BigInt, item.Generation);
+            Add("@attempt", SqlDbType.Int, item.Attempt);
+            Add("@recipient", SqlDbType.UniqueIdentifier, item.Recipient);
+            Add("@subscription", SqlDbType.UniqueIdentifier, item.Subscription);
+            Add("@worker", SqlDbType.UniqueIdentifier, item.Worker);
+            Add("@writer", SqlDbType.NVarChar, item.Writer, -1);
+            Add("@destination", SqlDbType.NVarChar, item.Destination, -1);
+        }
         await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
     }
 
