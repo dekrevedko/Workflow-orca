@@ -34,15 +34,15 @@ public static partial class DurableResourceGrantRaceCertification
             .AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("slot"))),
                 scope => scope.Then<NoOpStep>())
             .End().Build();
-        var firstRuntime = CreateRuntime(first, a);
+        var starts = new ProtectedLeaseVisits.StartOutcomes();
+        var firstRuntime = CreateRuntime(first, a, starts);
         var secondRuntime = CreateRuntime(second, b);
         firstRuntime.RegisterDefinition(definition);
         secondRuntime.RegisterDefinition(definition);
         var pools = second.GetRequiredService<IResourcePoolStore>();
         var events = second.GetRequiredService<IWorkflowEventStore>();
         var rival = InstanceId.Parse(Guid.CreateVersion7().ToString());
-        var firstDrive = firstRuntime.StartOrGetAsync<int, int>($"start-{partition}", definition.DefinitionId,
-            definition.DefinitionVersion, 0, token);
+        var firstDrive = DriveFirstAsync();
         try
         {
             var grant = await a.Reserved.WaitAsync(firstDrive, token);
@@ -112,6 +112,18 @@ public static partial class DurableResourceGrantRaceCertification
             a.Resume();
             b.Resume();
             await firstDrive.WaitAsync(token);
+        }
+
+        // Settlement and completion follow the grant in later segments of the same visit.
+        // A stalled host can end that visit first, leaving the workflow runnable.
+        async Task DriveFirstAsync()
+        {
+            var id = (await firstRuntime.StartOrGetAsync<int, int>($"start-{partition}", definition.DefinitionId,
+                definition.DefinitionVersion, 0, token)).InstanceId;
+            if ((await events.LoadCheckpointAsync(id, token)).Value.Status == WorkflowInstanceStatus.Completed) return;
+            starts.AssertResumable(definition.DefinitionId);
+            Assert.Equal(DurableSegmentOutcome.Terminal,
+                (await ProtectedLeaseVisits.DriveAsync(firstRuntime, id, events, token)).Outcome);
         }
 
         async Task ExcludeCompetingDriveAsync(InstanceId id)

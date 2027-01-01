@@ -112,9 +112,10 @@ public static partial class DurableResourceGrantRaceCertification
         var captured = new LiveAppend(queued, ct) { Inner = submitter.GetRequiredService<IWorkflowEventStore>() };
         var definitions = child ? new DurableDefinitionRegistry(submitter)
             : submitter.GetRequiredService<DurableDefinitionRegistry>();
+        var starts = new ProtectedLeaseVisits.StartOutcomes();
         var starter = new DurableWorkflowRuntime(new DurableCommandProcessor(
             waiting || queued ? captured : captured.Inner, submitter.GetRequiredService<IResourcePoolStore>())
-            { Definitions = definitions, DeadlineClock = TimeProvider.System }, definitions, TimeProvider.System);
+            { Definitions = definitions, DeadlineClock = TimeProvider.System }, definitions, TimeProvider.System, driverObserver: starts);
         starter.RegisterDefinition(flow);
         var replacement = child
             ? new DurableWorkflowRuntime(processor, peerDefinitions, TimeProvider.System)
@@ -124,15 +125,15 @@ public static partial class DurableResourceGrantRaceCertification
         IWorkflowDefinitionRegistry registry = new DurableWorkflowDefinitionRegistry(replacement, projection, events, processor,
             hub, TimeProvider.System, [x, y]);
         registry.Register(flow);
-        var running = starter.StartOrGetAsync<int, int>($"owner-{partition}", flow.DefinitionId, flow.DefinitionVersion, 1, ct);
+        Task paused = waiting || queued ? captured.Held.Task : step.Entered.Task;
+        var running = StartToCutAsync();
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            var paused = waiting || queued ? captured.Held.Task : step.Entered.Task;
             if (await Task.WhenAny(paused, running).WaitAsync(ct) == running) await running;
             Assert.True(paused.IsCompletedSuccessfully, $"No submitter cut for {scenario}");
-            var id = await paused;
+            var id = await (waiting || queued ? captured.Held.Task : step.Entered.Task);
             var lease = Assert.Single(DurableExecutionEnvelopeV2.Deserialize((await events.LoadCheckpointAsync(id, ct)).Value.Payload)
                 .OwnedObligations, o => o.ProtectionToken is not null);
             var token = LeaseProtectionToken.Parse(lease.ProtectionToken!);
@@ -264,7 +265,9 @@ public static partial class DurableResourceGrantRaceCertification
                 }
                 else
                 {
-                    var takeover = await replacement.DriveAsync(id, ct);
+                    // Recovery, the branch outcome and the merge take several segments.
+                    var takeover = timeout ? await ProtectedLeaseVisits.DriveAsync(replacement, id, events, ct)
+                        : await replacement.DriveAsync(id, ct);
                     if (child)
                     {
                         Assert.Equal(1, merged);
@@ -364,7 +367,7 @@ public static partial class DurableResourceGrantRaceCertification
             Assert.Equal(initial, disposition.ReleasedTickets.OrderBy(t => t.PoolName));
             Assert.Empty(await TicketsAsync());
             Assert.Equal(0, count.Calls);
-            await replacement.DriveAsync(next, ct);
+            await ProtectedLeaseVisits.DriveAsync(replacement, next, events, ct);
             Assert.Equal(WorkflowInstanceStatus.Completed, (await events.LoadCheckpointAsync(next, ct)).Value.Status);
             Assert.Equal(1, count.Calls);
             foreach (var name in new[] { "X", "Y" })
@@ -390,6 +393,17 @@ public static partial class DurableResourceGrantRaceCertification
             captured.Release.TrySetResult();
             projection.Resume.TrySetResult();
             if (!running.IsCompleted) await Task.WhenAny(running).WaitAsync(ct);
+        }
+
+        // A stalled host can end the starting visit after the admission commit, before the
+        // body enters. Resume it up to the submitter's cut; the peer drives from there.
+        async Task<DurableWorkflowStartResult> StartToCutAsync()
+        {
+            var start = await starter.StartOrGetAsync<int, int>($"owner-{partition}", flow.DefinitionId, flow.DefinitionVersion, 1, ct);
+            if (paused.IsCompleted) return start;
+            starts.AssertResumable(flow.DefinitionId);
+            await ProtectedLeaseVisits.DriveAsync(starter, start.InstanceId, events, ct, () => paused.IsCompleted);
+            return start;
         }
     }
 

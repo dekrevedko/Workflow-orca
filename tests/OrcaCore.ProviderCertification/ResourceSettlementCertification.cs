@@ -317,6 +317,7 @@ public static partial class ResourceSettlementCertification
         internal readonly DurableCommandProcessor Processor;
         internal readonly DurableDefinitionRegistry Definitions;
         internal readonly ConcurrentQueue<NativeCut> Cuts = new();
+        internal readonly ProtectedLeaseVisits.StartOutcomes Starts = new();
         internal Func<ProviderCommitBatch, CancellationToken, Task>? Before { get; set; }
         internal Func<NativeCut, CancellationToken, Task>? After;
         internal Actor(Fixture f, DurableCommandRuntime? shared)
@@ -373,7 +374,7 @@ public static partial class ResourceSettlementCertification
             };
             Runtime = new DurableWorkflowRuntime(Processor, Definitions, f.Clock.TimeProvider,
                 driverBudget: f.Schedule is Case.RequiredBoundaryAndIndependentWDrift or Case.ExpiryLosesToActiveLocalClaim or Case.CancellationRetiresReadyAdmission or Case.TerminationRetiresReadyAdmission or Case.TerminalWinnerRejectsPreparedEntry or Case.EntryValidationFailureAfterDeadline or Case.RunnableLosesToLiveRuntimeScope ? new(1, TimeSpan.FromSeconds(30)) : null,
-                projectionStore: f.ProjectionStore);
+                projectionStore: f.ProjectionStore, driverObserver: Starts);
             Runtime.RegisterDefinition(f.OwnerDefinition); Runtime.RegisterDefinition(f.RivalDefinition);
         }
     }

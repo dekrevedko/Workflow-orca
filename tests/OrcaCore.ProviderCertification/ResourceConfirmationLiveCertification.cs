@@ -33,7 +33,7 @@ public static partial class ResourceSettlementCertification
             if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult())
                 await resume.Task.WaitAsync(ct);
         };
-        var running = StartOwnerAsync(f, actor, toCompletion: advanceParent);
+        var running = StartOwnerAsync(f, actor, toCompletion: advanceParent, until: advanceParent ? null : failed.Task);
         try
         {
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R06.LiveChildPhysicalEntry");

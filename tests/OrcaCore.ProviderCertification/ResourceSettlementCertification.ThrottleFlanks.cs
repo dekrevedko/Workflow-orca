@@ -15,7 +15,8 @@ public static partial class ResourceSettlementCertification
 {
     private static async Task ThrottleExpiryAsync(Fixture f)
     {
-        var actor = f.Actor(); var ownerRun = StartOwnerAsync(f, actor);
+        // The blocked schedule fails its owner. Otherwise the owner must finish once its body returns.
+        var actor = f.Actor(); var ownerRun = StartOwnerAsync(f, actor, toCompletion: f.Schedule != Case.BlockedThrottleExpiresBeforePhysicalReturn);
         await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), ownerRun, "R05.ThrottleOriginalEntry: real A body must own the configured physical permit");
         Assert.Equal(1, Assert.Single(actor.Definitions.StepThrottleSnapshots).ActiveSlots);
         var blocked = new TaskCompletionSource<NativeCut>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -136,6 +137,7 @@ public static partial class ResourceSettlementCertification
             Assert.Equal(WorkflowInstanceStatus.Completed, (await f.CheckpointAsync()).Status);
         }
         var successor = await actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-throttle-successor", f.RivalDefinition.DefinitionId, f.RivalDefinition.DefinitionVersion, "successor", f.Ct);
+        await CompleteAsync(f, actor, successor.InstanceId, f.RivalDefinition.DefinitionId);
         Assert.Equal(1, f.RivalCalls); Assert.Equal(WorkflowInstanceStatus.Completed, (await f.EventStore.LoadCheckpointAsync(successor.InstanceId, f.Ct)).Value.Status);
         var entered = Assert.Single(f.Physical, row => row.Kind == "rival-entry"); Assert.Equal(successor.InstanceId.ToString(), entered.Instance);
         Assert.NotEqual(targetLease.ProtectionToken, entered.Token); Assert.NotEqual(targetFiber.LogicalOperationKey, entered.Operation);
