@@ -97,6 +97,7 @@ $files=@(& git -C $repo ls-files --cached --others --exclude-standard -- @roots)
 if($LASTEXITCODE){throw 'Cannot enumerate actual qualification inputs.'}
 $files=@($files + @('.github/workflows/ephemeral-protocols.yml','.github/workflows/start-idempotency.yml',
     '.github/workflows/wait-ownership.yml','verification/tla/toolchain.json','Directory.Build.props',
+    'tests/OrcaCore.ProviderCertification/TransitionTableTests.cs',
     'verification/tla/durable-coverage/probes/D07/RunCancellationAuthorityControls.py',
     'verification/tla/durable-coverage/probes/D07/core-name-successor.json','docs/normative-source-map.md','docs/prerelease-notes.md','.github/workflows/ci.yml',
     'verification/tla/README.md','Directory.Packages.props','global.json','.editorconfig','OrcaCore.slnx') | Sort-Object -Unique)

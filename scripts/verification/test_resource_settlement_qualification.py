@@ -15,9 +15,9 @@ NS = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}
 COUNTERS = {'total', 'executed', 'passed', 'failed', 'error', 'timeout', 'aborted',
             'inconclusive', 'passedButRunAborted', 'notRunnable', 'notExecuted',
             'disconnected', 'warning', 'completed', 'inProgress', 'pending'}
-RUNTIME_SHA = '7e1ba8b02ce1c0746fb2ab3cdca161e50f883037b1b98714316a4f9c7338de3e'
+RUNTIME_SHA = '2c82663abf0cd9cd7243a9094f166c7c84ae35d7d2e8d0e5ea39afc69c19aa39'
 MODELS_SHA = '1ad93e647c8911ace1f90e09e55d441aed8592483135e1bc644f2b8e41be9bbd'
-CONTROLS_SHA = '3c167bb8e5e3970340c385e9ed0455b8e37db70101fe19fb7ff1478a22e9d9b0'
+CONTROLS_SHA = '57a751d55d491acf07abc85cc7ea0b202c446de8acb08f6fed90269fd125e1a3'
 
 
 def sha(path):

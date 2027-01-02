@@ -1,0 +1,29 @@
+ok   control | Core.Tests: PASS ['42'] | ProviderCertification: PASS ['30']
+ok   illegal-edge | Core.Tests: DeclaredRules_AreExactlyTheMatrix,Fire_MatchesTheMatrixAndKeepsItsError,QueryAndDecision_AgreeWithTheMatrix,TerminalOutcomes_AreImmutable | ProviderCertification: PASS ['30']
+ok   missing-edge | Core.Tests: DeclaredRules_AreExactlyTheMatrix,Fire_MatchesTheMatrixAndKeepsItsError,QueryAndDecision_AgreeWithTheMatrix | ProviderCertification: PASS ['30']
+ok   wrong-target | Core.Tests: DeclaredRules_AreExactlyTheMatrix,Fire_MatchesTheMatrixAndKeepsItsError,QueryAndDecision_AgreeWithTheMatrix | ProviderCertification: PASS ['30']
+ok   wrong-reason | Core.Tests: CancellationRequest_IsSeparateFromItsSettlement,QueryAndDecision_AgreeWithTheMatrix | ProviderCertification: PASS ['30']
+ok   accepts-cancel-request | Core.Tests: CancellationRequest_IsSeparateFromItsSettlement,DeclaredRules_AreExactlyTheMatrix,Fire_MatchesTheMatrixAndKeepsItsError,QueryAndDecision_AgreeWithTheMatrix | ProviderCertification: PASS ['30']
+ok   fire-bypasses-rules | Core.Tests: Fire_MatchesTheMatrixAndKeepsItsError,Fire_RefusesUndefinedInputsWithTheSameError | ProviderCertification: PASS ['30']
+ok   fire-error-changed | Core.Tests: Fire_MatchesTheMatrixAndKeepsItsError,Fire_RefusesUndefinedInputsWithTheSameError | ProviderCertification: PASS ['30']
+ok   election-order | Core.Tests: AllConcurrentControlsHaveOneWinner,ElectedControl_SelectsTheOnlyTransition | ProviderCertification: PASS ['30']
+ok   first-match-wins | Core.Tests: GuardFailure_IsNeverHiddenByAnotherMatch,OverlappingGuards_ConflictEvenWithOneTarget | ProviderCertification: GuardFailure_IsNeverHiddenByAnotherMatch,OverlappingGuards_ConflictEvenWithOneTarget
+ok   conflict-keeps-target | Core.Tests: OverlappingGuards_ConflictEvenWithOneTarget | ProviderCertification: OverlappingGuards_ConflictEvenWithOneTarget
+ok   stops-at-second-match | Core.Tests: GuardFailure_IsNeverHiddenByAnotherMatch | ProviderCertification: GuardFailure_IsNeverHiddenByAnotherMatch
+ok   lone-guard-ignored | Core.Tests: LoneGuardFailure_IsNotReportedAsNoRule,LoneGuardedRule_StillRunsItsGuard | ProviderCertification: LoneGuardFailure_IsNotReportedAsNoRule,LoneGuardedRule_StillRunsItsGuard
+ok   unknown-as-no-rule | Core.Tests: QueryAndDecision_AgreeWithTheMatrix,SparseDomain_TreatsGapsAsUnknownInput,UnknownInputAndMissingRule_AreDifferentRefusals | ProviderCertification: SparseDomain_TreatsGapsAsUnknownInput,UnknownInputAndMissingRule_AreDifferentRefusals
+ok   gaps-accepted | Core.Tests: SparseDomain_TreatsGapsAsUnknownInput | ProviderCertification: SparseDomain_TreatsGapsAsUnknownInput
+ok   target-unchecked | Core.Tests: Freeze_RequiresDeclaredValuesAndNamedGuards,SparseDomain_TreatsGapsAsUnknownInput | ProviderCertification: Freeze_RequiresDeclaredValuesAndNamedGuards,SparseDomain_TreatsGapsAsUnknownInput
+ok   mixed-rules-allowed | Core.Tests: Freeze_RejectsDuplicateAndMixedDeclarations | ProviderCertification: Freeze_RejectsDuplicateAndMixedDeclarations
+ok   duplicate-names-allowed | Core.Tests: Freeze_RejectsDuplicateAndMixedDeclarations | ProviderCertification: Freeze_RejectsDuplicateAndMixedDeclarations
+ok   declaration-order-visible | Core.Tests: Inspection_IsOrderedStableAndRunsNoGuard | ProviderCertification: Inspection_IsOrderedStableAndRunsNoGuard
+ok   rejection-permitted | Core.Tests: EachGuard_SelectsItsOwnOutcome | ProviderCertification: EachGuard_SelectsItsOwnOutcome
+ok   refusal-exposes-target | Core.Tests: DefaultDecision_GrantsNothing,EachGuard_SelectsItsOwnOutcome,Fire_MatchesTheMatrixAndKeepsItsError,Fire_RefusesUndefinedInputsWithTheSameError,LoneGuardedRule_StillRunsItsGuard,OverlappingGuards_ConflictEvenWithOneTarget,QueryAndDecision_AgreeWithTheMatrix,UnknownInputAndMissingRule_AreDifferentRefusals | ProviderCertification: DefaultDecision_GrantsNothing,EachGuard_SelectsItsOwnOutcome,LoneGuardedRule_StillRunsItsGuard,OverlappingGuards_ConflictEvenWithOneTarget,UnknownInputAndMissingRule_AreDifferentRefusals
+ok   refusal-exposes-reason | Core.Tests: DefaultDecision_GrantsNothing,EachGuard_SelectsItsOwnOutcome,LoneGuardedRule_StillRunsItsGuard,OverlappingGuards_ConflictEvenWithOneTarget,QueryAndDecision_AgreeWithTheMatrix,UnknownInputAndMissingRule_AreDifferentRefusals | ProviderCertification: DefaultDecision_GrantsNothing,EachGuard_SelectsItsOwnOutcome,LoneGuardedRule_StillRunsItsGuard,OverlappingGuards_ConflictEvenWithOneTarget,UnknownInputAndMissingRule_AreDifferentRefusals
+ok   incomplete-rule-accepted | Core.Tests: Freeze_RefusesIncompleteRules | ProviderCertification: Freeze_RefusesIncompleteRules
+ok   non-rule-disposition-accepted | Core.Tests: Freeze_RefusesIncompleteRules | ProviderCertification: Freeze_RefusesIncompleteRules
+ok   unpaired-guard-accepted | Core.Tests: Freeze_RefusesIncompleteRules | ProviderCertification: Freeze_RefusesIncompleteRules
+ok   lone-guard-failure-swallowed | Core.Tests: LoneGuardFailure_IsNotReportedAsNoRule | ProviderCertification: LoneGuardFailure_IsNotReportedAsNoRule
+ok   negative-domain-accepted | Core.Tests: UnsupportedDomains_AreRefusedBeforeUse | ProviderCertification: UnsupportedDomains_AreRefusedBeforeUse
+ok   large-domain-accepted | Core.Tests: UnsupportedDomains_AreRefusedBeforeUse | ProviderCertification: UnsupportedDomains_AreRefusedBeforeUse
+faults 27 bad 0

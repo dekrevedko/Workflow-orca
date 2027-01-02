@@ -1,0 +1,9 @@
+(1, 1) Control median 138.1 quartiles 123.3 187.5 ratio 1.00 (95% 0.73-1.36) p95 ticks 1 alloc 0
+(1, 1) C median 153.0 quartiles 141.9 200.1 ratio 1.11 (95% 0.80-1.41) p95 ticks 1 alloc 0
+(1, 1) I median 143.2 quartiles 131.0 190.2 ratio 1.04 (95% 0.76-1.35) p95 ticks 1 alloc 0
+(10000, 1) Control median 145.0 quartiles 122.5 191.1 ratio 1.00 (95% 0.90-1.10) p95 ticks 1 alloc 0
+(10000, 1) C median 163.0 quartiles 137.8 225.6 ratio 1.12 (95% 0.96-1.59) p95 ticks 1 alloc 0
+(10000, 1) I median 139.7 quartiles 128.1 208.3 ratio 0.96 (95% 0.88-1.42) p95 ticks 1 alloc 0
+(10000, 8) Control median 774.0 quartiles 765.2 783.5 ratio 1.00 (95% 0.99-1.01) p95 ticks 1 alloc 0
+(10000, 8) C median 875.6 quartiles 858.8 881.4 ratio 1.13 (95% 1.12-1.14) p95 ticks 1 alloc 0
+(10000, 8) I median 810.1 quartiles 800.9 819.5 ratio 1.05 (95% 1.04-1.06) p95 ticks 1 alloc 0

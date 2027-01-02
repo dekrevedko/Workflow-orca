@@ -1,54 +1,68 @@
 using System.Collections.Frozen;
 using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Primitives;
+using Status = OrcaCore.WorkflowInstanceStatus;
 
 namespace OrcaCore.Core.Lifecycle;
 
 internal static class LifecycleMachine
 {
-    public static readonly FrozenDictionary<LifecycleTransition, global::OrcaCore.WorkflowInstanceStatus> Transitions =
-        new Dictionary<LifecycleTransition, global::OrcaCore.WorkflowInstanceStatus>
-        {
-            [new(global::OrcaCore.WorkflowInstanceStatus.Pending, LifecycleTrigger.Start)] = global::OrcaCore.WorkflowInstanceStatus.Running,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.EnterWait)] = global::OrcaCore.WorkflowInstanceStatus.Waiting,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Waiting, LifecycleTrigger.MatchWait)] = global::OrcaCore.WorkflowInstanceStatus.Running,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.Complete)] = global::OrcaCore.WorkflowInstanceStatus.Completed,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.Fail)] = global::OrcaCore.WorkflowInstanceStatus.Failed,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.Cancel)] = global::OrcaCore.WorkflowInstanceStatus.Cancelled,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Waiting, LifecycleTrigger.Cancel)] = global::OrcaCore.WorkflowInstanceStatus.Cancelled,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.Terminate)] = global::OrcaCore.WorkflowInstanceStatus.Terminated,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Waiting, LifecycleTrigger.Terminate)] = global::OrcaCore.WorkflowInstanceStatus.Terminated,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.Park)] = global::OrcaCore.WorkflowInstanceStatus.Waiting,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Waiting, LifecycleTrigger.Unpark)] = global::OrcaCore.WorkflowInstanceStatus.Running,
-            [new(global::OrcaCore.WorkflowInstanceStatus.CancellationRequested, LifecycleTrigger.Cancel)] = global::OrcaCore.WorkflowInstanceStatus.Cancelled,
-            [new(global::OrcaCore.WorkflowInstanceStatus.CancellationRequested, LifecycleTrigger.Terminate)] = global::OrcaCore.WorkflowInstanceStatus.Terminated,
-            [new(global::OrcaCore.WorkflowInstanceStatus.CancellationRequested, LifecycleTrigger.Timeout)] = global::OrcaCore.WorkflowInstanceStatus.TimedOut,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Running, LifecycleTrigger.Timeout)] = global::OrcaCore.WorkflowInstanceStatus.TimedOut,
-            [new(global::OrcaCore.WorkflowInstanceStatus.Waiting, LifecycleTrigger.Timeout)] = global::OrcaCore.WorkflowInstanceStatus.TimedOut
-        }.ToFrozenDictionary();
+    /// <summary>
+    /// The only declaration of the raw workflow transitions. Callers elect the trigger first (CR-030).
+    /// Accepting a graceful cancellation is a separate operation, so no rule leads to CancellationRequested.
+    /// </summary>
+    internal static readonly TransitionTable<Status, LifecycleTrigger, NoFacts, LifecycleReason> Rules = Declare();
 
-    public static readonly FrozenSet<global::OrcaCore.WorkflowInstanceStatus> TerminalStatuses =
+    /// <summary>Read-only view of <see cref="Rules"/>.</summary>
+    public static readonly FrozenDictionary<LifecycleTransition, Status> Transitions = Rules.Rules
+        .Where(rule => rule.Target.HasValue)
+        .ToFrozenDictionary(rule => new LifecycleTransition(rule.From, rule.Trigger), rule => rule.Target!.Value);
+
+    public static readonly FrozenSet<Status> TerminalStatuses =
         new[]
         {
-            global::OrcaCore.WorkflowInstanceStatus.Completed,
-            global::OrcaCore.WorkflowInstanceStatus.Failed,
-            global::OrcaCore.WorkflowInstanceStatus.Cancelled,
-            global::OrcaCore.WorkflowInstanceStatus.Terminated,
-            global::OrcaCore.WorkflowInstanceStatus.TimedOut
+            Status.Completed,
+            Status.Failed,
+            Status.Cancelled,
+            Status.Terminated,
+            Status.TimedOut
         }.ToFrozenSet();
 
-    public static Result<global::OrcaCore.WorkflowInstanceStatus> Fire(
-        global::OrcaCore.WorkflowInstanceStatus current,
-        LifecycleTrigger trigger)
+    public static Result<Status> Fire(Status current, LifecycleTrigger trigger)
     {
-        var transition = new LifecycleTransition(current, trigger);
-        if (Transitions.TryGetValue(transition, out var target))
+        if (Rules.Decide(current, trigger, default).Target is { } target)
         {
-            return Result<global::OrcaCore.WorkflowInstanceStatus>.Success(target);
+            return Result<Status>.Success(target);
         }
 
-        return Result<global::OrcaCore.WorkflowInstanceStatus>.Failure(
+        return Result<Status>.Failure(
             new WorkflowLifecycleException(
                 $"Lifecycle trigger '{trigger}' is not valid from workflow status '{current}'."));
+    }
+
+    private static TransitionTable<Status, LifecycleTrigger, NoFacts, LifecycleReason> Declare()
+    {
+        var table = TransitionTable<Status, LifecycleTrigger, NoFacts, LifecycleReason>.Create();
+        table.Configure(Status.Pending)
+            .Permit(LifecycleTrigger.Start, Status.Running, LifecycleReason.Started);
+        table.Configure(Status.Running)
+            .Permit(LifecycleTrigger.EnterWait, Status.Waiting, LifecycleReason.WaitEntered)
+            .Permit(LifecycleTrigger.Park, Status.Waiting, LifecycleReason.Parked)
+            .Permit(LifecycleTrigger.Complete, Status.Completed, LifecycleReason.Completed)
+            .Permit(LifecycleTrigger.Fail, Status.Failed, LifecycleReason.Failed)
+            .Permit(LifecycleTrigger.Cancel, Status.Cancelled, LifecycleReason.Cancelled)
+            .Permit(LifecycleTrigger.Terminate, Status.Terminated, LifecycleReason.Terminated)
+            .Permit(LifecycleTrigger.Timeout, Status.TimedOut, LifecycleReason.TimedOut);
+        table.Configure(Status.Waiting)
+            .Permit(LifecycleTrigger.MatchWait, Status.Running, LifecycleReason.WaitMatched)
+            .Permit(LifecycleTrigger.Unpark, Status.Running, LifecycleReason.Unparked)
+            .Permit(LifecycleTrigger.Cancel, Status.Cancelled, LifecycleReason.Cancelled)
+            .Permit(LifecycleTrigger.Terminate, Status.Terminated, LifecycleReason.Terminated)
+            .Permit(LifecycleTrigger.Timeout, Status.TimedOut, LifecycleReason.TimedOut);
+        table.Configure(Status.CancellationRequested)
+            .Permit(LifecycleTrigger.Cancel, Status.Cancelled, LifecycleReason.CleanupSettled)
+            .Permit(LifecycleTrigger.Terminate, Status.Terminated, LifecycleReason.Terminated)
+            .Permit(LifecycleTrigger.Timeout, Status.TimedOut, LifecycleReason.TimedOut);
+        return table.Freeze();
     }
 }

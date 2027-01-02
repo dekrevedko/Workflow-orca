@@ -1,0 +1,15 @@
+using System.Diagnostics;
+using OrcaCore;
+using OrcaCore.Core.Lifecycle;
+long a0=GC.GetAllocatedBytesForCurrentThread(), c0=Stopwatch.GetTimestamp();
+_=LifecycleMachine.Fire(WorkflowInstanceStatus.Pending,LifecycleTrigger.Start);
+long cold=Stopwatch.GetTimestamp()-c0, coldBytes=GC.GetAllocatedBytesForCurrentThread()-a0;
+if(args.Length==0){ int ok=0; foreach(var s in Enum.GetValues<WorkflowInstanceStatus>())foreach(var t in Enum.GetValues<LifecycleTrigger>()){var r=LifecycleMachine.Fire(s,t); if(r.IsSuccess)ok++;} Console.WriteLine($"pairs=90 allowed={ok}"); return ok==16?0:1; }
+(WorkflowInstanceStatus,LifecycleTrigger)[] legal=[(WorkflowInstanceStatus.Pending,LifecycleTrigger.Start),(WorkflowInstanceStatus.Running,LifecycleTrigger.EnterWait),(WorkflowInstanceStatus.Waiting,LifecycleTrigger.MatchWait),(WorkflowInstanceStatus.Running,LifecycleTrigger.Complete),(WorkflowInstanceStatus.Running,LifecycleTrigger.Fail),(WorkflowInstanceStatus.Waiting,LifecycleTrigger.Timeout),(WorkflowInstanceStatus.CancellationRequested,LifecycleTrigger.Cancel),(WorkflowInstanceStatus.Running,LifecycleTrigger.Terminate)];
+const int n=3_000_000; long sum=0;
+for(int i=0;i<200_000;i++){var (s,t)=legal[i&7];sum+=(int)LifecycleMachine.Fire(s,t).Value;}
+long b=GC.GetAllocatedBytesForCurrentThread(), q=Stopwatch.GetTimestamp();
+for(int i=0;i<n;i++){var (s,t)=legal[i&7];sum+=(int)LifecycleMachine.Fire(s,t).Value;}
+long e=Stopwatch.GetTimestamp()-q, by=GC.GetAllocatedBytesForCurrentThread()-b;
+Console.WriteLine($"{cold*1e6/Stopwatch.Frequency:F0},{coldBytes},{e*1e9/Stopwatch.Frequency/n:F2},{(double)by/n:F2},{sum}");
+return 0;

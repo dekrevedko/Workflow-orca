@@ -1,0 +1,46 @@
+sealed class Engine
+{
+    static readonly Engine Shared = new();
+    internal static Engine Create()=>Shared;
+    readonly TransitionTable<S,T,NoFacts,Reason> workflow;
+    readonly TransitionTable<P,Q,NoFacts,Reason> confirmation;
+    readonly TransitionTable<L,Signal,ProofFacts,Reason> lease;
+    readonly TransitionTable<O,ActionId,Claim,Reason> outbox;
+    Engine()
+    {
+        var w=TransitionTable<S,T,NoFacts,Reason>.Create();
+        foreach(var kv in Reference.Transitions)w.Configure(kv.Key.Current).Permit(kv.Key.Trigger,kv.Value,Reason.Trigger);
+        workflow=w.Freeze();
+        var c=TransitionTable<P,Q,NoFacts,Reason>.Create();
+        c.Configure(P.PendingRepair).Permit(Q.OwnerBusy,P.Deferred,Reason.Busy).Permit(Q.StopPending,P.Deferred,Reason.Busy)
+            .Permit(Q.Committed,P.Published,Reason.Committed).Permit(Q.Stale,P.Reload,Reason.Stale);
+        c.Configure(P.CorrectingLegacyId).Permit(Q.Committed,P.Published,Reason.Committed).Permit(Q.Stale,P.Reload,Reason.Stale);
+        confirmation=c.Freeze();
+        var l=TransitionTable<L,Signal,ProofFacts,Reason>.Create();
+        l.Configure(L.Quarantined).PermitIf(Signal.Reconcile,L.Released,"exact",static f=>f.Proof==Proof.Exact,Reason.Confirmed)
+            .RevalidateIf(Signal.Reconcile,"missing",static f=>f.Proof==Proof.Missing,Reason.ProofMissing)
+            .RejectIf(Signal.Reconcile,"foreign",static f=>f.Proof==Proof.Foreign,Reason.Foreign);
+        l.Configure(L.Held).PermitIf(Signal.Reconcile,L.LeaseLost,"lost",static f=>f.Proof==Proof.TicketLoss,Reason.Lost);
+        l.Configure(L.Released).AlreadySatisfiedIf(Signal.Reconcile,"exact",static f=>f.Proof==Proof.Exact,Reason.Replay);
+        lease=l.Freeze();
+        var o=TransitionTable<O,ActionId,Claim,Reason>.Create();
+        o.Configure(O.Claimed).PermitIf(ActionId.Mark,O.Dispatched,"mark",static f=>f.CanMark,Reason.Delivered)
+            .PermitIf(ActionId.Release,O.Retryable,"release",static f=>f.Valid,Reason.Released)
+            .PermitIf(ActionId.Retry,O.Retryable,"retry",static f=>f.CanMark,Reason.Failure)
+            .PermitIf(ActionId.Poison,O.Poisoned,"poison",static f=>f.CanMark,Reason.Poison);
+        outbox=o.Freeze();
+    }
+    internal TransitionDecision<S,Reason> RawWorkflow(S s,T t)=>workflow.Decide(s,t,default);
+    internal TransitionDecision<P,Reason> RawPublication(P s,Q t)=>confirmation.Decide(s,t,default);
+    internal TransitionDecision<L,Reason> RawLease(L s,Proof p)=>lease.Decide(s,Signal.Reconcile,new(p));
+    internal TransitionDecision<O,Reason> RawSettle(O s,ActionId a,Claim c)=>outbox.Decide(s,a,c);
+    // Only the correctness check uses these translations. The timed loop uses the raw results.
+    static Decision<X> Old<X>(TransitionDecision<X,Reason> d) where X:struct,Enum=>new(d.Disposition switch {
+        TransitionDisposition.Apply=>Kind.Apply,TransitionDisposition.AlreadySatisfied=>Kind.Satisfied,
+        TransitionDisposition.Revalidate=>Kind.Revalidate,_=>Kind.Reject },d.Target,d.Reason??Reason.Illegal);
+    internal Decision<S> Workflow(S s,T t)=>Old(RawWorkflow(s,t));
+    internal Decision<P> Publication(P s,Q t)=>Old(RawPublication(s,t));
+    internal Decision<L> Lease(L s,Proof p)=>Old(RawLease(s,p));
+    internal Decision<O> Settle(O s,ActionId a,Claim c)=>Old(RawSettle(s,a,c));
+}
+readonly record struct ProofFacts(Proof Proof);

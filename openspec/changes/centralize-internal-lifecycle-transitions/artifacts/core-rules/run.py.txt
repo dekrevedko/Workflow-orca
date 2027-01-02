@@ -1,0 +1,37 @@
+# Set DOTNET_PROCESSOR_COUNT=8 and DOTNET_TieredCompilation=0 first.
+import subprocess,sys,csv
+from statistics import median
+arms=['Control','C','I']; import os; here=os.getcwd().replace(chr(92),'/'); exe=lambda n:f'{here}/trials/{n}/bin/Release/net10.0/Trial.exe'
+cols='instances,workers,hz,coldTicks,retainedBytes,count,elapsedTicks,allocatedBytes,p95Ticks,checksum'.split(',')
+for run in (1,2):
+    rows=[]
+    for i in range(1,6):
+        for cell in ((1,1),(10000,1),(10000,8)):
+            for n in (arms if i%2 else arms[::-1]):
+                v=subprocess.run([exe(n),*map(str,cell)],capture_output=True,text=True,check=True).stdout.strip().split(',')
+                rows.append(dict(zip(cols,map(int,v)),arm=n,**{'pass':i}))
+    with open(f'timing{run}.csv','w',newline='') as f:
+        w=csv.DictWriter(f,['pass','arm']+cols); w.writeheader(); w.writerows(rows)
+    print('run',run,'| cell arm Mdec/s p95ns B/dec retained coldMs screen')
+    for c in ((1,1),(10000,1),(10000,8)):
+        m={}
+        for n in arms:
+            g=[r for r in rows if (r['instances'],r['workers'])==c and r['arm']==n]; assert len(g)==5 and all(r['checksum']==1087500*c[1] for r in g),(n,[r['checksum'] for r in g])
+            m[n]=[median(x) for x in zip(*[(r['count']*r['hz']/r['elapsedTicks']/1e6,r['p95Ticks']*1e9/r['hz'],r['allocatedBytes']/r['count'],r['retainedBytes'],r['coldTicks']*1e3/r['hz']) for r in g])]
+            b=m['Control']; ok=m[n][0]>=.7*b[0] and m[n][1]<=b[1]+max(150,.25*b[1]) and m[n][2]<=b[2]+64 and m[n][3]<=b[3]+1048576*c[1]+64*c[0]
+            print(c,n,*(round(x,2) for x in m[n]),f'{m[n][0]/b[0]:.2f}x','pass' if ok else 'FAIL')
+# Shipped LifecycleMachine.Fire. "timing" keeps the settings above, "startup" uses the runtime defaults.
+rows=[]
+for mode,rounds in (('timing',7),('startup',15)):
+    env=dict(os.environ)
+    if mode=='startup':
+        for k in ('DOTNET_PROCESSOR_COUNT','DOTNET_TieredCompilation'): env.pop(k,None)
+    for i in range(rounds):
+        for n in (('base','new') if i%2 else ('new','base')):
+            v=subprocess.run([f'{here}/f-{n}/out/OrcaCore.Core.Tests.exe','x'],capture_output=True,text=True,check=True,env=env).stdout.strip().split(',')
+            rows.append([mode,i+1,n,*v])
+with open('fire.csv','w',newline='') as f:
+    w=csv.writer(f); w.writerow('mode,round,arm,firstUseMicroseconds,firstUseBytes,nanosecondsPerCall,bytesPerCall,checksum'.split(',')); w.writerows(rows)
+for mode in ('timing','startup'):
+    for n in ('base','new'):
+        g=[r for r in rows if r[0]==mode and r[2]==n]; print(mode,n,'first use ms',round(median(float(r[3]) for r in g)/1000,1),'bytes',median(float(r[4]) for r in g),'ns/call',median(float(r[5]) for r in g))

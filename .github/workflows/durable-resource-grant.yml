@@ -18,6 +18,7 @@ on:
       - 'src/OrcaCore.Durable.Hosting/**'
       - 'src/OrcaCore.Engine.Durable/**'
       - 'src/OrcaCore.Provider.Abstractions/**'
+      - 'src/OrcaCore.Core/Lifecycle/TransitionTable.cs'
       - 'src/OrcaCore.Runtime.Protocol/**'
       - 'src/OrcaCore.Providers.InMemory/**'
       - 'src/OrcaCore.Providers.PostgreSql/**'

@@ -135,6 +135,57 @@ try {
             if ($current.Count -ne 458 -or $digest -cne 'cfd86f64e58df54ffa6ae4dd6e36eb75e07da8e88c68cb4451893427ab6034fb') {
                 throw 'Core discovery differs from the grouping inventory plus the PostgreSQL control evidence case.'
             }
+
+            # Keep all 458 established cases. Central lifecycle rules add the evaluator vectors and the full status matrix.
+            foreach ($case in @(
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.CancellationRequest_IsSeparateFromItsSettlement'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.DeclaredRules_AreExactlyTheMatrix'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.ElectedControl_SelectsTheOnlyTransition(status: CancellationRequested)'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.ElectedControl_SelectsTheOnlyTransition(status: Running)'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.ElectedControl_SelectsTheOnlyTransition(status: Waiting)'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.Fire_MatchesTheMatrixAndKeepsItsError'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.Fire_RefusesUndefinedInputsWithTheSameError'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.Matrix_ClassifiesEveryStatusAndTrigger'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.QueryAndDecision_AgreeWithTheMatrix'
+                'OrcaCore.Core.Tests.Lifecycle.LifecycleRuleMatrixTests.TerminalOutcomes_AreImmutable'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.ConcurrentReaders_DoNotAffectEachOther'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.DefaultDecision_GrantsNothing'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.EachGuard_SelectsItsOwnOutcome(proof: 0, disposition: 6, target: null, reason: 2)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.EachGuard_SelectsItsOwnOutcome(proof: 1, disposition: 7, target: 2, reason: 0)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.EachGuard_SelectsItsOwnOutcome(proof: 2, disposition: 4, target: null, reason: 3)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.EachGuard_SelectsItsOwnOutcome(proof: 3, disposition: 5, target: null, reason: 4)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.EachGuard_SelectsItsOwnOutcome(proof: 4, disposition: 2, target: null, reason: null)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.EvaluatorComesFromTheExpectedAssembly'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RefusesIncompleteRules(disposition: 8, target: null, name: null, guarded: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RefusesIncompleteRules(disposition: Apply, target: 2, name: "named", guarded: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RefusesIncompleteRules(disposition: Apply, target: 2, name: null, guarded: True)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RefusesIncompleteRules(disposition: Apply, target: null, name: null, guarded: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RefusesIncompleteRules(disposition: Conflict, target: null, name: null, guarded: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RefusesIncompleteRules(disposition: None, target: null, name: null, guarded: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RefusesIncompleteRules(disposition: Reject, target: 2, name: null, guarded: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RejectsDuplicateAndMixedDeclarations'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Freeze_RequiresDeclaredValuesAndNamedGuards'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.GuardFailure_IsNeverHiddenByAnotherMatch(reverse: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.GuardFailure_IsNeverHiddenByAnotherMatch(reverse: True)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.Inspection_IsOrderedStableAndRunsNoGuard'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.LaterDeclarations_CannotChangeAFrozenTable'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.LoneGuardFailure_IsNotReportedAsNoRule'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.LoneGuardedRule_StillRunsItsGuard'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.OverlappingGuards_ConflictEvenWithOneTarget(sameTarget: False, reverse: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.OverlappingGuards_ConflictEvenWithOneTarget(sameTarget: False, reverse: True)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.OverlappingGuards_ConflictEvenWithOneTarget(sameTarget: True, reverse: False)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.OverlappingGuards_ConflictEvenWithOneTarget(sameTarget: True, reverse: True)'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.SparseDomain_TreatsGapsAsUnknownInput'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.UnknownInputAndMissingRule_AreDifferentRefusals'
+                'OrcaCore.Lifecycle.Tests.TransitionTableTests.UnsupportedDomains_AreRefusedBeforeUse'
+            )) {
+                if (!$unique.Add($case)) { throw "Duplicate lifecycle rule case '$case'." }
+            }
+            $current = [string[]]$unique
+            $digest = NameDigest $current
+            if ($current.Count -ne 498 -or $digest -cne 'c736bdb836246bbde5f0d01f8943d5566f570d7d879752fc302a6d87404e52c5') {
+                throw 'Core discovery differs from the PostgreSQL control inventory plus the lifecycle rule cases.'
+            }
         }
         # Execution resources add host-local admission, one shared host budget and
         # the ordinary rows of the governed retry matrix. The 739 cases stay checked above.

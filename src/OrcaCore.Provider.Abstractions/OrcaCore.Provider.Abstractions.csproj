@@ -2,6 +2,7 @@
   <PropertyGroup>
     <AssemblyName>OrcaCore.Provider.Abstractions</AssemblyName>
     <PackageId>OrcaCore.Provider.Abstractions</PackageId>
+    <DefineConstants>$(DefineConstants);ORCACORE_PROVIDER_LIFECYCLE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OrcaCore.Abstractions\OrcaCore.csproj" />
@@ -10,5 +11,7 @@
   <ItemGroup>
     <!-- SDK-free private sources are compiled into the owning providers, not this contract assembly. -->
     <Compile Remove="Dag\Internal\**\*.cs" />
+    <!-- The transition evaluator has one source. This build gives it a provider namespace. -->
+    <Compile Include="..\OrcaCore.Core\Lifecycle\TransitionTable.cs" Link="Lifecycle\TransitionTable.cs" />
   </ItemGroup>
 </Project>

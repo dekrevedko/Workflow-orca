@@ -1,0 +1,85 @@
+#if !A
+using OrcaCore.Core.Lifecycle;
+using System.Diagnostics;
+using S=WorkflowInstanceStatus;
+using T=LifecycleTrigger;
+using P=ConfirmationState;
+using Q=ConfirmationSignal;
+using L=DurableLeaseObligationPhase;
+using O=OutboxRecordState;
+
+if(args.Length==0) {Check.Verify();return;}
+int count=int.Parse(args[0]),workers=int.Parse(args[1]);
+const int n=120000;
+GC.Collect();
+long before=GC.GetTotalMemory(true);
+long start=Stopwatch.GetTimestamp();
+var engines=new Engine[workers];
+for(int j=0;j<workers;j++)engines[j]=Engine.Create();
+var inputs=Enumerable.Range(0,16).Select(Input.Make).ToArray();
+var instances=Enumerable.Range(0,count).Select(Input.Make).ToArray();
+foreach(var e in engines)foreach(var value in inputs)_=Call(e,value);
+long cold=Stopwatch.GetTimestamp()-start;
+long resident=GC.GetTotalMemory(true)-before;
+var sums=new long[workers];
+var allocations=new long[workers];
+var first=new long[workers];
+var last=new long[workers];
+var latency=new long[workers*n];
+using var sync=new Barrier(workers);
+var threads=new Thread[workers];
+for(int j=0;j<workers;j++){
+    int index=j;
+    threads[j]=new Thread(()=>{
+        var e=engines[index];
+        long sum=0;
+        int len=count/workers;
+        for(int i=0;i<50000;i++)sum+=Call(e,inputs[i&15]);
+        sync.SignalAndWait();
+        long b=GC.GetAllocatedBytesForCurrentThread(),t=Stopwatch.GetTimestamp();
+        for(int i=0;i<n;i++)
+            sum+=Call(e,count==1 ? (instances[0]=inputs[i&15]) : instances[index*len+i%len]);
+        last[index]=Stopwatch.GetTimestamp();first[index]=t;
+        allocations[index]=GC.GetAllocatedBytesForCurrentThread()-b;
+        sync.SignalAndWait();
+        for(int i=0;i<n;i++){
+            var key=count==1 ? (instances[0]=inputs[i&15]) : instances[index*len+i%len];
+            long a=Stopwatch.GetTimestamp();
+            sum+=Call(e,key);
+            latency[n*index+i]=Stopwatch.GetTimestamp()-a;
+        }
+        sums[index]=sum;
+    });
+    threads[j].Start();
+}
+foreach(var thread in threads)thread.Join();
+Array.Sort(latency);
+Console.WriteLine($"{count},{workers},{Stopwatch.Frequency},{cold},{resident},{n*workers},{last.Max()-first.Min()},{allocations.Sum()},{latency[(latency.Length*95+99)/100-1]},{sums.Sum()}");
+GC.KeepAlive(instances);
+static int Call(Engine e,Input x)=>x.Family switch {
+    0=>Why(e.RawWorkflow((S)x.State,(T)x.Trigger)),
+    1=>Why(e.RawPublication((P)x.State,(Q)x.Trigger)),
+    2=>Why(e.RawLease((L)x.State,(Proof)x.Trigger)),
+    _=>Why(e.RawSettle((O)x.State,(ActionId)x.Trigger,x.Facts)) };
+static int Why<X>(TransitionDecision<X,Reason> d) where X:struct,Enum=>(int)(d.Reason??Reason.Illegal);
+readonly record struct Input(int Family,int State,int Trigger,Claim Facts=default)
+{
+    public static Input Make(int i)=>(i&15) switch {
+        0=>new(0,(int)S.Pending,(int)T.Start),
+        1=>new(0,(int)S.Completed,(int)T.Start),
+        2=>new(0,(int)S.Waiting,(int)T.Timeout),
+        3=>new(0,(int)S.Running,(int)T.Fail),
+        4=>new(1,(int)P.PendingRepair,(int)Q.OwnerBusy),
+        5=>new(1,(int)P.CorrectingLegacyId,(int)Q.Committed),
+        6=>new(1,(int)P.Deferred,(int)Q.Stale),
+        7=>new(1,(int)P.PendingRepair,(int)Q.Stale),
+        8=>new(2,(int)L.Quarantined,(int)Proof.Exact),
+        9=>new(2,(int)L.Quarantined,(int)Proof.Foreign),
+        10=>new(2,(int)L.Quarantined,(int)Proof.Missing),
+        11=>new(2,(int)L.Released,(int)Proof.Exact),
+        12=>new(3,(int)O.Claimed,(int)ActionId.Mark,new(true,true,true,true,true)),
+        13=>new(3,(int)O.Claimed,(int)ActionId.Release,new(true,true,true,false,true)),
+        14=>new(3,(int)O.Claimed,(int)ActionId.Poison,new(false,true,true,true,true)),
+        _=>new(3,(int)O.Claimed,(int)ActionId.Retry,new(true,false,true,true,true)) };
+}
+#endif

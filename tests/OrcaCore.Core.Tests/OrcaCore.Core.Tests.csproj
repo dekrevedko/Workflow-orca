@@ -2,6 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);ORCACORE_CORE_LIFECYCLE_TESTS</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +18,8 @@
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
     <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
     <Compile Include="../../scripts/verification/TestSourceOwnership.cs" Link="TestSourceOwnership.cs" />
+    <!-- Same vectors as the Provider.Abstractions build of the evaluator. -->
+    <Compile Include="../OrcaCore.ProviderCertification/TransitionTableTests.cs" Link="Lifecycle/TransitionTableTests.cs" />
     <Compile Remove="Building\DagBuilderTests.cs" />
     <Compile Remove="Building\PartitionerTests.cs" />
     <Compile Remove="Building\SagaBuilderTests.cs" />
