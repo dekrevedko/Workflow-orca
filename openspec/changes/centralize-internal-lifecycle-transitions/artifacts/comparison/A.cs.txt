@@ -1,0 +1,29 @@
+using Stateless;
+using S = WorkflowInstanceStatus;
+using T = LifecycleTrigger;
+
+var direct = new StateMachine<S, T>(S.Pending, FiringMode.Immediate);
+foreach (var (edge, to) in Reference.Transitions)
+    direct.Configure(edge.Current).Permit(edge.Trigger, to);
+direct.Configure(S.Running).Ignore(T.Start);
+if (!direct.CanFire(T.Start)) throw new Exception("missing start");
+direct.Fire(T.Start);
+Console.WriteLine($"duplicate Start at {direct.State}: CanFire={direct.CanFire(T.Start)}, expected CanTransition=False");
+direct.Fire(T.Start);
+Console.WriteLine($"after duplicate {direct.State}");
+var current = S.Pending;
+var external = new StateMachine<S,T>(()=>current, value=>current=value);
+external.Configure(S.Pending).Permit(T.Start,S.Running);
+external.Configure(S.Running).OnEntry(()=>throw new ApplicationException("injected"));
+try { external.Fire(T.Start); } catch (ApplicationException) { Console.WriteLine($"after failed entry {current}"); }
+int hits=0;
+foreach (var s in Enum.GetValues<S>()) foreach (var t in Enum.GetValues<T>()) {
+    var raw = new StateMachine<S,T>(s);
+    foreach (var (edge, to) in Reference.Transitions)
+        raw.Configure(edge.Current).Permit(edge.Trigger, to);
+    var expected=Reference.Transitions.TryGetValue(new(s,t),out var next);
+    if(raw.CanFire(t)!=expected)throw new Exception();
+    if(expected) { raw.Fire(t); if(raw.State!=next)throw new Exception(); }
+    hits++;
+}
+Console.WriteLine($"raw pairs={hits}, no native typed reason/target from CanFire. Direct adapter-free arm withheld.");

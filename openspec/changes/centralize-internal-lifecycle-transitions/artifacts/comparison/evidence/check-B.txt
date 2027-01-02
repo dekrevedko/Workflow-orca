@@ -1,0 +1,1 @@
+workflow=90 election=32 publication=24 lease=36 claim=640 OK

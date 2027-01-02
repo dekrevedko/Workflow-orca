@@ -329,3 +329,12 @@ Document 15 retains its existing reconciliation diagnostics. No new telemetry di
 |---|---|---|
 | PR-093 | [Outcomes and historical rows](../openspec/changes/validate-outbox-settlement-targets/specs/durable-persistence-and-outbox/spec.md) | Port contract, settlement and cleanup guards, operator inventory |
 | AC-712 | [Cross-provider qualification](../openspec/changes/validate-outbox-settlement-targets/specs/quality-and-verification/spec.md) | Record matrix, interruption schedules and fault controls |
+
+## Internal lifecycle transitions
+
+[Amendment record](../openspec/changes/centralize-internal-lifecycle-transitions/artifacts/post-gate-amendment.json) and [contracts](../openspec/changes/centralize-internal-lifecycle-transitions/artifacts/contracts.md) preserve existing authority boundaries.
+
+| Capability | Proposed owner | Existing boundaries | Evidence |
+|---|---|---|---|
+| state-driven-runtime | CR-082 in 04 | CR-030 through CR-032 and CR-040 through CR-044 | AC-711, [tasks 2.1 through 4.2](../openspec/changes/centralize-internal-lifecycle-transitions/tasks.md) |
+| quality-and-verification | AC-711 in 12 | CR-082, DU-089, MG-086, PR-012, PR-084 and PR-092 | [Tasks 1.3 and 5.1 through 5.2](../openspec/changes/centralize-internal-lifecycle-transitions/tasks.md) |
