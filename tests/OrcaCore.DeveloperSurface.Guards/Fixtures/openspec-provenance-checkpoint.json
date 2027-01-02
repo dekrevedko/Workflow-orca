@@ -1,15 +1,21 @@
 {
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
-  "recordCount": 391,
-  "recordBytes": 103776,
-  "recordSha256": "ad4453b45f91ce659d348b3e9d0b96703d2ea25ce191cac39b6583ba3e970382",
+  "recordCount": 392,
+  "recordBytes": 103972,
+  "recordSha256": "56d273d4a37ec39ccb7fb9321985a29cfc28389efd574da8132ccb8d416be7c6",
   "semanticApprovalEligible": false,
   "pendingCanonicalOperations": [
     {
       "capability": "durable-runtime",
       "count": 2,
       "turnsGreenChange": "plan-resource-aware-scheduling",
+      "turnsGreenTask": "1.2"
+    },
+    {
+      "capability": "state-driven-runtime",
+      "count": 1,
+      "turnsGreenChange": "admit-waiting-workflow-failure",
       "turnsGreenTask": "1.2"
     },
     {
@@ -255,11 +261,11 @@
     }
   ],
   "capabilityDirectoryRecordFormat": "repository-relative active openspec/changes/*/specs/*/ path with forward slashes and one trailing slash",
-  "capabilityDirectoryCount": 129,
-  "capabilityDirectoryBytes": 10546,
-  "capabilityDirectorySha256": "534e0f7a435b74830f6f4a1e3cf91b274a73f9db8cf678fec040671327a1f09c",
-  "artifactPath": "openspec/changes/centralize-internal-lifecycle-transitions/artifacts/combined-openspec-provenance-2026-12-31.md",
-  "artifactNormalizedSha256": "dcaedfc926665e5f5da74c25682b4a69c83ec1710a66da8cf8bb8186dfdcb2a2",
+  "capabilityDirectoryCount": 130,
+  "capabilityDirectoryBytes": 10622,
+  "capabilityDirectorySha256": "5627abe3b3e68e5cf8335c85a911cd4a3aaad0befe468fe54aef55117e3c0d76",
+  "artifactPath": "openspec/changes/admit-waiting-workflow-failure/artifacts/pending-openspec-provenance-2027-01-01.md",
+  "artifactNormalizedSha256": "5802adfe620dff4d99c38e96d5fcd2e2931d711b70cda6ed0d5fd3defef6362f",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

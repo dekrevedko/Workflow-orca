@@ -87,9 +87,10 @@ def strict_inventory(repo, log):
         'change/plan-resource-aware-scheduling',
         'change/validate-outbox-settlement-targets',
         'change/centralize-internal-lifecycle-transitions',
+        'change/admit-waiting-workflow-failure',
     }
     expected = retained | additions
-    require(len(retained) == 49 and len(expected) == 69, 'exact OpenSpec inventory')
+    require(len(retained) == 49 and len(expected) == 70, 'exact OpenSpec inventory')
     rows = re.findall(r'^([\u2713\u2717]) ((?:change|spec)/\S+)$', log, re.MULTILINE)
     passed = {name for status, name in rows if status == '\u2713'}
     require(len(rows) == len(expected) and passed == expected, 'exact strict OpenSpec identities')

@@ -1,0 +1,728 @@
+diff --git a/src/OrcaCore.Core/Lifecycle/LifecycleMachine.cs b/src/OrcaCore.Core/Lifecycle/LifecycleMachine.cs
+index fb5851a6..67d16178 100644
+--- a/src/OrcaCore.Core/Lifecycle/LifecycleMachine.cs
++++ b/src/OrcaCore.Core/Lifecycle/LifecycleMachine.cs
+@@ -56,6 +56,7 @@ internal static class LifecycleMachine
+         table.Configure(Status.Waiting)
+             .Permit(LifecycleTrigger.MatchWait, Status.Running, LifecycleReason.WaitMatched)
+             .Permit(LifecycleTrigger.Unpark, Status.Running, LifecycleReason.Unparked)
++            .Permit(LifecycleTrigger.Fail, Status.Failed, LifecycleReason.Failed)
+             .Permit(LifecycleTrigger.Cancel, Status.Cancelled, LifecycleReason.Cancelled)
+             .Permit(LifecycleTrigger.Terminate, Status.Terminated, LifecycleReason.Terminated)
+             .Permit(LifecycleTrigger.Timeout, Status.TimedOut, LifecycleReason.TimedOut);
+diff --git a/src/OrcaCore.Engine.Durable/Aggregates/DurableLifecycleCommandHandler.cs b/src/OrcaCore.Engine.Durable/Aggregates/DurableLifecycleCommandHandler.cs
+index 8ca6c607..6aa8415d 100644
+--- a/src/OrcaCore.Engine.Durable/Aggregates/DurableLifecycleCommandHandler.cs
++++ b/src/OrcaCore.Engine.Durable/Aggregates/DurableLifecycleCommandHandler.cs
+@@ -209,6 +209,7 @@ internal static class DurableLifecycleCommandHandler
+
+     internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, DurableStepFailedCommand command)
+     {
++        FailProbe.Add(aggregate, "DurableStepFailedCommand", command.ErrorSummary);
+         ArgumentNullException.ThrowIfNull(command);
+         if (aggregate.IsTerminal)
+         {
+@@ -458,6 +459,7 @@ internal static class DurableLifecycleCommandHandler
+
+     internal static DurableDecision Handle(DurableWorkflowAggregate aggregate, DurableFailCommand command)
+     {
++        FailProbe.Add(aggregate, "DurableFailCommand", command.ErrorSummary);
+         ArgumentNullException.ThrowIfNull(command);
+         if (aggregate.IsTerminal)
+         {
+diff --git a/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs b/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs
+index cb2fd589..b99da598 100644
+--- a/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs
++++ b/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs
+@@ -728,6 +728,8 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+         return ToSnapshot();
+     }
+
++    internal string? FailFrom;
++    private static readonly string? Route = Environment.GetEnvironmentVariable("ROUTE");
+     internal void Fail(WorkflowErrorDetails errorDetails, FiberFailure? electedFailure = null)
+     {
+         if (Lifetime.WorkflowDeadline is { } deadline && errorDetails.OccurredAt >= deadline)
+@@ -737,8 +739,9 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+         }
+         lock (snapshotGate)
+         {
+-            if (IsCancellationRequested) return;
+-            if (Status is not global::OrcaCore.WorkflowInstanceStatus.Running and not global::OrcaCore.WorkflowInstanceStatus.Waiting)
++            FailFrom = Status.ToString(); if (Environment.GetEnvironmentVariable("FAILFROM") is { } f) File.AppendAllText(f, $"{Status} {errorDetails.Summary}\n");
++            if (IsCancellationRequested && Route != "noflag") return;
++            if (Route is null ? Status is not global::OrcaCore.WorkflowInstanceStatus.Running and not global::OrcaCore.WorkflowInstanceStatus.Waiting : LifecycleMachine.Fire(Status, LifecycleTrigger.Fail).IsFailure)
+             {
+                 throw new WorkflowLifecycleException(
+                     $"Lifecycle trigger '{LifecycleTrigger.Fail}' is not valid from workflow status '{Status}'.");
+diff --git a/tests/OrcaCore.Engine.Durable.Tests/Driver/DurableOwnerElectionTests.cs b/tests/OrcaCore.Engine.Durable.Tests/Driver/DurableOwnerElectionTests.cs
+index 3e6a7557..e205ec23 100644
+--- a/tests/OrcaCore.Engine.Durable.Tests/Driver/DurableOwnerElectionTests.cs
++++ b/tests/OrcaCore.Engine.Durable.Tests/Driver/DurableOwnerElectionTests.cs
+@@ -14,6 +14,168 @@ namespace OrcaCore.Engine.Durable.Tests.Driver;
+
+ public sealed class DurableOwnerElectionTests
+ {
++    public sealed class FaultState
++    {
++        internal static bool Fault;
++        private string name = "";
++        public string Name { get => name; set { if (Fault) throw new IOException("continuation fault"); name = value; } }
++    }
++
++    private static async Task ReviewFire(DurableTestStore store, DurableCommandProcessor processor, Clock clock, CancellationToken token)
++    {
++        foreach (var id in reviewIds)
++        {
++            var a = await new DurableAggregateLoader(store).LoadAsync(id, token);
++            foreach (var timer in a.TimerState.ActiveTimers.Where(t => t.FireAt <= clock.GetUtcNow()).ToArray())
++                TestContext.Current.TestOutputHelper!.WriteLine("REVIEW timer " + (await processor.ProcessAsync(new FireTimerCommand
++                {
++                    CommandId = CommandId.New(), InstanceId = id, TimerId = timer.TimerId, RequestedAt = clock.GetUtcNow()
++                }, token)).Outcome);
++        }
++    }
++
++    private static readonly List<InstanceId> reviewIds = [];
++
++    [Fact]
++    public async Task ReviewContinuationFault()
++    {
++        var token = TestContext.Current.CancellationToken; var clock = new Clock(); var output = TestContext.Current.TestOutputHelper!;
++        using var store = new DurableTestStore(clock);
++        await using var services = new ServiceCollection().BuildServiceProvider();
++        var processor = new DurableCommandProcessor(store);
++        var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(int.MaxValue, services), clock, projectionStore: store);
++        var definition = Workflow.Durable<FaultState>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(n => new FaultState { Name = n })
++            .Delay(TimeSpan.FromSeconds(1)).End().Build();
++        runtime.RegisterDefinition(definition);
++        var input = DurableStartInput.Capture("x");
++        var id = (await new DurableStartService(processor).StartOrGetAsync(new StartOrGetRequest("rv", definition.DefinitionId,
++            definition.DefinitionVersion, definition.DefinitionFingerprint.Value, input.Fingerprint.Value, input.Payload, clock.GetUtcNow()), token)).InstanceId!;
++        var pump = new DurableContinuationPump(store, runtime, processor, clock, maxDriveAttemptsBeforePark: 3, initialFailureBackoff: TimeSpan.FromSeconds(1));
++        for (var i = 0; i < 6 && (await store.GetAsync(id, token)).Value.Status != WorkflowInstanceStatus.Waiting; i++) await runtime.DriveAsync(id, DurableDriveMode.Required, token);
++        output.WriteLine($"REVIEW before={(await store.GetAsync(id, token)).Value.Status}");
++        reviewIds.Clear(); reviewIds.Add(id);
++        clock.At(2);
++        FaultState.Fault = true;
++        try
++        {
++            await ReviewFire(store, processor, clock, token);
++            for (var i = 1; i <= 6; i++)
++            {
++                try { await pump.PumpOnceAsync(new OutboxClaimRequest(100, clock.GetUtcNow(), TimeSpan.FromSeconds(1)), token); }
++                catch (Exception e) { output.WriteLine($"REVIEW pump threw {e.GetType().Name}"); }
++                var a = await new DurableAggregateLoader(store).LoadAsync(id, token);
++                output.WriteLine($"REVIEW visit {i}: status={a.Status} park={a.ParkReason} terminal={a.IsTerminal} failures={a.ContinuationFailureCount} error={a.ErrorSummary}");
++                clock.At(2 + i * 10);
++            }
++        }
++        finally { FaultState.Fault = false; }
++    }
++
++    [Fact]
++    public async Task BranchStateFault()
++    {
++        var token = TestContext.Current.CancellationToken; var clock = new Clock(); var output = TestContext.Current.TestOutputHelper!;
++        using var store = new DurableTestStore(clock);
++        await using var services = new ServiceCollection().BuildServiceProvider();
++        var processor = new DurableCommandProcessor(store);
++        var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(int.MaxValue, services), clock, projectionStore: store);
++        var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(n => n)
++            .Parallel<string>(b => b
++                .Branch<int>(AuthoredBranchId.Create("bad"), _ => throw new InvalidOperationException("boom"), x => x.Return(_ => "bad"))
++                .Branch<int>(AuthoredBranchId.Create("ok"), _ => 2, x => x.Return(_ => "ok"))).WhenAll((p, _) => p.Value).End().Build();
++        runtime.RegisterDefinition(definition);
++        var input = DurableStartInput.Capture(1);
++        var id = (await new DurableStartService(processor).StartOrGetAsync(new StartOrGetRequest("rv", definition.DefinitionId,
++            definition.DefinitionVersion, definition.DefinitionFingerprint.Value, input.Fingerprint.Value, input.Payload, clock.GetUtcNow()), token)).InstanceId!;
++        try { await runtime.DriveAsync(id, DurableDriveMode.Required, token); } catch (Exception e) { output.WriteLine("BRANCHSTATE threw " + e.ToString().Split('\n')[0]); foreach (var l in e.ToString().Split('\n').Where(l => l.Contains("OrcaCore.")).Take(6)) output.WriteLine("BRANCHSTATE   " + l.Trim()); }
++        var pump = new DurableContinuationPump(store, runtime, processor, clock, maxDriveAttemptsBeforePark: 3, initialFailureBackoff: TimeSpan.FromSeconds(1));
++        for (var i = 1; i <= 5; i++)
++        {
++            clock.At(i * 40);
++            await pump.PumpOnceAsync(new OutboxClaimRequest(100, clock.GetUtcNow(), TimeSpan.FromSeconds(1)), token);
++            var x = await new DurableAggregateLoader(store).LoadAsync(id, token);
++            output.WriteLine($"BRANCHSTATE visit {i}: {x.Status} park={x.ParkReason} failures={x.ContinuationFailureCount} error={x.ErrorSummary}");
++        }
++    }
++
++    [Theory]
++    [InlineData(false)]
++    [InlineData(true)]
++    public async Task ReviewBranchCondition(bool outcomes)
++    {
++        var token = TestContext.Current.CancellationToken; var clock = new Clock(); var output = TestContext.Current.TestOutputHelper!;
++        using var store = new DurableTestStore(clock);
++        await using var services = new ServiceCollection().BuildServiceProvider();
++        var processor = new DurableCommandProcessor(store);
++        var runtime = new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(int.MaxValue, services), clock, projectionStore: store);
++        var fan = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(n => n)
++            .Parallel<string>(b => b
++                .Branch<int>(AuthoredBranchId.Create("bad"), _ => 1, x => x.Delay(TimeSpan.FromSeconds(1))
++                    .If(_ => throw new InvalidOperationException("condition fault"), yes => { }, no => { }).Return(_ => "bad"))
++                .Branch<int>(AuthoredBranchId.Create("sibling"), _ => 2, x => x
++                    .Wait(WorkflowEventContract.Create(EventName.Create("go"), EventContractVersion.Initial), _ => CorrelationId.Create("k")).Return(_ => "ok")));
++        var definition = outcomes ? fan.WhenAllOutcomes((p, _) => p.Value).End().Build() : fan.WhenAll((p, _) => p.Value).End().Build();
++        runtime.RegisterDefinition(definition);
++        var input = DurableStartInput.Capture(1);
++        var id = (await new DurableStartService(processor).StartOrGetAsync(new StartOrGetRequest("rv", definition.DefinitionId,
++            definition.DefinitionVersion, definition.DefinitionFingerprint.Value, input.Fingerprint.Value, input.Payload, clock.GetUtcNow()), token)).InstanceId!;
++        for (var i = 0; i < 8 && (await store.GetAsync(id, token)).Value.Status != WorkflowInstanceStatus.Waiting; i++) await runtime.DriveAsync(id, DurableDriveMode.Required, token);
++        var before = (await store.GetAsync(id, token)).Value.Status;
++        reviewIds.Clear(); reviewIds.Add(id);
++        clock.At(2);
++        await ReviewFire(store, processor, clock, token);
++        for (var i = 0; i < 4; i++) await runtime.DriveAsync(id, DurableDriveMode.Required, token);
++        var end = (await store.GetAsync(id, token)).Value;
++        foreach (var f in DurableExecutionEnvelopeV2.Deserialize((await store.LoadCheckpointAsync(id, token)).Value.Payload).Fibers) output.WriteLine($"REVIEW   fiber {f.Phase} {f.Failure?.Code} {f.Failure?.Message}");
++        output.WriteLine($"REVIEW durable branch condition outcomes={outcomes} before={before} after={end.Status} error={end.ErrorSummary}");
++    }
++
++    [Theory]
++    [InlineData("plain", 1, false)]
++    [InlineData("deadline", 6, false)]
++    [InlineData("deadline", 9, false)]
++    [InlineData("cancel", 1, true)]
++    [InlineData("cancel", 1, false)]
++    [InlineData("terminal", 1, false)]
++    public async Task ProbeWaitingFailure(string race, int at, bool staleVersion)
++    {
++        using var watchdog = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
++        watchdog.CancelAfter(TimeSpan.FromSeconds(10));
++        var token = watchdog.Token; var clock = new Clock();
++        using var store = new DurableTestStore(clock);
++        await using var services = new ServiceCollection().BuildServiceProvider();
++        var registry = new DurableDefinitionRegistry(int.MaxValue, services);
++        var processor = new DurableCommandProcessor(store);
++        var runtime = new DurableWorkflowRuntime(processor, registry, clock, projectionStore: store);
++        var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(n => n)
++            .CompleteWithin(TimeSpan.FromSeconds(6))
++            .Wait(WorkflowEventContract.Create(EventName.Create("go"), EventContractVersion.Initial), _ => CorrelationId.Create("k")).End().Build();
++        runtime.RegisterDefinition(definition);
++        var input = DurableStartInput.Capture(1);
++        var id = (await new DurableStartService(processor).StartOrGetAsync(new StartOrGetRequest("probe", definition.DefinitionId,
++            definition.DefinitionVersion, definition.DefinitionFingerprint.Value, input.Fingerprint.Value, input.Payload, clock.GetUtcNow()), token)).InstanceId!;
++        for (var i = 0; i < 6 && (await store.GetAsync(id, token)).Value.Status != WorkflowInstanceStatus.Waiting; i++) await runtime.DriveAsync(id, DurableDriveMode.Required, token);
++        Assert.Equal(WorkflowInstanceStatus.Waiting, (await store.GetAsync(id, token)).Value.Status);
++        var before = (await store.LoadCheckpointAsync(id, token)).Value; var version = before.StreamVersion; var from = before.Status;
++        clock.At(at);
++        if (race is "cancel")
++        {
++            var tail = await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token);
++            var request = new OrcaCore.Engine.Durable.Aggregates.DurableDecision([new WorkflowCancellationRequestedEvent { EventId = EventId.Create(Guid.CreateVersion7().ToString()), InstanceId = id, CommandId = CommandId.New(), CausationId = tail[^1].CausationId, OccurredAt = clock.GetUtcNow(), RootInstanceId = id }]);
++            var aggregate = OrcaCore.Engine.Durable.Aggregates.DurableWorkflowAggregate.Rehydrate(null, [.. tail, .. request.Events]);
++            var direct = aggregate.DecideFail(new(CommandId.New(), id, clock.GetUtcNow(), "PROBE: failed"));
++            TestContext.Current.TestOutputHelper!.WriteLine($"PROBE handler alone from {aggregate.Status}: terminal={direct.Events.OfType<WorkflowTerminalEvent>().LastOrDefault()?.Status}");
++        }
++        if (race is "cancel") await processor.ProcessAsync(new CancelWorkflowCommand { CommandId = CommandId.New(), InstanceId = id, RequestedAt = clock.GetUtcNow() }, token);
++        if (race is "terminal") await processor.ProcessAsync(new TerminateWorkflowCommand { CommandId = CommandId.New(), InstanceId = id, RequestedAt = clock.GetUtcNow() }, token);
++        var mid = (await store.GetAsync(id, token)).Value.Status;
++        if (!staleVersion) version = (await store.LoadTailAsync(new WorkflowStreamId(id), StreamVersion.Empty, token)).Count is var n ? new StreamVersion(n) : version;
++        var result = await processor.ProcessAsync(new OrcaCore.Engine.Durable.Aggregates.DurableFailCommand(CommandId.New(), id, clock.GetUtcNow(), "PROBE: failed") { ExpectedStreamVersion = version }, token);
++        await runtime.DriveAsync(id, DurableDriveMode.Required, token);
++        var end = (await store.GetAsync(id, token)).Value;
++        TestContext.Current.TestOutputHelper!.WriteLine($"PROBE race={race} at={at} stale={staleVersion} from={from} mid={mid} command={result.Outcome}/{result.Message} final={end.Status} error={end.ErrorSummary}");
++    }
++
+     [Theory]
+     [InlineData(5, "terminate", WorkflowInstanceStatus.Terminated)]
+     [InlineData(5, "untimed", WorkflowInstanceStatus.Terminated)]
+@@ -149,7 +311,8 @@ public sealed class DurableOwnerElectionTests
+         {
+             await step.Entered.Task.WaitAsync(token);
+             Assert.Equal(DateTimeOffset.UnixEpoch.AddSeconds(3), Assert.Single((await Checkpoint()).Fibers).TimeoutDeadline);
+-            clock.At(2);
++            reviewIds.Clear(); reviewIds.Add(id);
++        clock.At(2);
+             worker.Notify();
+             Assert.Equal(TimeSpan.FromSeconds(1), worker.Due);
+             Assert.False(step.Cancelled.Task.IsCompleted);
+diff --git a/tests/OrcaCore.Engine.Ephemeral.Tests/Governance/ResourceGrantAuthorityTests.cs b/tests/OrcaCore.Engine.Ephemeral.Tests/Governance/ResourceGrantAuthorityTests.cs
+index 961542ef..14f1c9fc 100644
+--- a/tests/OrcaCore.Engine.Ephemeral.Tests/Governance/ResourceGrantAuthorityTests.cs
++++ b/tests/OrcaCore.Engine.Ephemeral.Tests/Governance/ResourceGrantAuthorityTests.cs
+@@ -16,6 +16,37 @@ public sealed class ResourceGrantAuthorityTests
+         EventName.Create("e04-resume"), EventContractVersion.Initial);
+     private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
++    [Theory]
++    [InlineData("delay")]
++    [InlineData("retry")]
++    [InlineData("wait")]
++    public async Task ReviewRootResumeFault(string kind)
++    {
++        var ran = 0; var tries = 0; var output = TestContext.Current.TestOutputHelper!;
++        await using var host = new Host("none");
++        var root = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial).Init<string>(role => new State(role)).CompleteWithin(TimeSpan.FromHours(1));
++        var definition = kind switch
++        {
++            "delay" => root.Delay(TimeSpan.FromSeconds(1)).Then(_ => { Interlocked.Increment(ref ran); return ValueTask.CompletedTask; }).End(_ => "done").Build(),
++            "wait" => root.Wait(Resume, _ => CorrelationId.Create("root")).Then(_ => { Interlocked.Increment(ref ran); return ValueTask.CompletedTask; }).End(_ => "done").Build(),
++            _ => root.Then(_ => Interlocked.Increment(ref tries) == 1 ? ValueTask.FromException(new IOException("first")) : ValueTask.CompletedTask).WithRetry(3, TimeSpan.FromSeconds(1)).End(_ => "done").Build()
++        };
++        var victim = (await host.Start(definition, "victim").WaitAsync(Guard, Token)).GetHandleOrThrow();
++        output.WriteLine($"REVIEW root {kind} before={(await victim.GetSnapshotAsync(Token)).Status}");
++        Volatile.Write(ref host.Fault.ResumeFaults, 1);
++        if (kind == "wait")
++            _ = await Record.ExceptionAsync(() => host.Router.RouteToInstanceAsync(victim.InstanceId, EphemeralTestEvent<Payload>.Create(EventId.Create("rr"), Resume.EventName,
++                CorrelationId.Create("root"), new Payload("go"), host.Clock.GetUtcNow()), Token).AsTask());
++        else host.Clock.Advance(TimeSpan.FromSeconds(1));
++        for (var i = 0; i < 300 && host.Fault.Thrown == 0; i++) Thread.Sleep(5);
++        Thread.Sleep(200);
++        var mid = await victim.GetSnapshotAsync(Token);
++        output.WriteLine($"REVIEW root {kind} faults={host.Fault.Thrown} afterFault={mid.Status} failure={mid.Failure?.Message} ran={ran} tries={tries}");
++        for (var i = 0; i < 20 && (await victim.GetSnapshotAsync(Token)).CompletedAt is null; i++) { host.Clock.Advance(TimeSpan.FromMilliseconds(200)); Thread.Sleep(20); }
++        var end = await victim.GetSnapshotAsync(Token);
++        output.WriteLine($"REVIEW root {kind} end={end.Status} failure={end.Failure?.Message} ran={ran} tries={tries}");
++    }
++
+     [Theory]
+     [InlineData("pool")]
+     [InlineData("throttle")]
+@@ -56,6 +87,149 @@ public sealed class ResourceGrantAuthorityTests
+         Assert.Equal(before.Failure, (await victim.GetSnapshotAsync(Token)).Failure);
+     }
+
++    [Theory]
++    [InlineData("continuation", true)]
++    [InlineData("continuation", false)]
++    [InlineData("step", true)]
++    [InlineData("step", false)]
++    [InlineData("condition", true)]
++    [InlineData("condition", false)]
++    public async Task ReviewBranchContinuationFailure(string fault, bool outcomes)
++    {
++        InstanceId? target = null; var returned = Signal(); WorkflowInstanceHandle<string>? self = null;
++        var raw = ""; var merges = 0;
++        await using var host = new Host("pool", observed: async (id, stage, _) =>
++        {
++            if (id != target || stage != EphemeralResourceGrantStage.Transferred) return;
++            raw = (await self!.GetSnapshotAsync(CancellationToken.None)).Status.ToString();
++            if (fault == "continuation") throw new IOException("branch continuation fault");
++        }, completion: (id, kind) =>
++        {
++            if (id == target && kind == EphemeralWorkKind.ResourceContinuation) returned.TrySetResult();
++            return ValueTask.CompletedTask;
++        });
++        _ = host.Start(host.Holder<A>(), "holder-a");
++        await host.Probe.HolderAEntered.Task.WaitAsync(Guard, Token);
++        var fan = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
++            .Init<string>(role => new State(role))
++            .Parallel<string>(branches => branches
++                .Branch<State>(AuthoredBranchId.Create("resource"), _ => new State("victim"), branch => branch
++                    .Then((_, _) => fault == "step" ? ValueTask.FromException(new IOException("branch step fault")) : ValueTask.CompletedTask)
++                    .WithTransientPool(Pool).If(_ => fault == "condition" ? throw new InvalidOperationException("condition fault") : true, yes => { }, no => { }).Return(_ => "resource"))
++                .Branch<State>(AuthoredBranchId.Create("sibling"), _ => new State("sibling"), branch => branch
++                    .Wait(Resume, _ => CorrelationId.Create("sib")).Return(_ => "sibling")));
++        var definition = outcomes
++            ? fan.WhenAllOutcomes((parent, _) => { merges++; return parent.Value; }).End(_ => "done").Build()
++            : fan.WhenAll((parent, _) => parent.Value).End(_ => "done").Build();
++        var victim = self = (await host.Start(definition, "victim").WaitAsync(Guard, Token)).GetHandleOrThrow();
++        target = victim.InstanceId;
++        await host.FailedGrant.Reader.ReadAsync(Token).AsTask().WaitAsync(Guard, Token);
++        host.Probe.ReleaseA.TrySetResult();
++        await returned.Task.WaitAsync(Guard, Token);
++        var mid = await victim.GetSnapshotAsync(Token);
++        TestContext.Current.TestOutputHelper!.WriteLine($"REVIEW fault={fault} outcomes={outcomes} before={raw} afterFault={mid.Status} code={mid.Failure?.Code} location={mid.Failure?.AuthoredLocation} occurrence={mid.Failure?.Occurrence} waits={mid.ActiveWaits.Count}");
++        if (mid.Status == WorkflowInstanceStatus.Waiting)
++        {
++            _ = await host.Router.RouteToInstanceAsync(victim.InstanceId, EphemeralTestEvent<Payload>.Create(EventId.Create("rv"), Resume.EventName,
++                CorrelationId.Create("sib"), new Payload("go"), host.Clock.GetUtcNow()), Token);
++            for (var i = 0; i < 400 && (await victim.GetSnapshotAsync(Token)).Status is WorkflowInstanceStatus.Waiting or WorkflowInstanceStatus.Running; i++) Thread.Sleep(5);
++            mid = await victim.GetSnapshotAsync(Token);
++            TestContext.Current.TestOutputHelper!.WriteLine($"REVIEW   after sibling: {mid.Status} code={mid.Failure?.Code} merges={merges}");
++        }
++    }
++
++    [Theory]
++    [InlineData("continuation", true)]
++    [InlineData("continuation", false)]
++    [InlineData("step", true)]
++    [InlineData("step", false)]
++    [InlineData("condition", true)]
++    [InlineData("condition", false)]
++    public async Task ReviewBlockedSibling(string fault, bool outcomes)
++    {
++        InstanceId? target = null; var returned = Signal(); WorkflowInstanceHandle<string>? self = null;
++        var raw = ""; var merges = 0;
++        await using var host = new Host("pool", observed: async (id, stage, _) =>
++        {
++            if (id != target || stage != EphemeralResourceGrantStage.Transferred) return;
++            raw = (await self!.GetSnapshotAsync(CancellationToken.None)).Status.ToString();
++            if (fault == "continuation") throw new IOException("branch continuation fault");
++        }, completion: (id, kind) =>
++        {
++            if (id == target && kind == EphemeralWorkKind.ResourceContinuation) returned.TrySetResult();
++            return ValueTask.CompletedTask;
++        });
++        _ = host.Start(host.Holder<A>(), "holder-a");
++        await host.Probe.HolderAEntered.Task.WaitAsync(Guard, Token);
++        var fan = Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
++            .Init<string>(role => new State(role))
++            .Parallel<string>(branches => branches
++                .Branch<State>(AuthoredBranchId.Create("resource"), _ => new State("victim"), branch => branch
++                    .Then((_, _) => fault == "step" ? ValueTask.FromException(new IOException("branch step fault")) : ValueTask.CompletedTask)
++                    .WithTransientPool(Pool).If(_ => fault == "condition" ? throw new InvalidOperationException("condition fault") : true, yes => { }, no => { }).Return(_ => "resource"))
++                .Branch<State>(AuthoredBranchId.Create("sibling"), _ => new State("sibling"), branch => branch
++                    .Then(_ => ValueTask.CompletedTask).WithTransientPool(Pool).Return(_ => "sibling")));
++        var definition = outcomes
++            ? fan.WhenAllOutcomes((parent, _) => { merges++; return parent.Value; }).End(_ => "done").Build()
++            : fan.WhenAll((parent, _) => parent.Value).End(_ => "done").Build();
++        var victim = self = (await host.Start(definition, "victim").WaitAsync(Guard, Token)).GetHandleOrThrow();
++        target = victim.InstanceId;
++        await host.FailedGrant.Reader.ReadAsync(Token).AsTask().WaitAsync(Guard, Token);
++        host.Probe.ReleaseA.TrySetResult();
++        await returned.Task.WaitAsync(Guard, Token);
++        var mid = await victim.GetSnapshotAsync(Token);
++        TestContext.Current.TestOutputHelper!.WriteLine($"REVIEW blocked sibling fault={fault} outcomes={outcomes} before={raw} afterFault={mid.Status} code={mid.Failure?.Code} location={mid.Failure?.AuthoredLocation} occurrence={mid.Failure?.Occurrence} waits={mid.ActiveWaits.Count}");
++        if (raw == "never")
++        {
++            _ = await host.Router.RouteToInstanceAsync(victim.InstanceId, EphemeralTestEvent<Payload>.Create(EventId.Create("rv"), Resume.EventName,
++                CorrelationId.Create("sib"), new Payload("go"), host.Clock.GetUtcNow()), Token);
++            for (var i = 0; i < 400 && (await victim.GetSnapshotAsync(Token)).Status is WorkflowInstanceStatus.Waiting or WorkflowInstanceStatus.Running; i++) Thread.Sleep(5);
++            mid = await victim.GetSnapshotAsync(Token);
++            TestContext.Current.TestOutputHelper!.WriteLine($"REVIEW   after sibling: {mid.Status} code={mid.Failure?.Code} merges={merges}");
++        }
++    }
++
++    [Theory]
++    [InlineData("plain")]
++    [InlineData("deadline")]
++    [InlineData("equal")]
++    [InlineData("cancel")]
++    public async Task ProbeWaitingFailure(string race)
++    {
++        InstanceId? target = null; var returned = Signal(); Task? request = null; WorkflowInstanceHandle<string>? self = null; Host? box = null;
++        var original = new IOException("selected grant observer failure"); var raw = "";
++        await using var host = box = new Host("pool", observed: async (id, stage, _) =>
++        {
++            if (id != target || stage != EphemeralResourceGrantStage.Transferred) return;
++            raw = (await self!.GetSnapshotAsync(CancellationToken.None)).Status.ToString();
++            if (race == "deadline") box!.Clock.Advance(TimeSpan.FromMinutes(10));
++            if (race == "equal") box!.Clock.Advance(TimeSpan.FromMinutes(5));
++            if (race == "cancel")
++            {
++                request = self!.RequestCancellationAsync(CancellationToken.None).AsTask();
++                for (var i = 0; i < 500 && (await self.GetSnapshotAsync(CancellationToken.None)).Status != WorkflowInstanceStatus.CancellationRequested; i++) Thread.Sleep(5);
++            }
++            throw original;
++        }, completion: (id, kind) =>
++        {
++            if (id == target && kind == EphemeralWorkKind.ResourceContinuation) returned.TrySetResult();
++            return ValueTask.CompletedTask;
++        });
++        _ = host.Start(host.Holder<A>(), "holder-a");
++        await host.Probe.HolderAEntered.Task.WaitAsync(Guard, Token);
++        var victim = self = (await host.Start(Workflow.Ephemeral<State>(DefinitionId.New(), DefinitionVersion.Initial)
++            .Init<string>(role => new State(role)).CompleteWithin(TimeSpan.FromMinutes(5)).Then<A>().WithTransientPool(Pool)
++            .End(_ => "done").Build(), "victim").WaitAsync(Guard, Token)).GetHandleOrThrow();
++        target = victim.InstanceId;
++        await host.FailedGrant.Reader.ReadAsync(Token).AsTask().WaitAsync(Guard, Token);
++        host.Probe.ReleaseA.TrySetResult();
++        await returned.Task.WaitAsync(Guard, Token);
++        if (request is not null) await request.WaitAsync(Guard, Token);
++        for (var i = 0; i < 400 && (await victim.GetSnapshotAsync(Token)).Status is WorkflowInstanceStatus.Waiting or WorkflowInstanceStatus.CancellationRequested; i++) Thread.Sleep(5);
++        var end = await victim.GetSnapshotAsync(Token);
++        TestContext.Current.TestOutputHelper!.WriteLine($"PROBE race={race} before={raw} final={end.Status} code={end.Failure?.Code} message={end.Failure?.Message} location={end.Failure?.AuthoredLocation} occurrence={end.Failure?.Occurrence}");
++    }
++
+     [Theory]
+     [InlineData("pool", "live")]
+     [InlineData("throttle", "live")]
+diff --git a/tests/OrcaCore.Engine.Ephemeral.Tests/PrecommitFaultClock.cs b/tests/OrcaCore.Engine.Ephemeral.Tests/PrecommitFaultClock.cs
+index b1df5d62..acc121be 100644
+--- a/tests/OrcaCore.Engine.Ephemeral.Tests/PrecommitFaultClock.cs
++++ b/tests/OrcaCore.Engine.Ephemeral.Tests/PrecommitFaultClock.cs
+@@ -8,8 +8,11 @@ internal sealed class PrecommitFaultClock(TimeProvider inner) : TimeProvider
+
+     internal void FailNextRead() => fail.Value = true;
+
++    internal int ResumeFaults; internal int Thrown;
+     public override DateTimeOffset GetUtcNow()
+     {
++        if (Volatile.Read(ref ResumeFaults) > 0 && new System.Diagnostics.StackTrace().ToString().Contains("RunUntilBoundaryAsync"))
++        { Interlocked.Decrement(ref ResumeFaults); Interlocked.Increment(ref Thrown); throw new InvalidOperationException("resume fault"); }
+         if (!fail.Value) return inner.GetUtcNow();
+         fail.Value = false;
+         throw new InvalidOperationException("precommit clock unavailable");
+
+# New file: src/OrcaCore.Engine.Durable/Aggregates/FailProbe.cs
+using System.Collections.Concurrent;
+namespace OrcaCore.Engine.Durable.Aggregates;
+internal static class FailProbe
+{
+    private static readonly ConcurrentDictionary<string, int> Counts = new();
+    static FailProbe() => AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+    {
+        var path = Environment.GetEnvironmentVariable("FAIL_PROBE");
+        if (path is not null) File.WriteAllLines(path, Counts.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Key + "|" + x.Value));
+    };
+    internal static void Add(DurableWorkflowAggregate aggregate, string command, string? summary)
+    {
+        var code = (summary ?? "").Split(':')[0];
+        if (aggregate.Status?.ToString() == "Waiting")
+        {
+            var frames = new System.Diagnostics.StackTrace().GetFrames().Select(f => f.GetMethod())
+                .Select(m => System.Text.RegularExpressions.Regex.Match(m?.DeclaringType?.Name ?? "", "<(.+?)>") is { Success: true } x && m!.Name == "MoveNext" ? x.Groups[1].Value : m?.Name ?? "")
+                .Where(n => n.Length > 0 && !n.StartsWith("Execut") && n is not ("Run" or "Start" or "RunInternal" or "MoveNext" or "InvokeMethod")).Distinct().Take(45);
+            Counts.AddOrUpdate("stack|" + code + "|" + string.Join("<", frames), 1, (_, n) => n + 1);
+        }
+        Counts.AddOrUpdate($"{command}|{aggregate.Status}|park={aggregate.ParkReason?.ToString() ?? "-"}|waits={aggregate.Snapshot.ActiveWaits.Count > 0}|{code}", 1, (_, n) => n + 1);
+    }
+}
+
+# New file: tests/OrcaCore.Hosting.Tests/FailureParityProbe.cs
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
+using OrcaCore.Providers.InMemory;
+using OrcaCore.Abstractions.Providers;
+using Xunit;
+
+namespace OrcaCore.Hosting.Tests;
+
+public sealed class FailureParityProbe
+{
+    public sealed class Throws : IStep<int>
+    {
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken cancellationToken) => throw new IOException("parity: thrown");
+    }
+
+    private static StructuredExecutionHostOptions Paths => new() { MaxConcurrentExecutionPathsPerInstance = 3, StepThrottles = [] };
+
+    [Theory]
+    [InlineData("first")]
+    [InlineData("item")]
+    [InlineData("twoItems")]
+    [InlineData("twoBranches")]
+    [InlineData("delay")]
+    [InlineData("retry")]
+    [InlineData("condition")]
+    [InlineData("branch")]
+    [InlineData("branchCondition")]
+    public async Task Compare(string shape)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken); limit.CancelAfter(20000);
+        var token = limit.Token; var wait = TimeSpan.FromMilliseconds(40); var v = DefinitionVersion.Initial; var id = DefinitionId.New();
+        var e = Workflow.Ephemeral<int>(id, v).Init<int>(x => x); var d = Workflow.Durable<int>(id, v).Init<int>(x => x);
+        var bad = AuthoredBranchId.Create("bad"); var ok = AuthoredBranchId.Create("ok");
+        var es = shape switch
+        {
+            "first" => e.Then<Throws>().End(x => x.Value).Build(),
+            "item" => e.Delay(wait).ForEach<int, int, int>(_ => new[] { 1, 2 }, ForEachOptions.Create(maxItems: 2), i => i.Item, b => b.If(x => x.Value == 2, y => y.Then<Throws>(), n => { }).Return(x => x.Value)).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "twoItems" => e.Delay(wait).ForEach<int, int, int>(_ => new[] { 1, 2 }, ForEachOptions.Create(maxItems: 2), i => i.Item, b => b.Then<Throws>().Return(x => x.Value)).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "twoBranches" => e.Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Delay(wait).Then<Throws>().Return(_ => 1))
+                .Branch<int>(ok, _ => 2, x => x.Delay(wait * 5).Then<Throws>().Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "delay" => e.Delay(wait).Then<Throws>().End(x => x.Value).Build(),
+            "retry" => e.Then<Throws>().WithRetry(2, wait).End(x => x.Value).Build(),
+            "condition" => e.Delay(wait).If(_ => throw new InvalidOperationException("parity: condition"), y => { }, n => { }).End(x => x.Value).Build(),
+            "branch" => e.Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Delay(wait).Then<Throws>().Return(_ => 1))
+                .Branch<int>(ok, _ => 2, x => x.Delay(wait * 5).Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            _ => e.Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Delay(wait).If(_ => throw new InvalidOperationException("parity: condition"), y => { }, n => { }).Return(_ => 1))
+                .Branch<int>(ok, _ => 2, x => x.Delay(wait * 5).Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build()
+        };
+        var ds = shape switch
+        {
+            "first" => d.Then<Throws>().End(x => x.Value).Build(),
+            "item" => d.Delay(wait).ForEach<int, int, int>(_ => new[] { 1, 2 }, ForEachOptions.Create(maxItems: 2), i => i.Item, b => b.If(x => x.Value == 2, y => y.Then<Throws>(), n => { }).Return(x => x.Value)).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "twoItems" => d.Delay(wait).ForEach<int, int, int>(_ => new[] { 1, 2 }, ForEachOptions.Create(maxItems: 2), i => i.Item, b => b.Then<Throws>().Return(x => x.Value)).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "twoBranches" => d.Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Delay(wait).Then<Throws>().Return(_ => 1))
+                .Branch<int>(ok, _ => 2, x => x.Delay(wait * 5).Then<Throws>().Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "delay" => d.Delay(wait).Then<Throws>().End(x => x.Value).Build(),
+            "retry" => d.Then<Throws>().WithRetry(2, wait).End(x => x.Value).Build(),
+            "condition" => d.Delay(wait).If(_ => throw new InvalidOperationException("parity: condition"), y => { }, n => { }).End(x => x.Value).Build(),
+            "branch" => d.Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Delay(wait).Then<Throws>().Return(_ => 1))
+                .Branch<int>(ok, _ => 2, x => x.Delay(wait * 5).Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            _ => d.Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Delay(wait).If(_ => throw new InvalidOperationException("parity: condition"), y => { }, n => { }).Return(_ => 1))
+                .Branch<int>(ok, _ => 2, x => x.Delay(wait * 5).Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build()
+        };
+        using var eh = Host.CreateDefaultBuilder().ConfigureServices(s => { s.AddTransient<Throws>(); s.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions { StructuredExecution = Paths, TransientPools = [] }).AddWorkflow(es); }).Build();
+        using var dh = Host.CreateDefaultBuilder().ConfigureServices(s => { s.AddTransient<Throws>(); s.AddOrcaCoreInMemoryDurableProvider(); s.AddOrcaCoreDurableEngine(new DurableEngineHostOptions { StructuredExecution = Paths,
+            ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("parity"), Pools = [] } }).AddWorkflow(ds); }).Build();
+        await Task.WhenAll(eh.StartAsync(token), dh.StartAsync(token));
+        var key = StartIdempotencyKey.Create("p");
+        var a = (await eh.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(es).GetHandleOrThrow().StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        var b2 = (await dh.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(ds).GetHandleOrThrow().StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        foreach (var (name, h) in new (string, WorkflowInstanceHandle)[] { ("ephemeral", a), ("durable", b2) })
+        {
+            var s = await h.GetSnapshotAsync(token);
+            while (s.CompletedAt is null) { await Task.Delay(20, token); s = await h.GetSnapshotAsync(token); }
+            var f = s.Failure;
+            string Show(WorkflowFailure? x) => x is null ? "none" : $"{x.Code}|{x.Message}|{x.AuthoredLocation}|{x.Occurrence}|type={x.ExceptionType ?? "-"}|causes=[{string.Join(";", x.Causes.Select(Show))}]";
+            TestContext.Current.TestOutputHelper!.WriteLine($"PARITY {shape} {name} {s.Status} {Show(f)}");
+        }
+        using var stop = new CancellationTokenSource(5000);
+        await Task.WhenAll(eh.StopAsync(stop.Token), dh.StopAsync(stop.Token));
+    }
+}
+
+# New file: tests/OrcaCore.Hosting.Tests/ReviewParityProbe.cs
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
+using OrcaCore.Providers.InMemory;
+using OrcaCore.Abstractions.Providers;
+using Xunit;
+
+namespace OrcaCore.Hosting.Tests;
+
+public sealed class ReviewParityProbe
+{
+    public sealed class Throws : IStep<int>
+    {
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken cancellationToken) => throw new IOException("parity: thrown");
+    }
+
+    public sealed class Nul : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => throw new IOException("a\0b"); }
+    public sealed class Blank : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => throw new IOException(""); }
+    public sealed class Typed : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => ValueTask.FromResult<StepResult>(new StepResult.Failed(new OrcaCore.Abstractions.Errors.WorkflowRoutingException("typed"))); }
+    private static T Boom<T>() => throw new InvalidOperationException("boom");
+    private static StructuredExecutionHostOptions Paths => new() { MaxConcurrentExecutionPathsPerInstance = 3, StepThrottles = [] };
+
+    [Theory]
+    [InlineData("branchReturn")]
+    [InlineData("merge")]
+    [InlineData("end")]
+    [InlineData("nul")]
+    [InlineData("blank")]
+    [InlineData("typed")]
+    [InlineData("correlation")]
+    [InlineData("loop")]
+    [InlineData("branchInit")]
+    public async Task Compare(string shape)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken); limit.CancelAfter(20000);
+        var token = limit.Token; var wait = TimeSpan.FromMilliseconds(40); var v = DefinitionVersion.Initial; var id = DefinitionId.New();
+        var e = Workflow.Ephemeral<int>(id, v).Init<int>(x => x); var d = Workflow.Durable<int>(id, v).Init<int>(x => x);
+        var bad = AuthoredBranchId.Create("bad"); var ok = AuthoredBranchId.Create("ok");
+        var es = shape switch
+        {
+            "branchReturn" => e.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Return(_ => Boom<int>())).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "merge" => e.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => Boom<int>()).End(x => x.Value).Build(),
+            "branchInit" => e.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => Boom<int>(), x => x.Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "end" => e.Delay(wait).End(x => Boom<int>()).Build(),
+            "nul" => e.Delay(wait).Then<Nul>().End(x => x.Value).Build(),
+            "blank" => e.Delay(wait).Then<Blank>().End(x => x.Value).Build(),
+            "typed" => e.Delay(wait).Then<Typed>().End(x => x.Value).Build(),
+            "loop" => e.Delay(wait).While(_ => Boom<bool>(), b => b.Then<Throws>()).End(x => x.Value).Build(),
+            _ => e.Delay(wait).Wait(WorkflowEventContract.Create(EventName.Create("go"), EventContractVersion.Initial), _ => Boom<CorrelationId>()).End(x => x.Value).Build()
+        };
+        var ds = shape switch
+        {
+            "branchReturn" => d.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Return(_ => Boom<int>())).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "merge" => d.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => Boom<int>()).End(x => x.Value).Build(),
+            "branchInit" => d.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => Boom<int>(), x => x.Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "end" => d.Delay(wait).End(x => Boom<int>()).Build(),
+            "nul" => d.Delay(wait).Then<Nul>().End(x => x.Value).Build(),
+            "blank" => d.Delay(wait).Then<Blank>().End(x => x.Value).Build(),
+            "typed" => d.Delay(wait).Then<Typed>().End(x => x.Value).Build(),
+            "loop" => d.Delay(wait).While(_ => Boom<bool>(), b => b.Then<Throws>()).End(x => x.Value).Build(),
+            _ => d.Delay(wait).Wait(WorkflowEventContract.Create(EventName.Create("go"), EventContractVersion.Initial), _ => Boom<CorrelationId>()).End(x => x.Value).Build()
+        };
+        using var eh = Host.CreateDefaultBuilder().ConfigureServices(s => { s.AddTransient<Throws>(); s.AddTransient<Nul>(); s.AddTransient<Blank>(); s.AddTransient<Typed>(); s.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions { StructuredExecution = Paths, TransientPools = [] }).AddWorkflow(es); }).Build();
+        using var dh = Host.CreateDefaultBuilder().ConfigureServices(s => { s.AddTransient<Throws>(); s.AddTransient<Nul>(); s.AddTransient<Blank>(); s.AddTransient<Typed>(); s.AddOrcaCoreInMemoryDurableProvider(); s.AddOrcaCoreDurableEngine(new DurableEngineHostOptions { StructuredExecution = Paths,
+            ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("parity"), Pools = [] } }).AddWorkflow(ds); }).Build();
+        await Task.WhenAll(eh.StartAsync(token), dh.StartAsync(token));
+        var key = StartIdempotencyKey.Create("p");
+        var a = (await eh.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(es).GetHandleOrThrow().StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        var b2 = (await dh.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(ds).GetHandleOrThrow().StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        foreach (var (name, h) in new (string, WorkflowInstanceHandle)[] { ("ephemeral", a), ("durable", b2) })
+        {
+            var s = await h.GetSnapshotAsync(token);
+            while (s.CompletedAt is null) { await Task.Delay(20, token); s = await h.GetSnapshotAsync(token); }
+            var f = s.Failure;
+            string Show(WorkflowFailure? x) => x is null ? "none" : $"{x.Code}|{x.Message}|{x.AuthoredLocation}|{x.Occurrence}|type={x.ExceptionType ?? "-"}|causes=[{string.Join(";", x.Causes.Select(Show))}]";
+            TestContext.Current.TestOutputHelper!.WriteLine($"RVPARITY {shape} {name} {s.Status} {Show(f).Replace("\0","<NUL>")}");
+        }
+        using var stop = new CancellationTokenSource(5000);
+        await Task.WhenAll(eh.StopAsync(stop.Token), dh.StopAsync(stop.Token));
+    }
+}
+
+# New file: tests/OrcaCore.Hosting.Tests/ReviewStepParityProbe.cs
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using OrcaCore.Durable.Hosting;
+using OrcaCore.Hosting;
+using OrcaCore.Providers.InMemory;
+using OrcaCore.Abstractions.Providers;
+using Xunit;
+
+namespace OrcaCore.Hosting.Tests;
+
+public sealed class ReviewStepParityProbe
+{
+    public sealed class Throws : IStep<int>
+    {
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken cancellationToken) => throw new IOException("parity: thrown");
+    }
+
+    public sealed class Nul : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => throw new IOException("a\0b"); }
+    public sealed class Blank : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => throw new IOException(""); }
+    public sealed class Typed : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => ValueTask.FromResult<StepResult>(new StepResult.Failed(new OrcaCore.Abstractions.Errors.WorkflowRoutingException("typed"))); }
+    public sealed class Slow : IStep<int> { public async ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) { await Task.Delay(Timeout.InfiniteTimeSpan, t); return default!; } }
+    public sealed class Tie : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => throw new System.Reflection.TargetInvocationException("outer", new IOException("inner")); }
+    public sealed class Life : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => ValueTask.FromResult<StepResult>(new StepResult.Failed(new OrcaCore.Abstractions.Errors.WorkflowLifecycleException("Order: bad"))); }
+    public sealed class Long : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => throw new IOException(new string((char)120, 20000)); }
+    public sealed class Ws : IStep<int> { public ValueTask<StepResult> ExecuteAsync(StepContext<int> c, CancellationToken t) => throw new IOException("  a: b\n c  "); }
+    private static T Boom<T>() => throw new InvalidOperationException("boom");
+    private static StructuredExecutionHostOptions Paths => new() { MaxConcurrentExecutionPathsPerInstance = 3, StepThrottles = [] };
+
+    [Theory]
+    [InlineData("slow")]
+    [InlineData("slowBranch")]
+    [InlineData("tie")]
+    [InlineData("life")]
+    [InlineData("lifeBranch")]
+    [InlineData("long")]
+    [InlineData("ws")]
+    public async Task Compare(string shape)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken); limit.CancelAfter(20000);
+        var token = limit.Token; var wait = TimeSpan.FromMilliseconds(40); var v = DefinitionVersion.Initial; var id = DefinitionId.New();
+        var e = Workflow.Ephemeral<int>(id, v).Init<int>(x => x); var d = Workflow.Durable<int>(id, v).Init<int>(x => x);
+        var bad = AuthoredBranchId.Create("bad"); var ok = AuthoredBranchId.Create("ok");
+        var es = shape switch
+        {
+            "slow" => e.Delay(wait).Then<Slow>().WithStepTimeout(TimeSpan.FromMilliseconds(200)).End(x => x.Value).Build(),
+            "slowBranch" => e.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Then<Slow>().WithStepTimeout(TimeSpan.FromMilliseconds(200)).Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "tie" => e.Delay(wait).Then<Tie>().End(x => x.Value).Build(),
+            "life" => e.Delay(wait).Then<Life>().End(x => x.Value).Build(),
+            "lifeBranch" => e.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Then<Life>().Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "long" => e.Delay(wait).Then<Long>().End(x => x.Value).Build(),
+            "ws" => e.Delay(wait).Then<Ws>().End(x => x.Value).Build(),
+            _ => e.Delay(wait).End(x => x.Value).Build()
+        };
+        var ds = shape switch
+        {
+            "slow" => d.Delay(wait).Then<Slow>().WithStepTimeout(TimeSpan.FromMilliseconds(200)).End(x => x.Value).Build(),
+            "slowBranch" => d.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Then<Slow>().WithStepTimeout(TimeSpan.FromMilliseconds(200)).Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "tie" => d.Delay(wait).Then<Tie>().End(x => x.Value).Build(),
+            "life" => d.Delay(wait).Then<Life>().End(x => x.Value).Build(),
+            "lifeBranch" => d.Delay(wait).Parallel<int>(b => b.Branch<int>(bad, _ => 1, x => x.Then<Life>().Return(_ => 1)).Branch<int>(ok, _ => 2, x => x.Return(_ => 2))).WhenAll((p, _) => p.Value).End(x => x.Value).Build(),
+            "long" => d.Delay(wait).Then<Long>().End(x => x.Value).Build(),
+            "ws" => d.Delay(wait).Then<Ws>().End(x => x.Value).Build(),
+            _ => d.Delay(wait).End(x => x.Value).Build()
+        };
+        using var eh = Host.CreateDefaultBuilder().ConfigureServices(s => { s.AddTransient<Throws>(); s.AddTransient<Nul>(); s.AddTransient<Blank>(); s.AddTransient<Typed>(); s.AddTransient<Slow>(); s.AddTransient<Tie>(); s.AddTransient<Life>(); s.AddTransient<Long>(); s.AddTransient<Ws>(); s.AddOrcaCoreEphemeralEngine(new EphemeralEngineHostOptions { StructuredExecution = Paths, TransientPools = [] }).AddWorkflow(es); }).Build();
+        using var dh = Host.CreateDefaultBuilder().ConfigureServices(s => { s.AddTransient<Throws>(); s.AddTransient<Nul>(); s.AddTransient<Blank>(); s.AddTransient<Typed>(); s.AddTransient<Slow>(); s.AddTransient<Tie>(); s.AddTransient<Life>(); s.AddTransient<Long>(); s.AddTransient<Ws>(); s.AddOrcaCoreInMemoryDurableProvider(); s.AddOrcaCoreDurableEngine(new DurableEngineHostOptions { StructuredExecution = Paths,
+            ResourcePools = new DurableResourcePoolOptions { PartitionId = ResourceGovernancePartitionId.Create("parity"), Pools = [] } }).AddWorkflow(ds); }).Build();
+        await Task.WhenAll(eh.StartAsync(token), dh.StartAsync(token));
+        var key = StartIdempotencyKey.Create("p");
+        var a = (await eh.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(es).GetHandleOrThrow().StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        var b2 = (await dh.Services.GetRequiredService<IWorkflowDefinitionRegistry>().Register(ds).GetHandleOrThrow().StartOrGetAsync(1, key, token)).GetHandleOrThrow();
+        foreach (var (name, h) in new (string, WorkflowInstanceHandle)[] { ("ephemeral", a), ("durable", b2) })
+        {
+            var s = await h.GetSnapshotAsync(token);
+            while (s.CompletedAt is null) { await Task.Delay(20, token); s = await h.GetSnapshotAsync(token); }
+            var f = s.Failure;
+            string Show(WorkflowFailure? x) => x is null ? "none" : $"{x.Code}|{x.Message}|{x.AuthoredLocation}|{x.Occurrence}|type={x.ExceptionType ?? "-"}|causes=[{string.Join(";", x.Causes.Select(Show))}]";
+            TestContext.Current.TestOutputHelper!.WriteLine($"RVPARITY {shape} {name} {s.Status} {(Show(f).Length > 900 ? Show(f)[..200] + "...len=" + Show(f).Length : Show(f)).Replace("\n","<LF>")}");
+        }
+        using var stop = new CancellationTokenSource(5000);
+        await Task.WhenAll(eh.StopAsync(stop.Token), dh.StopAsync(stop.Token));
+    }
+}

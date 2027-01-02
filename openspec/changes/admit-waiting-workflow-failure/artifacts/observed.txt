@@ -1,0 +1,161 @@
+# Durable failures: command|starting status|park reason|active waits|failure code|count
+DurableFailCommand|Running|park=-|waits=False|WF-RUNTIME-FAILED|6
+DurableStepFailedCommand|Running|park=-|waits=False|WF-LEASE-LOST|13
+DurableStepFailedCommand|Running|park=-|waits=False|WF-LEGACY-LIFECYCLE|2
+DurableStepFailedCommand|Running|park=-|waits=False|WF-STEP-TIMEOUT|15
+DurableStepFailedCommand|Running|park=-|waits=False|WF-STEP-UNHANDLED|6
+DurableStepFailedCommand|Running|park=-|waits=False|WF-WAIT-AMBIGUOUS|1
+DurableStepFailedCommand|Running|park=-|waits=False|WF-WAIT-TIMEOUT|3
+DurableStepFailedCommand|Waiting|park=-|waits=False|INVALID|1
+DurableStepFailedCommand|Waiting|park=-|waits=False|WF-LEASE-LOST|3
+
+# Ephemeral races. today = current code, rule = proposed rule, noflag = proposed rule without the cancellation check
+today: race=plain before=Waiting final=Failed code=WF-STEP-UNHANDLED message=selected grant observer failure location=workflow:$/n:00000001 occurrence=Root { }
+today: race=equal before=Waiting final=TimedOut code=WF-DEADLINE-EXCEEDED message=Workflow deadline '2026-11-27T00:05:00.0000000+00:00' was exceeded. at workflow:$ location=workflow:$ occurrence=Root { }
+today: race=deadline before=Waiting final=TimedOut code=WF-DEADLINE-EXCEEDED message=Workflow deadline '2026-11-27T00:05:00.0000000+00:00' was exceeded. at workflow:$ location=workflow:$ occurrence=Root { }
+today: race=cancel before=Waiting final=Cancelled code= message= location= occurrence=
+rule: race=plain before=Waiting final=Failed code=WF-STEP-UNHANDLED message=selected grant observer failure location=workflow:$/n:00000001 occurrence=Root { }
+rule: race=equal before=Waiting final=TimedOut code=WF-DEADLINE-EXCEEDED message=Workflow deadline '2026-11-27T00:05:00.0000000+00:00' was exceeded. at workflow:$ location=workflow:$ occurrence=Root { }
+rule: race=deadline before=Waiting final=TimedOut code=WF-DEADLINE-EXCEEDED message=Workflow deadline '2026-11-27T00:05:00.0000000+00:00' was exceeded. at workflow:$ location=workflow:$ occurrence=Root { }
+rule: race=cancel before=Waiting final=Cancelled code= message= location= occurrence=
+noflag: race=plain before=Waiting final=Failed code=WF-STEP-UNHANDLED message=selected grant observer failure location=workflow:$/n:00000001 occurrence=Root { }
+noflag: race=equal before=Waiting final=TimedOut code=WF-DEADLINE-EXCEEDED message=Workflow deadline '2026-11-27T00:05:00.0000000+00:00' was exceeded. at workflow:$ location=workflow:$ occurrence=Root { }
+noflag: race=deadline before=Waiting final=TimedOut code=WF-DEADLINE-EXCEEDED message=Workflow deadline '2026-11-27T00:05:00.0000000+00:00' was exceeded. at workflow:$ location=workflow:$ occurrence=Root { }
+noflag: race=cancel before=Waiting final=Cancelled code= message= location= occurrence=
+
+# Durable races, failure command submitted directly
+handler alone from CancellationRequested: terminal=Failed
+handler alone from CancellationRequested: terminal=Failed
+race=cancel at=1 stale=False from=Waiting mid=Cancelled command=NoOp/Command produced no durable events. final=Cancelled error=
+race=cancel at=1 stale=True from=Waiting mid=Cancelled command=Conflict/Expected stream version 3 but found 7. final=Cancelled error=
+race=deadline at=6 stale=False from=Waiting mid=Waiting command=Conflict/A workflow deadline is due. final=TimedOut error=WF-DEADLINE-EXCEEDED: Workflow deadline '1970-01-01T00:00:06.0000000+00:00' was exceeded.
+race=deadline at=9 stale=False from=Waiting mid=Waiting command=Conflict/A workflow deadline is due. final=TimedOut error=WF-DEADLINE-EXCEEDED: Workflow deadline '1970-01-01T00:00:06.0000000+00:00' was exceeded.
+race=plain at=1 stale=False from=Waiting mid=Waiting command=Committed/ final=Failed error=PROBE: failed
+race=terminal at=1 stale=False from=Waiting mid=Terminated command=NoOp/Command produced no durable events. final=Terminated error=
+
+# Failure details in both engines: shape engine status code|message|location|occurrence|exception type|causes
+branch durable Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001/parallel:00000000/n:00000001|Branch { BranchId = bad }|type=-|causes=[]
+branch ephemeral Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001/parallel:00000000/n:00000001|Branch { BranchId = bad }|type=System.IO.IOException|causes=[]
+branchCondition durable Failed WF-STEP-UNHANDLED|parity: condition|workflow:$/n:00000001/parallel:00000000/n:00000001|Branch { BranchId = bad }|type=-|causes=[]
+branchCondition ephemeral Failed WF-STEP-UNHANDLED|parity: condition|workflow:$/n:00000001/parallel:00000000/n:00000001|Branch { BranchId = bad }|type=-|causes=[]
+condition durable Failed WF-STEP-UNHANDLED|parity: condition|workflow:$/n:00000002|Root { }|type=-|causes=[]
+condition ephemeral Failed WF-STEP-UNHANDLED|parity: condition|workflow:$/n:00000002|Root { }|type=-|causes=[]
+delay durable Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002|Root { }|type=-|causes=[]
+delay ephemeral Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002|Root { }|type=System.IO.IOException|causes=[]
+first durable Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001|Root { }|type=-|causes=[]
+first ephemeral Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001|Root { }|type=System.IO.IOException|causes=[]
+item durable Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002/foreach:body/n:00000000/if:true/n:00000000|Item { Index = 1 }|type=-|causes=[]
+item ephemeral Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002/foreach:body/n:00000000/if:true/n:00000000|Item { Index = 1 }|type=System.IO.IOException|causes=[]
+retry durable Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001|Root { }|type=-|causes=[]
+retry ephemeral Failed WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001|Root { }|type=System.IO.IOException|causes=[]
+twoBranches durable Failed SFE-JOIN-FAILED|2 authored children failed.|workflow:$/n:00000001|Root { }|type=-|causes=[WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001/parallel:00000000/n:00000001|Branch { BranchId = bad }|type=-|causes=[];WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001/parallel:00000001/n:00000001|Branch { BranchId = ok }|type=-|causes=[]]
+twoBranches ephemeral Failed SFE-JOIN-FAILED|2 authored children failed.|workflow:$/n:00000001|Root { }|type=-|causes=[WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001/parallel:00000000/n:00000001|Branch { BranchId = bad }|type=System.IO.IOException|causes=[];WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000001/parallel:00000001/n:00000001|Branch { BranchId = ok }|type=System.IO.IOException|causes=[]]
+twoItems durable Failed SFE-JOIN-FAILED|2 authored children failed.|workflow:$/n:00000002|Root { }|type=-|causes=[WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002/foreach:body/n:00000000|Item { Index = 0 }|type=-|causes=[];WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002/foreach:body/n:00000000|Item { Index = 1 }|type=-|causes=[]]
+twoItems ephemeral Failed SFE-JOIN-FAILED|2 authored children failed.|workflow:$/n:00000002|Root { }|type=-|causes=[WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002/foreach:body/n:00000000|Item { Index = 0 }|type=System.IO.IOException|causes=[];WF-STEP-UNHANDLED|parity: thrown|workflow:$/n:00000002/foreach:body/n:00000000|Item { Index = 1 }|type=System.IO.IOException|causes=[]]
+
+# More shapes. branchInit has no durable row because that workflow never ended
+blank durable Failed WF-STEP-UNHANDLED|The step failed without an exception message.|workflow:$/n:00000002|Root { }|type=-|causes=[]
+blank ephemeral Failed WF-STEP-UNHANDLED|The step failed without an exception message.|workflow:$/n:00000002|Root { }|type=System.IO.IOException|causes=[]
+branchInit ephemeral Failed WF-STEP-UNHANDLED|boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+branchReturn durable Failed WF-STEP-UNHANDLED|boom|workflow:$/n:00000002/parallel:00000000/n:00000000|Branch { BranchId = bad }|type=-|causes=[]
+branchReturn ephemeral Failed WF-DEFINITION-INVALID|SFE-AUTH-CAP-001: Branch return projection failed. boom (workflow:$)|workflow:$/n:00000002/parallel:00000000/n:00000000|Branch { BranchId = bad }|type=-|causes=[]
+correlation durable Failed WF-STEP-UNHANDLED|boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+correlation ephemeral Failed WF-DEFINITION-INVALID|SFE-AUTH-CAP-001: Compiled wait selector 'root/2' failed. boom (workflow:$)|workflow:$/n:00000002|Root { }|type=-|causes=[]
+end durable Failed WF-STEP-UNHANDLED|boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+end ephemeral Failed WF-STEP-UNHANDLED|boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+loop durable Failed WF-STEP-UNHANDLED|boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+loop ephemeral Failed WF-STEP-UNHANDLED|boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+merge durable Failed WF-STEP-UNHANDLED|Merge for scope plan 'scope:root/2' failed: boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+merge ephemeral Failed SFE-MERGE-001|Merge for scope plan 'scope:root/2' failed: boom|workflow:$/n:00000002|Root { }|type=-|causes=[]
+nul durable Failed WF-STEP-UNHANDLED|a�b|workflow:$/n:00000002|Root { }|type=-|causes=[]
+nul ephemeral Failed WF-STEP-UNHANDLED|a<NUL>b|workflow:$/n:00000002|Root { }|type=System.IO.IOException|causes=[]
+typed durable Failed WF-LEGACY-ROUTING|typed|workflow:$/n:00000002|Root { }|type=-|causes=[]
+typed ephemeral Failed WF-LEGACY-ROUTING|typed|workflow:$/n:00000002|Root { }|type=OrcaCore.Abstractions.Errors.WorkflowRoutingException|causes=[]
+
+# More step failures
+life durable Failed WF-STEP-UNHANDLED|bad|workflow:$/n:00000002|Root { }|type=-|causes=[]
+life ephemeral Failed WF-LEGACY-LIFECYCLE|Order: bad|workflow:$/n:00000002|Root { }|type=OrcaCore.Abstractions.Errors.WorkflowLifecycleException|causes=[]
+lifeBranch durable Failed WF-LEGACY-LIFECYCLE|Order: bad|workflow:$/n:00000002/parallel:00000000/n:00000000|Branch { BranchId = bad }|type=-|causes=[]
+lifeBranch ephemeral Failed WF-LEGACY-LIFECYCLE|Order: bad|workflow:$/n:00000002/parallel:00000000/n:00000000|Branch { BranchId = bad }|type=OrcaCore.Abstractions.Errors.WorkflowLifecycleException|causes=[]
+long durable Failed WF-STEP-UNHANDLED|xxxxxxxxxxxxxxxxxxxx......len=20066
+long ephemeral Failed WF-STEP-UNHANDLED|xxxxxxxxxxxxxxxxxxxx......len=20086
+slow durable Failed WF-STEP-TIMEOUT|Step operation '0:85D98D4A3B9203F3AAA32D33CD9151D5B9B0693C3D891479B2696A6FB2076D89:instruction:root/2:Step:0' attempt 1 timed out after 00:00:00.2000000.|workflow:$/n:00000002|Root { }|type=-|causes=[]
+slow ephemeral Failed WF-STEP-TIMEOUT|Step operation '01a2d50d-61af-7b37-a654-e1fa06cc21ec:root/2:00000001' attempt 1 timed out after 00:00:00.2000000.|workflow:$/n:00000002|Root { }|type=-|causes=[]
+slowBranch durable Failed WF-STEP-TIMEOUT|Step operation '0:E4241E5764A15D093D6EDED26AC573C39AD6F5D8F079E348716903FD6B1A653C:instruction:root/2/branches/0/0:Step:0' attempt 1 timed out after 00:00:00.2000000.|workflow:$/n:00000002/parallel:00000000/n:00000000|Branch { BranchId = bad }|type=-|causes=[]
+slowBranch ephemeral Failed WF-STEP-TIMEOUT|Step operation '01a2d50d-5cbf-7df9-99dc-59d2b8dbf813:root/2/branches/0/0:00000001' attempt 1 timed out after 00:00:00.2000000.|workflow:$/n:00000002/parallel:00000000/n:00000000|Branch { BranchId = bad }|type=-|causes=[]
+tie durable Failed WF-STEP-UNHANDLED|outer|workflow:$/n:00000002|Root { }|type=-|causes=[]
+tie ephemeral Failed WF-STEP-UNHANDLED|outer|workflow:$/n:00000002|Root { }|type=System.Reflection.TargetInvocationException|causes=[]
+ws durable Failed WF-STEP-UNHANDLED|  a: b<LF> c  |workflow:$/n:00000002|Root { }|type=-|causes=[]
+ws ephemeral Failed WF-STEP-UNHANDLED|  a: b<LF> c  |workflow:$/n:00000002|Root { }|type=System.IO.IOException|causes=[]
+
+# One Ephemeral branch fails while its sibling is blocked. before = public status
+blocked sibling fault=continuation outcomes=True before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000001/n:00000000 occurrence=Branch { BranchId = sibling } waits=0
+blocked sibling fault=condition outcomes=True before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000000/n:00000001 occurrence=Branch { BranchId = resource } waits=0
+blocked sibling fault=step outcomes=False before=Waiting afterFault=Waiting code= location= occurrence= waits=0
+blocked sibling fault=condition outcomes=False before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000000/n:00000001 occurrence=Branch { BranchId = resource } waits=0
+blocked sibling fault=step outcomes=True before=Waiting afterFault=Waiting code= location= occurrence= waits=0
+blocked sibling fault=continuation outcomes=False before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000000/n:00000000 occurrence=Branch { BranchId = resource } waits=0
+fault=continuation outcomes=False before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000000/n:00000000 occurrence=Branch { BranchId = resource } waits=0
+fault=step outcomes=True before=Waiting afterFault=Waiting code= location= occurrence= waits=1
+after sibling: Completed code= merges=1
+fault=condition outcomes=True before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000000/n:00000001 occurrence=Branch { BranchId = resource } waits=0
+fault=step outcomes=False before=Waiting afterFault=Waiting code= location= occurrence= waits=1
+after sibling: Failed code=WF-STEP-UNHANDLED merges=0
+fault=condition outcomes=False before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000000/n:00000001 occurrence=Branch { BranchId = resource } waits=0
+fault=continuation outcomes=True before=Waiting afterFault=Failed code=WF-STEP-UNHANDLED location=workflow:$/n:00000001/parallel:00000000/n:00000000 occurrence=Branch { BranchId = resource } waits=0
+
+# Stored Ephemeral status when the failure was applied, sibling waiting for an event
+Running WF-STEP-UNHANDLED: branch continuation fault
+Running WF-STEP-UNHANDLED: condition fault
+Running WF-STEP-UNHANDLED: branch step fault
+Running WF-STEP-UNHANDLED: condition fault
+Running WF-STEP-UNHANDLED: branch continuation fault
+
+# The same with the sibling blocked on a resource
+Waiting WF-STEP-UNHANDLED: branch continuation fault
+Running WF-STEP-UNHANDLED: condition fault
+Running WF-STEP-UNHANDLED: condition fault
+Waiting WF-STEP-UNHANDLED: branch continuation fault
+
+# Durable resume faults and a throwing branch condition
+before=Waiting
+timer Committed
+visit 1: status=Running park= terminal=False failures=1 error=
+visit 2: status=Running park= terminal=False failures=2 error=
+visit 3: status=Waiting park=Poison terminal=False failures=2 error=Continuation advancement failed 3 times; last: IOException: continuation fault
+visit 4: status=Waiting park=Poison terminal=False failures=2 error=Continuation advancement failed 3 times; last: IOException: continuation fault
+visit 5: status=Waiting park=Poison terminal=False failures=2 error=Continuation advancement failed 3 times; last: IOException: continuation fault
+visit 6: status=Waiting park=Poison terminal=False failures=2 error=Continuation advancement failed 3 times; last: IOException: continuation fault
+timer Committed
+fiber Blocked
+fiber Failed WF-STEP-UNHANDLED condition fault
+fiber Blocked
+durable branch condition outcomes=True before=Waiting after=Waiting error=
+timer Committed
+fiber Failed WF-STEP-UNHANDLED condition fault
+fiber Blocked
+fiber Blocked
+durable branch condition outcomes=False before=Waiting after=Waiting error=
+
+# One fault in the work that resumes an Ephemeral root path. before = public status
+root delay before=Waiting
+root delay faults=1 afterFault=Waiting failure= ran=0 tries=0
+root delay end=Completed failure= ran=1 tries=0
+root wait before=Waiting
+root wait faults=1 afterFault=Failed failure=resume fault ran=0 tries=0
+root wait end=Failed failure=resume fault ran=0 tries=0
+root retry before=Waiting
+root retry faults=1 afterFault=Failed failure=resume fault ran=0 tries=1
+root retry end=Failed failure=resume fault ran=0 tries=1
+
+# Durable, the function that creates a branch state throws. Three attempts allowed
+threw System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation.
+visit 1: Running park= failures=1 error=
+visit 2: Running park= failures=2 error=
+visit 3: Waiting park=Poison failures=2 error=Continuation advancement failed 3 times; last: TargetInvocationException: Exception has been thrown by the target of an invocation.
+visit 4: Waiting park=Poison failures=2 error=Continuation advancement failed 3 times; last: TargetInvocationException: Exception has been thrown by the target of an invocation.
+visit 5: Waiting park=Poison failures=2 error=Continuation advancement failed 3 times; last: TargetInvocationException: Exception has been thrown by the target of an invocation.
+
+# Suites with the trial rule, recorder off
+Passed!  - Failed:     0, Passed:   757, Skipped:     0, Total:   757 - OrcaCore.Engine.Ephemeral.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    44, Skipped:     0, Total:    44 - OrcaCore.Acceptance.Tests.dll (net10.0)
