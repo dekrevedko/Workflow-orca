@@ -16,11 +16,42 @@ public sealed class SqlServerOwnerProcessTests(SqlServerContainerFixture databas
     [InlineData(false)]
     [InlineData(true)]
     [Trait("AC", "AC-705")]
+    public async Task ParkedItemsRetainDagWindowAndFreePaths(bool local)
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await ParkedWorkerCertification.VerifyCompositionAsync(
+            SqlServerOwnerProcessWorker.Services(database.ConnectionString, schema), local, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-705")]
+    public async Task LocalParkedVisitsLeaveWorkersForUnrelatedWork(bool hosted)
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await ParkedWorkerCertification.VerifyAsync(
+            SqlServerOwnerProcessWorker.Services(database.ConnectionString, schema), hosted, TestContext.Current.CancellationToken, local: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-705")]
     public async Task Issue126_ParkedVisitsLeaveWorkersForUnrelatedWork(bool hosted)
     {
         var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
         await ParkedWorkerCertification.VerifyAsync(
             SqlServerOwnerProcessWorker.Services(database.ConnectionString, schema), hosted, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task HostLocalResourceWorkerReadinessAndShutdown()
+    {
+        var schema = "orcacore_" + Guid.CreateVersion7().ToString("N");
+        await InstanceOwnerTests.VerifyHostedResourcesAsync(() =>
+            SqlServerOwnerProcessWorker.Services(database.ConnectionString, schema), TestContext.Current.CancellationToken, local: true);
     }
 
     [Fact]

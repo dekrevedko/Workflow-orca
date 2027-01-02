@@ -202,7 +202,9 @@ internal sealed partial class InMemoryWorkflowProvider :
                 var instance = batch.StreamId.InstanceId.Value;
                 authorities[instance] = authority = new InstanceAuthority { Instance = instance, Store = incarnation };
             }
-            if (batch.Ordinary is { } request)
+            if (authority is not null && !authority.PrepareLocal(ref batch, ClaimNow()))
+                return Task.FromResult(InstanceAuthority.Conflict());
+            if (batch.Ordinary is { Policy.Local: false } request)
             {
                 var key = Convert.ToHexString(request.Key);
                 var previous = ordinaryBudgets.GetValueOrDefault(key) ?? OrdinaryBudget.Empty(request);

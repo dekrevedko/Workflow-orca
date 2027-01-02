@@ -3,6 +3,9 @@
 Use the ephemeral engine for in-process workflows and the durable engine when
 work must survive worker replacement. Add DAG hosting to a durable host when a
 run consists of typed node workflows with explicit dependencies.
+To share four database slots across many jobs, see
+[execution resource limits](execution-resources.md) and the
+[operator runbook](execution-resource-operations.md).
 For suspected checkpoint or node-index damage, see the
 [offline DAG verification and recovery guide](dag-repair.md). To find outbox rows with an
 unrecognized state, see the [outbox inventory guide](outbox-inventory.md).

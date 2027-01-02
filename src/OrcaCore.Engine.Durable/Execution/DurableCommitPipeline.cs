@@ -14,7 +14,8 @@ internal sealed class DurableCommitPipeline(
     DurableCommitMaterializer commitMaterializer,
     DurableResourcePoolCommitEffects resourcePoolCommitEffects,
     Action<InstanceId>? onTerminalCommitted = null,
-    Driver.DurableContinuationWake? wake = null)
+    Driver.DurableContinuationWake? wake = null,
+    Action<Guid, Guid[]>? retireLocal = null)
 {
     internal async Task<DurableCommandResult> CommitAsync(
         InstanceId instanceId,
@@ -46,6 +47,15 @@ internal sealed class DurableCommitPipeline(
         {
             appendResult = await eventStore.AppendAsync(batch, cancellationToken).ConfigureAwait(false);
         }
+        catch (Exception) when (decision.Local is not null)
+        {
+            // Even caller cancellation may race a committed authorization.
+            // Hand off the tentative debit before this visit unwinds.
+            decision.Local.Uncertain(batch);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new DurableCommandResult(DurableCommandOutcome.Conflict,
+                "Local admission reply lost. Reload the durable decision.", aggregate.StreamVersion);
+        }
         catch (Exception) when (batch.Ordinary is not null && !cancellationToken.IsCancellationRequested)
         {
             // Resolve only after taking the same authority lock as the original writer.
@@ -76,6 +86,9 @@ internal sealed class DurableCommitPipeline(
         }
 
         var parked = appendResult.Value.Parked;
+        decision.Local?.Confirm(parked is not null);
+        if (batch.WaitIds is { } retained)
+            retireLocal?.Invoke(instanceId.Value, parked is null ? retained : [.. retained, parked.Id]);
         if (appendResult.Value.ResourceWake) wake?.SignalResource();
         if (parked is not null)
         {

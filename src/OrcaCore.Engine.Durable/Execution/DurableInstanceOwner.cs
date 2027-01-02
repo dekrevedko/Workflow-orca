@@ -100,6 +100,7 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
                 wake = row.ReleasedResources is not null;
                 return grant;
             }, token).ConfigureAwait(false);
+        if (taken is { Control: not InstanceControl.None }) runtime.RetireLocalWaits(instance.Value, []);
         if (wake) runtime.ContinuationWake?.SignalResource();
         return taken is null ? null : new DurableInstanceOwner(runtime, instance, taken)
             { HasPendingConfirmations = pendingConfirmations, inheritedPosition = position, inspectingEvidence = inspecting };
@@ -252,10 +253,10 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         }
     }
 
-    internal async Task WithdrawUnenteredAsync(PhysicalDispatch entry)
+    internal async Task WithdrawUnenteredAsync(PhysicalDispatch entry, bool localVeto = false)
     {
         if (await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-                (row, now) => row.WithdrawUnentered(entry, now), CancellationToken.None).ConfigureAwait(false))
+                (row, now) => row.WithdrawUnentered(entry, now, localVeto), CancellationToken.None).ConfigureAwait(false))
         {
             Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("unentered");
             runtime.ContinuationWake?.SignalResource();
@@ -269,11 +270,11 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
             try
             {
                 var recorded = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-                    (row, now) => (Ok: row.RecordReturn(entry, now), Wake: row.ReleasedResources is not null,
+                    (row, now) => (Ok: row.RecordReturn(entry, now), Wake: row.ReleaseEffect,
                         Overlap: row.Activity.GetValueOrDefault(entry.Id)?.OrdinaryExpired == true),
                     CancellationToken.None).ConfigureAwait(false);
                 if (!recorded.Ok) throw new InvalidOperationException("Physical dispatch identity mismatch.");
-                if (recorded.Wake) runtime.ContinuationWake?.SignalResource();
+                if (recorded.Wake is { NeedsWake: true }) runtime.ContinuationWake?.SignalResource();
                 if (recorded.Overlap) Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("possible_overlap");
                 return;
             }
@@ -291,16 +292,22 @@ internal sealed class DurableInstanceOwner : IAsyncDisposable
         stopped.Dispose();
         if (Interlocked.Exchange(ref retired, 1) != 0) return;
         var released = false;
+        var pendingResource = false;
         try
         {
-            released = await runtime.Authority!.UpdateAuthorityAsync(instance.Value,
-                (row, now) => row.Release(grant, now, Retry), CancellationToken.None).ConfigureAwait(false);
+            released = await runtime.Authority!.UpdateAuthorityAsync(instance.Value, (row, now) =>
+            {
+                // A local release may have signalled before this visit let go.
+                pendingResource = row.DrivePending && row.OrdinaryWaits is not null;
+                return row.Release(grant, now, Retry);
+            }, CancellationToken.None).ConfigureAwait(false);
         }
         finally
         {
             if (interruptedRenewal && !released)
                 Diagnostics.OrcaCoreDurableDiagnostics.RecordResource("owner_renewal_uncertain");
         }
+        if (released && pendingResource) runtime.ContinuationWake?.SignalResource();
         if (released) pendingWake?.Signal();
     }
 }

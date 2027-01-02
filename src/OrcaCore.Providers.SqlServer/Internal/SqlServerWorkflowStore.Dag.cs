@@ -48,7 +48,8 @@ internal sealed partial class SqlServerWorkflowStore
                             await Authority.TimeAsync(connection, transaction, writeToken).ConfigureAwait(false));
                     authority = row;
                     observed = now;
-                    admitted = row.Allows(batch, now) && (ordinary is null || ordinary.Prepare(ref batch, now));
+                    admitted = row.Allows(batch, now) && row.PrepareLocal(ref batch, now) &&
+                        (ordinary is null || ordinary.Prepare(ref batch, now));
                 },
                 beforeLock: async (connection, transaction) =>
                 {
@@ -62,7 +63,7 @@ internal sealed partial class SqlServerWorkflowStore
                 {
                     batch = original;
                     writeToken = ct;
-                    if (batch.Ordinary is { } request)
+                    if (batch.Ordinary is { Policy.Local: false } request)
                     {
                         ordinary = await Authority.LockOrdinaryAsync(connection, transaction, request, witnesses, ct)
                             .ConfigureAwait(false) ?? throw new SqlServerWorkflowRecords.RoutingChangedException();
@@ -80,7 +81,11 @@ internal sealed partial class SqlServerWorkflowStore
                                 .ConfigureAwait(false);
                         authority!.Committed(batch);
                         if (ordinary is not null)
-                            await Authority.SaveOrdinaryAsync(connection, transaction, ordinary, batch, writeToken).ConfigureAwait(false);
+                        {
+                            await Authority.SaveOrdinaryAndOwnerAsync(connection, transaction, ordinary, batch, writeToken)
+                                .ConfigureAwait(false);
+                            return;
+                        }
                     }
                     await Authority.SaveAsync(connection, transaction, authority!, writeToken).ConfigureAwait(false);
                 }).ConfigureAwait(false);
@@ -108,15 +113,18 @@ internal sealed partial class SqlServerWorkflowStore
     private async Task<WorkflowOperatorStatistics> ReadDagAndWorkflowStatisticsAsync(
         WorkflowOperatorStatisticsRequest? observation, CancellationToken token)
     {
-        return await TransactionAsync(async (connection, transaction, records, ct) =>
+        // Concurrent hosted sweeps queue behind each other and block every start.
+        // Capture both stores at one cut, then decode and validate off the lock.
+        var (snapshot, dag) = await TransactionAsync(async (connection, transaction, records, ct) =>
         {
             await records.LoadAsync("family in ('summary','checkpoint','outbox')", ct).ConfigureAwait(false);
             await records.LoadHeadsAsync(ct).ConfigureAwait(false);
-            var statistics = await records.Open(timeProvider).ReadStatisticsAsync(observation, ct).ConfigureAwait(false);
-            var pressure = await DagStore.ReadPressureAsync(connection, transaction, statistics.Pressure, ct, observation)
+            var pressure = await DagStore.ReadPressureAsync(connection, transaction, new(), ct, observation)
                 .ConfigureAwait(false);
-            return statistics with { Pressure = pressure };
+            return (records.DetachStatistics(), pressure);
         }, token, exclusive: true).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return await snapshot.Open(timeProvider).ReadStatisticsAsync(observation, token, dag).ConfigureAwait(false);
     }
 
     private DagRunSqlStore? dagStore;

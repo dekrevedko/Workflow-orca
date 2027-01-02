@@ -29,18 +29,23 @@ internal sealed partial class RelationalInstanceAuthority
             ) head;
         """;
 
-    private async Task<List<OrdinaryHead>> ReadHeadsAsync(DbConnection connection, DbTransaction transaction,
+    private async Task<List<OrdinaryHead>> ReadSqlServerHeadsAsync(DbConnection connection, DbTransaction transaction,
         OrdinaryAdmission request, CancellationToken token)
     {
         if (request.Policy.QueueClasses is not { } classes) return [];
         // A head removed between the SQL Server reads still counts as a predecessor.
         // Its class may hold a later wait that this candidate must not overtake.
-        await using var query = Command(connection, transaction, postgres ? Heads : $"""
+        await using var query = Command(connection, transaction, $"""
             {Heads}
             select h.wait_id,h.queue_seq,h.class_key,w.class_limit from @heads h
             left join {waits} w on w.wait_id=h.wait_id
             """, ("key", request.Key), ("classes", classes));
         await using var reader = await query.ExecuteReaderAsync(token).ConfigureAwait(false);
+        return await ReadHeadsAsync(reader, token).ConfigureAwait(false);
+    }
+
+    private static async Task<List<OrdinaryHead>> ReadHeadsAsync(DbDataReader reader, CancellationToken token)
+    {
         List<OrdinaryHead> heads = [];
         while (await reader.ReadAsync(token).ConfigureAwait(false))
             heads.Add(new(reader.GetGuid(0), reader.GetInt64(1), (byte[])reader[2],
@@ -164,18 +169,32 @@ internal sealed partial class RelationalInstanceAuthority
                     ("instance", row.Instance), ("id", id));
                 await remove.ExecuteNonQueryAsync(token).ConfigureAwait(false);
             }
+        var found = false;
         foreach (var request in row.ReleasedResources!.DistinctBy(x => x.Policy.Name).OrderBy(x => x.Policy.Name, StringComparer.Ordinal))
         {
-            if (request.Policy.QueueClasses is not { } classes) continue;
-            // Seek each head. A scan would lock waits of unrelated resources.
+            if (request.Policy.QueueClasses is not { } classes)
+            {
+                found = true;
+                continue;
+            }
+            // The existence check and the update share exactly the same
+            // heads. Even a head that was already due needs a fresh hint.
+            // Counting changed rows would lose that signal.
             await using var wake = Command(connection, transaction, postgres ? $"""
-                update {waits} set due_at=@now where due_at>@now and wait_id in (select wait_id from ({Heads}) h)
+                with heads as materialized ({Heads}), advanced as (
+                    update {waits} set due_at=@now where due_at>@now and wait_id in (select wait_id from heads)
+                    returning wait_id
+                )
+                select exists (select 1 from heads)
                 """ : $"""
                 {Heads}
                 update w set due_at=@now from @heads h
                 inner loop join {waits} w with (forceseek) on w.wait_id=h.wait_id where w.due_at>@now;
+                select cast(case when exists (select 1 from @heads) then 1 else 0 end as bit);
                 """, ("now", row.Floor.ToUniversalTime()), ("key", request.Key), ("classes", classes));
-            await wake.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            var exists = await wake.ExecuteScalarAsync(token).ConfigureAwait(false);
+            found |= exists is not false;
         }
+        row.ReleaseEffect!.NeedsWake = found;
     }
 }

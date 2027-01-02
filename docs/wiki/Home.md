@@ -6,6 +6,8 @@ Choose a path by what your application needs to survive. The examples run from a
 
 | I want to… | Start here | Check your result |
 | --- | --- | --- |
+| Limit database traffic | [Execution resource limits](../developers/execution-resources.md) | [Reconcile the packaged jobs](../../eng/qualification/ExecutionResources/README.md) |
+| Investigate a stalled limit | [Operator runbook](../developers/execution-resource-operations.md) | Reconcile work, waits and receipts |
 | Run a workflow inside an application | [First workflow](../developers/README.md) | Input `41` becomes `42` |
 | Book a clinic appointment | [Enterprise and small-business jobs](../developers/real-world.md) | One transaction fills the slot and updates the waiting list |
 | Coordinate parallel work | [Structured execution](../developers/examples.md#structured-execution) | The fan-out preserves input order and returns `[30, 10, 20]` |

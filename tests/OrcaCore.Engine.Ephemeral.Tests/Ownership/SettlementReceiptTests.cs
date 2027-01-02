@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using AwesomeAssertions;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +23,9 @@ public sealed class SettlementReceiptTests
     public async Task RetiredReceiptHandle_DoesNotKeepItsDisposedDependencyGraphAlive(bool retired, bool resultful)
     {
         using var exit = new ReaderExitGate();
-        var (handle, dependency, lifetime) = RetireAndDropOwner(retired, resultful, exit);
+        var instruments = new List<Instrument>();
+        var (handle, dependency, lifetime) = RetireAndDropOwner(retired, resultful, exit, instruments);
+        Assert.Equal(5, instruments.Count);
         await exit.Entered.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         await handle.WaitForSettlementAsync(TestContext.Current.CancellationToken);
         var error = await Record.ExceptionAsync(async () => await handle.GetSnapshotAsync(TestContext.Current.CancellationToken));
@@ -35,13 +38,15 @@ public sealed class SettlementReceiptTests
         dependency.IsAlive.Should().BeFalse("a retained receipt/retired handle must not retain the engine's dependency graph");
         Assert.False(exit.HasReturned);
         // A shutdown observer can still hold the lifetime after Completed.
+        // A listener can keep its published instruments after the meter is disposed.
+        GC.KeepAlive(instruments);
         GC.KeepAlive(lifetime);
         GC.KeepAlive(handle);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static (WorkflowInstanceHandle, WeakReference, IEphemeralWorkflowHostLifetime) RetireAndDropOwner(
-        bool retired, bool resultful, ReaderExitGate exit)
+        bool retired, bool resultful, ReaderExitGate exit, List<Instrument> instruments)
     {
         var token = TestContext.Current.CancellationToken;
         var guard = TimeSpan.FromSeconds(10);
@@ -60,6 +65,15 @@ public sealed class SettlementReceiptTests
         using var engine = new EphemeralWorkflowEngine(TimeProvider.System, new EphemeralWorkflowEngineOptions
         { TerminalRetention = new(1, TimeSpan.FromHours(1), TimeSpan.FromMinutes(1)) },
             new InMemoryInstanceRegistry(), lane, services);
+        var meter = engine.Subscriptions.Meter;
+        using (var listener = new MeterListener())
+        {
+            listener.InstrumentPublished = (instrument, _) =>
+            {
+                if (instrument.Meter == meter) instruments.Add(instrument);
+            };
+            listener.Start();
+        }
         using var registry = new EphemeralWorkflowDefinitionRegistry(engine);
         WorkflowInstanceHandle old;
         Task<EphemeralHostShutdownResult> stopping;

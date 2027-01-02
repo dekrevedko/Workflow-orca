@@ -18,14 +18,25 @@ internal sealed partial class DurableDefinitionRegistry
     internal DurableContractBindings? Contracts { get; init; }
     internal string? Partition { get; init; }
 
-    internal ExecutionResourceCatalog DistributedResources { get; init; } = ExecutionResourceCatalog.Empty;
+    internal ExecutionResourceCatalog ExecutionResources { get; init; } = ExecutionResourceCatalog.Empty;
 
-    internal OrdinaryPolicy DistributedPolicy(ExecutionResourceBinding binding)
+    internal OrdinaryPolicy AdmissionPolicy(ExecutionResourceBinding binding)
     {
-        if (!DistributedResources.Profiles.TryGetValue(binding.Resource, out var profile) ||
-            !profile.Distributed || profile.Custom is not null ||
+        if (!ExecutionResources.Profiles.TryGetValue(binding.Resource, out var profile) ||
+            profile.Distributed && profile.Custom is not null ||
             binding.WorkloadClass is { } name && !profile.Classes.ContainsKey(name))
-            throw new NotSupportedException("Distributed execution requires a matching built-in policy.");
+            throw new NotSupportedException("Execution requires a matching local or built-in distributed policy.");
+        if (!profile.Distributed)
+        {
+            var names = string.Concat(profile.Classes.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => FormattableString.Invariant($"{pair.Key.Length}:{pair.Key}={pair.Value.HasValue};")));
+            var custom = profile.Custom is not { } c ? "" :
+                FormattableString.Invariant($"{c.Id.Length}:{c.Id}/{c.Version}/{c.Digest.Length}:{c.Digest}");
+            var revision = FormattableString.Invariant(
+                $"local/v1/{profile.Ceiling.HasValue}/{profile.Rate?.Interval.Ticks}/{profile.Rate?.PerLane}/{names}/{custom}");
+            return new(profile.Name.Value, null, null, profile.Rate?.Interval ?? default,
+                profile.Rate?.PerLane ?? false, binding.WorkloadClass, null, revision) { Local = true };
+        }
         // The provider compares all scalar limits. Pin the entire class map too,
         // including classes other than the current candidate's class.
         var classes = string.Concat(profile.Classes.OrderBy(pair => pair.Key, StringComparer.Ordinal)
@@ -149,8 +160,8 @@ internal sealed partial class DurableDefinitionRegistry
         foreach (var step in definition.ResourceSteps)
         {
             if (stepThrottles.IsConfigured(step.StepType))
-                throw new NotSupportedException("A distributed resource cannot also use a legacy step throttle.");
-            _ = DistributedPolicy(step.Policy.Resource!);
+                throw new NotSupportedException("An execution resource cannot also use a legacy step throttle.");
+            _ = AdmissionPolicy(step.Policy.Resource!);
         }
         string? policy = null;
         if (Contracts is { } contracts)

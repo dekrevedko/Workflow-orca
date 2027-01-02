@@ -22,6 +22,104 @@ public sealed class InMemoryInstanceOwnerTests
 {
     [Fact]
     [Trait("AC", "AC-704")]
+    public void LocalReplayedConfirmationCannotChargeOrEnterTwice()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        var runtime = new DurableCommandRuntime(provider.EventStore);
+        var clock = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var key = ExecutionResourceName.Create("db");
+        var window = TimeSpan.FromMinutes(1);
+        var profile = ExecutionResourceCatalog.Create(c =>
+            c.For(key).OnThisHost().MaxConcurrent(2).MaxStarts(2, window)
+                .ForClass("slow").MaxConcurrent(1));
+        DurableLocalBudget.Visit Begin(string? name)
+        {
+            var visit = runtime.LocalAdmission(profile, key, clock)!;
+            var grant = new ExecutionGrant(Guid.NewGuid(), Guid.NewGuid(), runtime.Boot, 1, 1, 1, InstanceControl.None);
+            var id = Guid.NewGuid();
+            visit.Select(id, new(id, grant, 0, "write", 1, false), name);
+            return visit;
+        }
+        using var first = Begin("slow");
+        Assert.Null(first.Decision.Block);
+        first.Confirm(false);
+        Assert.True(first.TryEnter());
+        Assert.False(first.TryEnter());
+        clock.Advance(TimeSpan.FromSeconds(10));
+        first.Confirm(false);
+        using (var slow = Begin("slow")) Assert.Equal(OrdinaryBlock.Class, slow.Decision.Block);
+        using (var fast = Begin(null))
+        {
+            Assert.Null(fast.Decision.Block);
+            fast.Confirm(false);
+        }
+        first.Dispose();
+        first.Confirm(false);
+        Assert.False(first.TryEnter());
+        clock.Advance(TimeSpan.FromSeconds(50) - TimeSpan.FromTicks(1));
+        using (var early = Begin(null)) Assert.Equal(OrdinaryBlock.Window, early.Decision.Block);
+        clock.Advance(TimeSpan.FromTicks(1));
+        using var next = Begin("slow");
+        Assert.Null(next.Decision.Block);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalTimeoutRetainsCapacityUntilReturn(bool beforePublication)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLocalReturnAsync(provider.EventStore, beforePublication,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task CoalescedResourceWakeDrainsEveryEligiblePage()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyCoalescedPagesAsync(provider.EventStore, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task LocalQueueRetiresCancelledAndTransferredWaits()
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLocalQueueAsync(provider.EventStore, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task CommittedStartOutlivesSharedTurn(bool local)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLateSharedGrantAsync(provider.EventStore, local,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(99)]
+    [InlineData(100)]
+    [InlineData(101)]
+    [InlineData(61000)]
+    [InlineData(-1)]
+    [InlineData(-2)]
+    [InlineData(-3)]
+    [InlineData(-4)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalDispatchConfirmation(int replyMs)
+    {
+        using var provider = InMemoryProviderPorts.Create();
+        await InstanceOwnerTests.VerifyLocalReplyAsync(provider.EventStore, replyMs,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()
     {
         using var provider = InMemoryProviderPorts.Create();
@@ -218,9 +316,57 @@ public static partial class InstanceOwnerTests
         internal ProviderCommitBatch? Lost;
         internal PhysicalDispatch? RejectedDispatch;
         internal int Resolutions;
+        internal int? ExpireVisits;
+        internal bool ExpireAfterGrant;
+        internal Action? OnRejection;
+        internal Action? AfterFirst;
+        internal Func<Task>? AfterPark;
+        internal Action? AfterEntry;
+        internal bool BlockResolution;
+        internal readonly TaskCompletionSource Resolving = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly TaskCompletionSource Unblock = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public override async Task<Result<AppendEventsResult>> AppendAsync(ProviderCommitBatch batch, CancellationToken token)
         {
+            if (ExpireAfterGrant && batch is { Ordinary: not null, Parking.Visit: { } turn })
+            {
+                var grant = await Inner.AppendAsync(batch, token);
+                if (!grant.IsSuccess || grant.Value.Parked is not null) return grant;
+                ExpireAfterGrant = false;
+                // Wait for this actual segment budget, independent of SQL latency.
+                while (!turn.Exhausted)
+                    await Task.Delay(TimeSpan.FromMilliseconds(10), TimeProvider.System, token);
+                return grant;
+            }
+            if (ExpireVisits.HasValue)
+            {
+                if (ExpireVisits == 0 || batch is not { Ordinary: not null, Parking.Visit: { } budget })
+                    return await Inner.AppendAsync(batch, token);
+                ExpireVisits--;
+                return await Inner.AppendAsync(batch with
+                {
+                    Parking = batch.Parking with { Visit = budget with { Duration = TimeSpan.Zero } }
+                }, token);
+            }
+            if (AfterFirst is not null && batch.Ordinary is not null)
+            {
+                if (Interlocked.CompareExchange(ref Lost, batch, null) is not null)
+                {
+                    var next = await Inner.AppendAsync(batch, token);
+                    if (AfterPark is not null && next.IsSuccess && next.Value.Parked is not null) await AfterPark();
+                    return next;
+                }
+                if (OnRejection is not null)
+                {
+                    OnRejection();
+                    return InstanceAuthority.Conflict();
+                }
+                var reply = await Inner.AppendAsync(batch, token);
+                Assert.True(reply.IsSuccess);
+                Assert.Null(reply.Value.Parked);
+                AfterFirst();
+                return reply;
+            }
             if (rejectCompletion)
             {
                 if (batch.OwnerDecision is { } resultDecision && batch.Events.Any(e => e is WorkflowStepCompletedEvent) &&
@@ -240,15 +386,25 @@ public static partial class InstanceOwnerTests
         public ValueTask<DateTimeOffset> UtcNowAsync(CancellationToken token) => Authority.UtcNowAsync(token);
         public ValueTask<IReadOnlyList<Guid>> DiscoverExpiredAsync(int limit, CancellationToken token, Guid? after = null) =>
             Authority.DiscoverExpiredAsync(limit, token, after);
-        public ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply, CancellationToken token) =>
-            Authority.UpdateAuthorityAsync(id, (row, time) =>
+        public async ValueTask<T> UpdateAuthorityAsync<T>(Guid id, Func<InstanceAuthority, DateTimeOffset, T> apply, CancellationToken token)
+        {
+            if (BlockResolution && Lost is not null && typeof(T) == typeof(bool?) && !token.CanBeCanceled &&
+                Resolving.TrySetResult())
+                await Unblock.Task;
+            var entered = false;
+            var response = await Authority.UpdateAuthorityAsync(id, (row, time) =>
             {
                 var result = apply(row, time);
+                entered = AfterEntry is not null && Lost?.Ordinary is { } first &&
+                    row.Activity.GetValueOrDefault(first.Dispatch.Id)?.EntryConfirmed == true;
                 if (Lost is not null && result is true && (row.ResolveOrdinary(Lost) ||
                     Lost.Parking is { } option && row.OrdinaryWaits?.GetValueOrDefault(option.Id)?.Request == Lost.Ordinary))
                     Interlocked.Increment(ref Resolutions);
                 return result;
             }, token);
+            if (entered) Interlocked.Exchange(ref AfterEntry, null)?.Invoke();
+            return response;
+        }
     }
 
     private static async Task VerifyLostReplyAsync(IWorkflowEventStore store, IWorkflowEventStore peer, CancellationToken token)
@@ -258,7 +414,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("lost-reply-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxConcurrent(1).MaxStarts(2, TimeSpan.FromMinutes(1)))
         };
         var probe = new OrdinaryFaultStore { Inner = store };
@@ -321,7 +477,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("parking-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxConcurrent(2).ForClass("slow").MaxConcurrent(1))
         };
         var wake = new DurableContinuationWake();
@@ -387,6 +543,11 @@ public static partial class InstanceOwnerTests
             Assert.Equal(second.Sequence, (await Park(successor)).Sequence);
             await other.DriveAsync(await Start(true), DurableDriveMode.RequiredShared, token);
             Assert.Equal(2, step.Calls);
+            // The unrelated return has already made the head due. Lose that
+            // hint and require the original holder's return to signal again,
+            // even though advancing the due time would change zero rows.
+            Assert.Contains(cancelled.Value, await authority.DiscoverExpiredAsync(100, token));
+            wake.ConsumeResource();
         }
         finally
         {
@@ -436,7 +597,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("siblings-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxStarts(1, window ?? TimeSpan.FromMinutes(5)))
         };
         var processor = new DurableCommandProcessor(store) { Definitions = registry, DeadlineClock = TimeProvider.System };
@@ -484,7 +645,7 @@ public static partial class InstanceOwnerTests
         var db = ExecutionResourceName.Create("rate-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(db).Distributed().MaxStarts(1, TimeSpan.FromMinutes(1)))
         };
         var wake = new DurableContinuationWake();
@@ -513,7 +674,9 @@ public static partial class InstanceOwnerTests
             var timer = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(now);
             wake.Start(timer);
             await Run();
-            wake.ConsumeResource();
+            // Returning a slot with no registered wait must not turn into
+            // an immediate recovery scan of the entire worker partition.
+            Assert.False(wake.ConsumeResource());
             var waiting = await Run();
             var wait = await authority.UpdateAuthorityAsync(waiting.Value,
                 (row, _) => Assert.Single(row.OrdinaryWaits!.Values), token);
@@ -577,7 +740,7 @@ public static partial class InstanceOwnerTests
         var resource = ExecutionResourceName.Create("orders-db");
         var registry = new DurableDefinitionRegistry(services)
         {
-            DistributedResources = ExecutionResourceCatalog.Create(c =>
+            ExecutionResources = ExecutionResourceCatalog.Create(c =>
                 c.For(resource).Distributed().MaxConcurrent(1).MaxStarts(1, TimeSpan.FromMinutes(1)))
         };
         var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(store) { Definitions = registry },
@@ -656,6 +819,37 @@ public static partial class InstanceOwnerTests
             if (database is not null)
             {
                 await VerifyOrdinaryRollbackAsync(left, right, database, prefix, await Prepare(policy), token);
+                await VerifyStagedRollbackAsync(left, right, database, prefix,
+                    await Prepare(policy with { Name = resource + "-aborts", QueueClasses = "00" }), token);
+                // Reclaim crosses two instance authorities. A rollback must preserve
+                // the incumbent and its first charge even after its horizon passes.
+                var hot = policy with { Name = resource + "-reclaim", QueueClasses = "00" };
+                var firstHolder = await Prepare(hot);
+                Assert.True((await left.AppendAsync(firstHolder, token)).IsSuccess);
+                var incumbent = firstHolder.Ordinary!.Dispatch;
+                now = now.AddSeconds(30);
+                var successor = await Prepare(hot);
+                await VerifyStagedRollbackAsync(left, right, database, prefix, successor, token, incumbent);
+                // The election samples time once after locking both owners.
+                // An independent sample per witness would cost one extra
+                // round trip per holder under the shared budget lock.
+                var clockSource = ((IFencedTimerScheduler)right).InstanceAuthorityClock;
+                var originalClock = clockSource.TestUtcNow;
+                var samples = 0;
+                try
+                {
+                    clockSource.TestUtcNow = () => { Interlocked.Increment(ref samples); return now; };
+                    Assert.True((await right.AppendAsync(successor, token)).IsSuccess);
+                }
+                finally { clockSource.TestUtcNow = originalClock; }
+                if (prefix.Length == 0) Assert.Equal(1, samples);
+                Assert.True(await authority.UpdateAuthorityAsync(incumbent.Grant.Instance,
+                    (row, _) => row.Activity[incumbent.Id] is { OrdinaryExpired: true, Residual: true }, token));
+                await Return(successor);
+                // First start at 0, second at 30. Neither was lost or refunded.
+                Assert.False((await left.AppendAsync(await Prepare(hot), token)).IsSuccess);
+                now = now.AddSeconds(30);
+                Assert.True((await left.AppendAsync(await Prepare(hot), token)).IsSuccess);
                 var cold = await Prepare(policy with { Name = resource + "-cold" });
                 var disjoint = await Prepare(policy with { Name = resource + "-other" });
                 await VerifyColdBudgetIsolationAsync(left, right, database, prefix, cold, disjoint, token);
@@ -859,6 +1053,142 @@ public static partial class InstanceOwnerTests
 
     // Both stores have staged a workflow decision when the authority write fails.
     // An actual constraint violation exercises rollback on the provider connection.
+    private static async Task VerifyStagedRollbackAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
+        DbConnection database, string prefix, ProviderCommitBatch original, CancellationToken token,
+        PhysicalDispatch? incumbent = null)
+    {
+        // Install one AFTER trigger at a time in the isolated certification store.
+        // The exact error proves we reached the intended write on the real path.
+        var postgres = prefix.Length == 0;
+        var instance = original.Owner!.Instance;
+        var request = original.Ordinary!;
+        var identity = $"instance_id='{instance:D}'";
+        var hash = Convert.ToHexString(request.Key);
+        var budget = postgres ? $"resource_key=decode('{hash}','hex')" : $"resource_key=0x{hash}";
+        async Task<string?> ReadPayloadAsync(string table, string filter)
+        {
+            await using var read = database.CreateCommand();
+            read.CommandText = $"select payload from {prefix}orcacore_{table} where {filter}";
+            return (string?)await read.ExecuteScalarAsync(token);
+        }
+        var witness = $"instance_id='{incumbent?.Grant.Instance:D}'";
+        var beforeBudget = await ReadPayloadAsync("ordinary_budgets", budget);
+        var beforeHolder = incumbent is null ? null : await ReadPayloadAsync("instance_authority", witness);
+        Assert.Equal(incumbent is not null, beforeBudget is not null);
+        Assert.Equal(incumbent is not null, beforeHolder is not null);
+        var steps = new List<(string Table, string Op, string Filter)>
+        {
+            ("ordinary_budgets", incumbent is null ? "insert" : "update", budget),
+            ("stream_heads", "insert", identity),
+            postgres ? ("events", "insert", $"stream_id='{instance:D}'") : ("stream_events", "insert", identity),
+            postgres ? ("checkpoints", "insert", identity) : ("workflow_records", "insert", identity + " and family='checkpoint'"),
+            ("instance_authority", "update", identity)
+        };
+        // PostgreSQL inserts an empty cold row and then updates it. SQL Server
+        // reserves the exact key and only inserts the final cold document.
+        if (incumbent is not null) steps.Add(("instance_authority", "update", witness));
+        else if (postgres) steps.Add(("ordinary_budgets", "update", budget));
+        foreach (var park in new[] { false, true })
+        {
+            var batch = original;
+            if (park)
+            {
+                steps.Add(("ordinary_waits", "insert", identity));
+                batch = original with
+                {
+                    Parking = new OrdinaryParking(request.Dispatch.Id, original.Checkpoint!,
+                        new Dictionary<string, AttemptPosition>(), false,
+                        new(new System.Diagnostics.Stopwatch(), TimeSpan.Zero))
+                };
+            }
+            else if (!postgres)
+            {
+                // The checkpoint cut must roll back an earlier outbox insert on
+                // both a cold grant and reclamation of an expired permit.
+                batch = original with { OutboxRecords = [new(OutboxRecordId.New(), "status", [1, 2, 3])] };
+            }
+            foreach (var (table, op, filter) in steps)
+            {
+                var cut = filter == witness ? "incumbent" : table;
+                var marker = $"injected_{cut}_{op}_{(park ? "park" : "grant")}";
+                var condition = !park && table == "workflow_records"
+                    ? filter + $" and exists (select 1 from {prefix}orcacore_workflow_records where {identity} and family='outbox')"
+                    : filter;
+                await FailOrdinaryWriteAsync(database, prefix, table, op, condition, marker,
+                    () => store.AppendAsync(batch, token), token);
+
+                // Observe through another provider and independently check the
+                // derived tables before retrying the same dispatch identity.
+                Assert.True(await ((IInstanceAuthorityStore)peer).UpdateAuthorityAsync(instance,
+                    (row, _) => row.Current == original.Owner && row.Activity.Count == 0 &&
+                        row.Attempts is null && row.OrdinaryWaits is null, token), marker);
+                Assert.Empty(await peer.LoadTailAsync(batch.StreamId, StreamVersion.Empty, token));
+                Assert.False((await peer.LoadCheckpointAsync(batch.StreamId.InstanceId, token)).HasValue);
+                Assert.Equal(beforeBudget, await ReadPayloadAsync("ordinary_budgets", budget));
+                if (incumbent is not null)
+                    Assert.Equal(beforeHolder, await ReadPayloadAsync("instance_authority", witness));
+                await using var check = database.CreateCommand();
+                check.CommandText = $"""
+                    select (select count(*) from {prefix}orcacore_stream_heads where {identity})
+                         + (select count(*) from {prefix}orcacore_ordinary_waits where {identity})
+                    """;
+                if (!postgres)
+                    check.CommandText += $" + (select count(*) from {prefix}orcacore_workflow_records where {identity})";
+                Assert.Equal(0, Convert.ToInt32(await check.ExecuteScalarAsync(token)));
+            }
+        }
+    }
+
+    // One trigger in the isolated certification schema. Only the intended
+    // row and mutation may satisfy the negative control.
+    private static async Task FailOrdinaryWriteAsync(DbConnection database, string prefix, string table,
+        string op, string filter, string marker, Func<Task> write, CancellationToken token)
+    {
+        var target = $"{prefix}orcacore_{table}";
+        var name = $"{prefix}fail_write_{Guid.NewGuid():N}";
+        var postgres = prefix.Length == 0;
+        async Task ExecuteAsync(string sql, CancellationToken ct)
+        {
+            await using var command = database.CreateCommand();
+            command.CommandText = sql;
+            await command.ExecuteNonQueryAsync(ct);
+        }
+
+        var image = (postgres, op == "delete") switch
+        {
+            (true, true) => "old",
+            (true, false) => "new",
+            (false, true) => "deleted",
+            _ => "inserted"
+        };
+        var create = postgres
+            ? $"""
+              create function {name}() returns trigger language plpgsql as $$
+              begin raise exception '{marker}'; end $$;
+              create trigger {name} after {op} on {target}
+              for each row when ({image}.{filter}) execute function {name}();
+              """
+            : $"""
+              create trigger {name} on {target} after {op} as
+              begin
+                set nocount on;
+                if exists (select 1 from {image} where {filter}) throw 51000,'{marker}',1;
+              end;
+              """;
+        await ExecuteAsync(create, token);
+        try
+        {
+            var error = await Assert.ThrowsAnyAsync<DbException>(write);
+            Assert.Contains(marker, error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await ExecuteAsync(postgres
+                ? $"drop trigger {name} on {target}; drop function {name}();"
+                : $"drop trigger {name};", CancellationToken.None);
+        }
+    }
+
     private static async Task VerifyOrdinaryRollbackAsync(IWorkflowEventStore store, IWorkflowEventStore peer,
         DbConnection database, string prefix, ProviderCommitBatch batch, CancellationToken token)
     {
@@ -1130,6 +1460,48 @@ public static partial class InstanceOwnerTests
         Assert.Null(final.Current);
         Assert.NotNull(final.Activity[dispatch.Id].Returned);
         Assert.Equal(0, warnings);
+    }
+
+    public static async Task VerifyPostgreSqlClockAfterRowLockAsync(IWorkflowEventStore store,
+        DbConnection blocker, CancellationToken token)
+    {
+        var peer = (IInstanceAuthorityStore)store;
+        var instance = Guid.NewGuid();
+        await peer.UpdateAuthorityAsync(instance, (_, time) => time, token);
+        await blocker.OpenAsync(token);
+        await using var transaction = await blocker.BeginTransactionAsync(token);
+        await using var hold = blocker.CreateCommand();
+        hold.Transaction = transaction;
+        hold.CommandText = $"select instance_id from orcacore_instance_authority where instance_id='{instance:D}' for update";
+        Assert.Equal(instance, await hold.ExecuteScalarAsync(token));
+
+        // Observe the actual block. A clock_timestamp() evaluated as part
+        // of the locking SELECT would already have returned the old time.
+        var reading = peer.UpdateAuthorityAsync(instance, (_, time) => time, token).AsTask();
+        await using var barrier = blocker.CreateCommand();
+        barrier.Transaction = transaction;
+        barrier.CommandText = """
+            select clock_timestamp() where exists (
+                select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid)))
+            """;
+        DateTime observed;
+        while (true)
+        {
+            if (await barrier.ExecuteScalarAsync(token) is DateTime at)
+            {
+                observed = at;
+                break;
+            }
+            if (reading.IsCompleted)
+            {
+                await reading;
+                Assert.Fail("The authority read bypassed the held row.");
+            }
+            await Task.Yield();
+        }
+        await transaction.RollbackAsync(token);
+        Assert.True(await reading >= new DateTimeOffset(observed, TimeSpan.Zero),
+            "The authority time predates the observed PostgreSQL lock wait.");
     }
 
     public static async Task VerifyBlockedRenewalAsync(IWorkflowEventStore holder,

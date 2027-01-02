@@ -10,6 +10,15 @@ namespace OrcaCore.ProviderCertification;
 // Tests on provider ports. The relational test assemblies supply independent roots.
 public static class WorkerSelectionCertification
 {
+    public static Task<IReadOnlyList<Guid>> SelectRecoveryAsync(IWorkflowEventStore store, Guid incarnation,
+        bool compatible, CancellationToken token)
+    {
+        var empty = new HashSet<string>();
+        var executions = compatible ? new HashSet<string> { "save" } : empty;
+        var worker = new WorkerCapabilities(incarnation, empty, executions, empty, empty);
+        return ((IWorkerRecoverySelection)store).DiscoverEligibleAsync(worker, 1, token).AsTask();
+    }
+
     public static async Task VerifySelectionAsync(IServiceProvider first, IServiceProvider second, CancellationToken token)
     {
         var catalog = first.GetRequiredService<IWorkflowContractCatalog>();

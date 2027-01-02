@@ -4,7 +4,7 @@
   "sourceInputs": [
     {
       "path": "src/OrcaCore.Durable.Hosting/OrcaCoreDurableEngineServiceCollectionExtensions.cs",
-      "sha256": "0fb26f718a2419cfafa94626d302ee1908ead5f2d60007f8085f0825272f2961"
+      "sha256": "0cfc4d90ab2110c32fab8ba6a0ea9700fb1ee057a38e811ae7a8fde03c6de16e"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/ResourceLeases/SerializedResourceGovernanceAggregate.Ownership.cs",
@@ -32,11 +32,11 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.cs",
-      "sha256": "741c9ca2688e699d8ebb015047b5538e5c64151f1bbc679c6c891896457812ac"
+      "sha256": "15788b7ecd4af3df2414a6bf3145340d5688379f2ecf6e9b69b05c373ccaf048"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.cs",
-      "sha256": "3f8e35d90a48eeb779695b190f55b6ac131e097d40d7bd103211288a2573330e"
+      "sha256": "85f66bd2490b4cc1f550ea06609e6b0c1f73cd7a19c187069cc6074aa301ae2b"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/ResourceGovernance/DurableResourceLeaseCommitBarriers.cs",
@@ -136,11 +136,11 @@
     },
     {
       "path": "src/OrcaCore.Provider.Abstractions/InstanceAuthority.cs",
-      "sha256": "c639efe6dee71fdd9505f0caf3a6effc4aaff3a270a955d9c4566f65d9b66f81"
+      "sha256": "3d0a3575d6ff98cb3c633d01d5d4e9956efde3fcdc5490185de31dad66e9d54d"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InstanceOwnerTests.cs",
-      "sha256": "219d3e2f344a10728248cbae0471a471793f54038cb543729396a40b0b07c8e1"
+      "sha256": "ee931bbdac3d75b77d8ebfb51bf011ee89a40d3253c1d08607857bf92fba272c"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",

@@ -8,6 +8,7 @@ using WorkflowStatus = global::OrcaCore.WorkflowInstanceStatus;
 namespace OrcaCore.Engine.Durable.Aggregates;
 internal sealed record DurableDecision
 {
+    internal Execution.DurableLocalBudget.Visit? Local { get; init; }
     internal OrdinaryAdmission? Ordinary { get; init; }
     internal (Guid Id, CheckpointWrite Checkpoint, OrdinaryVisitBudget Visit)? Parking { get; init; }
     internal DurableDecision(
@@ -297,6 +298,7 @@ internal sealed record DurableYieldCommand(
     /// <summary>
     /// Gets the ordinary request authorized atomically with this attempt.
     /// </summary>
+    internal Execution.DurableLocalBudget.Visit? Local { get; init; }
     internal OrdinaryAdmission? Ordinary { get; init; }
 
     /// <summary>

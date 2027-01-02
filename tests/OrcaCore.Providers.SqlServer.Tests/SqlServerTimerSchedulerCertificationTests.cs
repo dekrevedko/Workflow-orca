@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient.Diagnostics;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.ProviderCertification;
 using OrcaCore.Providers.SqlServer.Internal;
@@ -25,14 +27,140 @@ public sealed class SqlServerTimerSchedulerCertificationTests : TimerSchedulerCe
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalTimeoutRetainsCapacityUntilReturn(bool beforePublication)
+    {
+        await InstanceOwnerTests.VerifyLocalReturnAsync((IWorkflowEventStore)CreateTimerScheduler(), beforePublication,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task CoalescedResourceWakeDrainsEveryEligiblePage()
+    {
+        await InstanceOwnerTests.VerifyCoalescedPagesAsync((IWorkflowEventStore)CreateTimerScheduler(), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task LocalQueueRetiresCancelledAndTransferredWaits()
+    {
+        await InstanceOwnerTests.VerifyLocalQueueAsync((IWorkflowEventStore)CreateTimerScheduler(), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("AC", "AC-704")]
+    public async Task CommittedStartOutlivesSharedTurn(bool local)
+    {
+        await InstanceOwnerTests.VerifyLateSharedGrantAsync((IWorkflowEventStore)CreateTimerScheduler(), local,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(99)]
+    [InlineData(100)]
+    [InlineData(101)]
+    [InlineData(61000)]
+    [InlineData(-1)]
+    [InlineData(-2)]
+    [InlineData(-3)]
+    [InlineData(-4)]
+    [Trait("AC", "AC-704")]
+    public async Task LocalDispatchConfirmation(int replyMs)
+    {
+        await InstanceOwnerTests.VerifyLocalReplyAsync((IWorkflowEventStore)CreateTimerScheduler(), replyMs,
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-704")]
+    public async Task BlockedBudgetAllowsIndependentCatalogAppendCancellationAndRecovery()
+    {
+        var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
+        await using var database = new SqlConnection(container.ConnectionString);
+        var barrier = new InstanceOwnerTests.BudgetBarrier();
+        using var observer = new BudgetWriteObserver(schema, barrier);
+        await InstanceOwnerTests.VerifyOrdinaryIsolationAsync((IWorkflowEventStore)CreateTimerScheduler(),
+            peer, barrier, TestContext.Current.CancellationToken, database, $"[{schema}].");
+    }
+
+    private sealed class BudgetWriteObserver : IObserver<DiagnosticListener>,
+        IObserver<KeyValuePair<string, object?>>, IDisposable
+    {
+        private readonly IDisposable all;
+        private readonly string table;
+        private readonly InstanceOwnerTests.BudgetBarrier? barrier;
+        private readonly string records;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<SqlTransaction, List<(string Family, int Bytes)>> writes = new();
+        private readonly System.Collections.Concurrent.ConcurrentQueue<IDisposable> subscriptions = new();
+
+        internal BudgetWriteObserver(string schema, InstanceOwnerTests.BudgetBarrier? barrier = null)
+        {
+            table = $"[{schema}].orcacore_ordinary_budgets";
+            records = $"[{schema}].orcacore_workflow_records";
+            this.barrier = barrier;
+            all = DiagnosticListener.AllListeners.Subscribe(this);
+        }
+
+        void IObserver<DiagnosticListener>.OnNext(DiagnosticListener listener)
+        {
+            if (listener.Name == "SqlClientDiagnosticListener")
+                subscriptions.Enqueue(listener.Subscribe(this, name => name == SqlClientCommandBefore.Name));
+        }
+
+        void IObserver<KeyValuePair<string, object?>>.OnNext(KeyValuePair<string, object?> value)
+        {
+            if (value.Value is not SqlClientCommandBefore before || before.Command.Transaction is not { } transaction) return;
+            var command = before.Command;
+            var sql = command.CommandText;
+            if (sql.StartsWith($"insert into {table}(", StringComparison.Ordinal) ||
+                sql.StartsWith($"update {table} ", StringComparison.Ordinal))
+            {
+                if (barrier is null) writes.TryAdd(transaction, []);
+                else barrier.ReachAsync().GetAwaiter().GetResult();
+            }
+            if (!writes.TryGetValue(transaction, out var batch) ||
+                !sql.Contains(records, StringComparison.Ordinal) ||
+                !command.Parameters.Contains("@family") || !command.Parameters.Contains("@payload")) return;
+            var characters = sql.Length + command.Parameters.Cast<SqlParameter>()
+                .Sum(p => p.Value is string text ? text.Length : 0);
+            batch.Add(((string)command.Parameters["@family"].Value, characters * sizeof(char)));
+        }
+
+        internal void AssertCompactAdmission()
+        {
+            // Measure only the fixed example's command and string arguments,
+            // independent of network latency or a particular execution plan.
+            Assert.Contains(writes.Values, batch =>
+                batch.Select(row => row.Family).Order().SequenceEqual(["checkpoint", "outbox", "projection", "summary"]) &&
+                batch.All(row => row.Bytes < 8000));
+        }
+
+        public void OnError(Exception error) { }
+        public void OnCompleted() { }
+
+        public void Dispose()
+        {
+            all.Dispose();
+            while (subscriptions.TryDequeue(out var subscription)) subscription.Dispose();
+        }
+    }
+
     [Fact]
     [Trait("AC", "AC-704")]
     public async Task AtomicOrdinaryDispatch()
     {
         var peer = new SqlServerWorkflowStore(await container.CreateDocumentsAsync(schema), TimeProvider.System);
         await using var database = new SqlConnection(container.ConnectionString);
+        using var observer = new BudgetWriteObserver(schema);
         await InstanceOwnerTests.VerifyOrdinaryAsync((IWorkflowEventStore)CreateTimerScheduler(),
             peer, TestContext.Current.CancellationToken, database, $"[{schema}].");
+        observer.AssertCompactAdmission();
     }
 
     [Fact]

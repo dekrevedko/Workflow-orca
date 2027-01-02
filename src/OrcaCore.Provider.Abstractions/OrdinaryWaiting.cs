@@ -13,10 +13,14 @@ internal sealed record OrdinaryParking(Guid Id, CheckpointWrite Checkpoint,
 // authoritative grant, wait time or rate window and is never persisted.
 internal sealed record OrdinaryVisitBudget(System.Diagnostics.Stopwatch Elapsed, TimeSpan Duration)
 {
+    internal LocalAdmissionDecision? Local { get; init; }
     internal bool Exhausted => Elapsed.Elapsed >= Duration;
 }
 
-internal enum OrdinaryBlock { Capacity, Class, Window, Predecessor, Visit }
+// A transient veto or reservation for one conditional append. Never serialized.
+internal sealed record LocalAdmissionDecision(Guid Dispatch, OrdinaryBlock? Block, TimeSpan Recheck, long Sequence);
+
+internal enum OrdinaryBlock { Capacity, Class, Window, Predecessor, Visit, Policy }
 
 internal sealed record OrdinaryWait(Guid Id, OrdinaryAdmission Request, long Sequence,
     DateTimeOffset CheckedAt, DateTimeOffset Due, OrdinaryBlock Reason, int CompetingClasses)
@@ -55,6 +59,14 @@ internal sealed record OrdinaryWait(Guid Id, OrdinaryAdmission Request, long Seq
 
 internal sealed record OrdinaryHead(Guid Id, long Sequence, byte[] ClassKey, int? Limit);
 
+// Mutable only inside the provider transaction. The caller observes the
+// result after commit. An unknown queue must still get a scheduler signal.
+internal sealed class OrdinaryRelease
+{
+    internal List<OrdinaryAdmission> Requests { get; } = [];
+    internal bool NeedsWake { get; set; } = true;
+}
+
 internal sealed partial class InstanceAuthority
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -62,8 +74,35 @@ internal sealed partial class InstanceAuthority
 
     // Transaction-local effects. A return and the next head's due mark commit together.
     internal List<Guid>? RemovedWaits { get; private set; }
-    internal List<OrdinaryAdmission>? ReleasedResources { get; private set; }
-    private void WakeOrdinary(OrdinaryAdmission request) => (ReleasedResources ??= []).Add(request);
+    internal OrdinaryRelease? ReleaseEffect { get; private set; }
+    internal List<OrdinaryAdmission>? ReleasedResources => ReleaseEffect?.Requests;
+    private void WakeOrdinary(OrdinaryAdmission request)
+    {
+        if (!request.Policy.Local) (ReleaseEffect ??= new()).Requests.Add(request);
+    }
+
+    // The existing authority recovery index includes the earliest intent due.
+    // Local waits never join a distributed queue or lock a shared budget row.
+    internal bool PrepareLocal(ref ProviderCommitBatch batch, DateTimeOffset sampled)
+    {
+        if (batch.Ordinary is not { Policy.Local: true } request)
+            return batch.Parking?.Visit?.Local is null;
+        if (batch.Parking is not { Visit.Local: { } decision } parking ||
+            decision.Dispatch != request.Dispatch.Id || decision.Sequence <= 0 || decision.Recheck < TimeSpan.Zero)
+            return false;
+        var now = sampled > Floor ? sampled : Floor;
+        if (!request.Matches(batch, this, now)) return false;
+        var prior = OrdinaryWaits?.GetValueOrDefault(parking.Id);
+        if (prior is null ? parking.Id != request.Dispatch.Id : !prior.Matches(request)) return false;
+        var reason = parking.Visit.Exhausted ? OrdinaryBlock.Visit : decision.Block;
+        if (reason is null) return true;
+
+        var due = reason == OrdinaryBlock.Visit ? now : now.Add(decision.Recheck);
+        if (Attempts?.GetValueOrDefault(request.Dispatch.Operation)?.Deadline is { } deadline && deadline < due)
+            due = deadline;
+        batch = new OrdinaryWait(parking.Id, request, decision.Sequence, now, due, reason.Value, 0).Apply(batch);
+        return true;
+    }
 
     private void RemoveOrdinaryWaits(Guid[]? retained)
     {
@@ -72,7 +111,7 @@ internal sealed partial class InstanceAuthority
         {
             if (retained?.Contains(id) == true) continue;
             OrdinaryWaits.Remove(id);
-            (RemovedWaits ??= []).Add(id);
+            if (!wait.Request.Policy.Local) (RemovedWaits ??= []).Add(id);
             WakeOrdinary(wait.Request);
         }
         if (OrdinaryWaits.Count == 0) OrdinaryWaits = null;
@@ -80,7 +119,7 @@ internal sealed partial class InstanceAuthority
 
     internal void ClearWaitEffects()
     {
-        ReleasedResources = null;
+        ReleaseEffect = null;
         RemovedWaits = null;
     }
 }

@@ -122,13 +122,16 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
         await Authority.ReconcileDueAsync(connection, transaction, now, after, limit, token).ConfigureAwait(false);
         // Mirror CanRecover. Missing business capability must never hide a deadline,
         // cancellation or outstanding activity whose disposition is still unknown.
+        // PostgreSQL can reorder AND predicates. Gate the JSON checks with
+        // CASE so completed history never pays for activity expansion.
         await using var command = new NpgsqlCommand(
             $"""
             select a.instance_id from orcacore_instance_authority a
-            where (a.recover_at <= @now or exists (select 1 from orcacore_ordinary_waits w
-                  where w.instance_id=a.instance_id and w.due_at<=@now)) and a.instance_id > @after
+            where a.instance_id > @after
               and (@partition is null or a.worker_partition is null or a.worker_partition = @partition)
-              and (a.worker_execution is null
+              and case when a.recover_at <= @now or exists (select 1 from orcacore_ordinary_waits w
+                  where w.instance_id=a.instance_id and w.due_at<=@now)
+              then (a.worker_execution is null
                 or a.payload::jsonb ->> 'Control' <> '0'
                 or (a.payload::jsonb ->> 'CleanupPending')::boolean
                 or jsonb_array_length(a.payload::jsonb -> 'PendingConfirmations') > 0
@@ -140,6 +143,7 @@ internal sealed partial class PostgreSqlWorkflowStore : IWorkerInboxSelection, I
                       and e.value ->> 'Returned' is null)
                 or (a.payload::jsonb ->> 'WorkflowDeadline')::timestamptz <= @now
                 or ({CanExecuteSql}))
+              else false end
             order by a.instance_id limit @limit for update of a skip locked
             """, connection, transaction);
         AddExecutorParameters(command, capabilities);

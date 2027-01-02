@@ -58,10 +58,15 @@ internal sealed partial class InMemoryWorkflowProvider : IOrdinaryAdmissionStore
     private bool WakeHeads(InstanceAuthority? row)
     {
         if (row?.ReleasedResources is not { } keys) return false;
+        var found = false;
         foreach (var request in keys)
             foreach (var head in Heads(request.Key))
+            {
+                found = true;
                 if (head.Due > row.Floor)
                     authorities[head.Request.Dispatch.Grant.Instance].OrdinaryWaits![head.Id] = head with { Due = row.Floor };
+            }
+        row.ReleaseEffect!.NeedsWake = found;
         row.ClearWaitEffects();
         return true;
     }

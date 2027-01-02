@@ -1,0 +1,47 @@
+{
+  "control": "b158355e5e1759ebe284f62d9963242caf14341c",
+  "candidate": "09386a7cf743f6409fb32bad988a11845458ca49",
+  "machine": {
+    "Name": "AMD Ryzen 9 9950X 16-Core Processor            ",
+    "NumberOfCores": 16,
+    "NumberOfLogicalProcessors": 32
+  },
+  "docker": "29.10.1",
+  "time": "2026-12-31T12:02:54.2505276Z",
+  "dotnetProcessors": "6",
+  "environment": {
+    "driver": {
+      "compare_packages.py": "a369dc44342b10a929dc3748bc2b28a8190782401dd7599667915841ead77806",
+      "build_consumer.py": "0d4df2ee7a840098fc47b61f15682333fe59023e07ff5519617c74cc5592c594",
+      "Comparison.csproj": "07e8d0580a06ff7f588e0f7b162c93dc85da969c3d7758d7b80cbab1796ecc0e",
+      "Program.cs": "46819862b7f8c1c48e69daf699060459e06c625bb7d299038d4924f6c9e0f87c"
+    },
+    "machine": "AMD64",
+    "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+    "cpus": 32,
+    "platform": "Windows-11-10.0.26300-SP0",
+    "sdk": "10.0.403"
+  },
+  "packages": {
+    "control": {
+      "OrcaCore.0.0.0-phase0.nupkg": "3d7e4639e17e00e22a963c2ee856c76838d890a289f51b0d1bc3197742d57ca7",
+      "OrcaCore.Core.0.0.0-phase0.nupkg": "706a3fe07c24b8a846e549968760451466475165d1cdfde6d0a1ae6e871902e6",
+      "OrcaCore.Durable.Hosting.0.0.0-phase0.nupkg": "5967057d2a26e37aa65673b07b5c480098a0e1e615f80cf6b9495be95c8fe04a",
+      "OrcaCore.Engine.Durable.0.0.0-phase0.nupkg": "728e7c69793ce0c7a7669219a0079ab7ceca798b257bdc16c0462f480da4293f",
+      "OrcaCore.Provider.Abstractions.0.0.0-phase0.nupkg": "7d220d86c58eb0ee9b3466b16334120db407fc6e67ee430b722649b8aebffa17",
+      "OrcaCore.Providers.PostgreSql.0.0.0-phase0.nupkg": "9b9a1807350116853fb7ddded417350f620b90404fd50fc3fefc802273a5c3f1",
+      "OrcaCore.Providers.SqlServer.0.0.0-phase0.nupkg": "54fcb255894f11f19c9da978d655b58563bc9ab9fab34030e4a709707dff2b75",
+      "OrcaCore.Runtime.Protocol.0.0.0-phase0.nupkg": "466777149932523adf70f88686ad64a704251505d4fa13d104e0d49d0a180fee"
+    },
+    "candidate": {
+      "OrcaCore.0.0.0-phase0.nupkg": "c7a043c0a1c83ebdf5e945132f39762e9e65b1fa4e3df8da924ba1b8805a4f84",
+      "OrcaCore.Core.0.0.0-phase0.nupkg": "769016cb92504757d4532044b333366548de74b48c8981e16429abbf337e0096",
+      "OrcaCore.Durable.Hosting.0.0.0-phase0.nupkg": "9c7d27417194f5b97830357bc02b87b14dcc8acab2e9157f5f55f8d286f2d14e",
+      "OrcaCore.Engine.Durable.0.0.0-phase0.nupkg": "b59d263fbf1afbb54b0f939372c49fe6334490295d822b6915800e2a896ecf9a",
+      "OrcaCore.Provider.Abstractions.0.0.0-phase0.nupkg": "b1055e913e3972a482fa3800b746412a6e977add8b95605ff56276fde703f6b9",
+      "OrcaCore.Providers.PostgreSql.0.0.0-phase0.nupkg": "8769c8ca2d4ae928ce5f8d3400f89f02dcbf111cefc4829e9eae3d9e3b3a7d5a",
+      "OrcaCore.Providers.SqlServer.0.0.0-phase0.nupkg": "4028e29b63bd152a2da3e466d21bef309fcaf23660a2d9ed313c083c3d25ac20",
+      "OrcaCore.Runtime.Protocol.0.0.0-phase0.nupkg": "cfbc43dc63aac58c5639d3f987aab454b72317169514fac98c879656cbc2d34a"
+    }
+  }
+}

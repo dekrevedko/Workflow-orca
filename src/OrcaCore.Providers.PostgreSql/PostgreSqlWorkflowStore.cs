@@ -324,14 +324,15 @@ internal sealed partial class PostgreSqlWorkflowStore :
                 }
             }
 
-            var ordinary = batch.Ordinary is { } request
+            var ordinary = batch.Ordinary is { Policy.Local: false } request
                 ? await Authority.LockOrdinaryAsync(connection, transaction, request, null, cancellationToken).ConfigureAwait(false)
                 : null;
             var (authority, electionTime) = ordinary is null
                 ? await Authority.LockAsync(connection, transaction, batch.StreamId.InstanceId.Value, cancellationToken).ConfigureAwait(false)
                 : (ordinary.Owners[batch.StreamId.InstanceId.Value],
-                    await Authority.TimeAsync(connection, transaction, cancellationToken).ConfigureAwait(false));
-            if (!authority.Allows(batch, electionTime) || ordinary is not null && !ordinary.Prepare(ref batch, electionTime))
+                    ordinary.PostgreSqlElectionTime ?? throw new InvalidDataException("Missing ordinary election time."));
+            if (!authority.Allows(batch, electionTime) || !authority.PrepareLocal(ref batch, electionTime) ||
+                ordinary is not null && !ordinary.Prepare(ref batch, electionTime))
             {
                 if (ordinary is not null)
                     await Authority.DiscardColdBudgetAsync(connection, transaction, ordinary, cancellationToken).ConfigureAwait(false);
@@ -445,8 +446,8 @@ internal sealed partial class PostgreSqlWorkflowStore :
                     .ConfigureAwait(false);
             authority.Committed(batch);
             if (ordinary is not null)
-                await Authority.SaveOrdinaryAsync(connection, transaction, ordinary, batch, cancellationToken).ConfigureAwait(false);
-            await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
+                await Authority.SaveOrdinaryAndOwnerAsync(connection, transaction, ordinary, batch, cancellationToken).ConfigureAwait(false);
+            else await Authority.SaveAsync(connection, transaction, authority, cancellationToken).ConfigureAwait(false);
             // The post-write crash cut must include every transactional write.
             await options
                 .InvokeBeforeCommitAsync(CreateAppendContext(batch, new StreamVersion(nextVersion)), cancellationToken)
@@ -1374,9 +1375,12 @@ internal sealed partial class PostgreSqlWorkflowStore :
             : include ? " and kind = any(@kinds)" : " and kind <> all(@kinds)";
         // Compare worker capabilities with the authoritative stream even if a retained
         // row has no target. A mixed selector must not use a different instance's proof.
-        const string continuation = $"""
+        const string continuationTarget = """
             worker_writer_key is null
             and (worker_instance_id is null or worker_instance_id = instance_id)
+            """;
+        const string continuation = $"""
+            {continuationTarget}
             and instance_id in (
                 select a.instance_id from orcacore_instance_authority a where {CanExecuteSql}
             )
@@ -1389,7 +1393,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
             """;
         var workerPredicate = request.Capabilities is null
             ? "worker_instance_id is null and worker_writer_key is null"
-            : continuationOnly ? continuation
+            : continuationOnly ? continuationTarget
             : !canContinue ? other
             : $"(kind = '{OutboxKinds.Continue}' and {continuation}) or (kind <> '{OutboxKinds.Continue}' and {other})";
         var eligible = $"""
@@ -1405,7 +1409,7 @@ internal sealed partial class PostgreSqlWorkflowStore :
         // not the window query. Keep the live-claim exclusion and the record-count cap.
         var attemptOrder = request.Capabilities is null ? "" : "worker_turn, ";
         var candidates = canContinue
-            ? ContinuationCandidates(eligible, request.Capabilities is not null)
+            ? ContinuationCandidates(eligible, request.Capabilities is not null, continuationOnly)
             : $"""
               select outbox_record_id
               from orcacore_outbox

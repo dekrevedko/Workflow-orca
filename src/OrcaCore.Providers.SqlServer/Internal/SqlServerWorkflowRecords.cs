@@ -18,6 +18,7 @@ internal sealed partial class SqlServerWorkflowRecords(SqlConnection connection,
     private DateTimeOffset? latestExpiry;
     private long highWater;
     private bool counterLoaded;
+    private bool distributedAdmission;
 
     internal const string Active = "family not in ('dispatch','projection','history')";
 
@@ -42,6 +43,18 @@ internal sealed partial class SqlServerWorkflowRecords(SqlConnection connection,
         engine.MissingActivations.AddRange(repairOwners);
         return engine;
     }
+
+    // Hand off only materialized values. No reader, transaction or connection
+    // escapes the statistics snapshot's exclusive store reservation.
+    internal sealed record StatisticsRows(WorkflowRecord[] Rows, IReadOnlyList<WorkflowStreamState> Streams,
+        IReadOnlyDictionary<Guid, long> Heads)
+    {
+        internal SqlServerWorkflowStateEngine Open(TimeProvider time) =>
+            new(Decode(Rows, 0, new OrderedKeys(), Streams), time) { Versions = Heads };
+    }
+
+    internal StatisticsRows DetachStatistics() =>
+        new(original.Values.Select(v => v.Record).ToArray(), streams, heads);
 
     internal async Task LoadCounterAsync(CancellationToken token)
     {
@@ -211,6 +224,7 @@ internal sealed partial class SqlServerWorkflowRecords(SqlConnection connection,
     {
         var discovery = new SqlServerWorkflowRecords(connection, transaction, prefix);
         var witnesses = await discovery.ReserveAppendAsync(batch, token).ConfigureAwait(false);
+        distributedAdmission = batch.Ordinary is { Policy.Local: false };
         await lockAuthority(connection, transaction, witnesses).ConfigureAwait(false);
         await DiscoverAppendAsync(batch, token).ConfigureAwait(false);
         if (original.Count != discovery.original.Count ||

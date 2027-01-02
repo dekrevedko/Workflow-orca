@@ -11,6 +11,11 @@ internal interface IOrdinaryAdmissionStore : IInstanceAuthorityStore;
 internal sealed record OrdinaryPolicy(string Name, int? Ceiling, int? Starts, TimeSpan Window,
     bool PerLane, string? Class, int? ClassLimit, string Revision)
 {
+    // Only the capability travels with a host-local dispatch. Numerical
+    // allowances and lane identity never belong to the shared budget.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Local { get; init; }
+
     // Finite class domain, pinned with the profile. One indexed seek per
     // configured class avoids a scan of every request on a hot resource.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -19,9 +24,10 @@ internal sealed record OrdinaryPolicy(string Name, int? Ceiling, int? Starts, Ti
     internal void Validate()
     {
         if (string.IsNullOrWhiteSpace(Name) || string.IsNullOrWhiteSpace(Revision) ||
-            Ceiling is <= 0 || Starts is <= 0 || Ceiling is null && Starts is null ||
+            Ceiling is <= 0 || Starts is <= 0 || !Local && Ceiling is null && Starts is null ||
+            Local && (Ceiling is not null || Starts is not null || ClassLimit is not null || QueueClasses is not null) ||
             Starts.HasValue && (Window <= TimeSpan.Zero || Window == TimeSpan.MaxValue) ||
-            PerLane && (Ceiling is null || Starts is null) ||
+            !Local && PerLane && (Ceiling is null || Starts is null) ||
             ClassLimit is <= 0 || ClassLimit is not null && (Class is null || Ceiling is null || ClassLimit > Ceiling))
             throw new InvalidDataException("Invalid ordinary admission profile.");
     }
@@ -83,7 +89,7 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
         var request = batch.Ordinary!;
         var policy = request.Policy;
         var owner = owners[batch.StreamId.InstanceId.Value];
-        if (Store != owner.Store || Partition != request.Partition ||
+        if (policy.Local || Store != owner.Store || Partition != request.Partition ||
             Profile != (policy with { Class = null, ClassLimit = null })) return null;
         var now = owners.Values.Aggregate(sampled > Floor ? sampled : Floor,
             (time, row) => row.Floor > time ? row.Floor : time);
@@ -172,15 +178,20 @@ internal sealed record OrdinaryBudget(Guid Store, string Partition, OrdinaryPoli
         if (batch.Parked is not null) return;
         var request = batch.Ordinary!;
         var owner = owners[request.Dispatch.Grant.Instance];
-        if (!owner.Admit(request.Dispatch, Floor))
-            throw new InvalidOperationException("Ordinary dispatch no longer matches the authorized checkpoint.");
-        var id = request.Dispatch.Id;
-        owner.Activity[id] = owner.Activity[id] with { Ordinary = request.Receipt(batch) };
+        owner.RecordOrdinary(batch, request, Floor);
     }
 }
 
 internal sealed partial class InstanceAuthority
 {
+    internal void RecordOrdinary(ProviderCommitBatch batch, OrdinaryAdmission request, DateTimeOffset now)
+    {
+        if (!Admit(request.Dispatch, now))
+            throw new InvalidOperationException("Ordinary dispatch no longer matches the authorized checkpoint.");
+        var id = request.Dispatch.Id;
+        Activity[id] = Activity[id] with { Ordinary = request.Receipt(batch) };
+    }
+
     internal bool ResolveOrdinary(ProviderCommitBatch batch) =>
         batch.Ordinary is { } request && batch.Checkpoint is { } checkpoint &&
         batch.Owner == request.Dispatch.Grant && batch.StreamId.InstanceId.Value == Instance &&
@@ -201,12 +212,14 @@ internal sealed partial class InstanceAuthority
 
     // Only the exact dispatch that lost its visit before entry can be retired.
     // Keep the authorization and rate charge, without inventing a body return.
-    internal bool WithdrawUnentered(PhysicalDispatch dispatch, DateTimeOffset now)
+    internal bool WithdrawUnentered(PhysicalDispatch dispatch, DateTimeOffset now, bool localVeto = false)
     {
         if (!Owns(dispatch.Grant, now) || !IsCurrent(dispatch) ||
-            Activity[dispatch.Id] is not { Ordinary: { } receipt, EntryConfirmed: false,
-                OrdinaryExpired: false, FrozenUntil: null } evidence ||
-            receipt.Admission.Dispatch != dispatch) return false;
+            Activity[dispatch.Id] is not { Ordinary: { } receipt, OrdinaryExpired: false, FrozenUntil: null } evidence ||
+            receipt.Admission.Dispatch != dispatch ||
+            evidence.EntryConfirmed && !(localVeto && receipt.Admission.Policy.Local)) return false;
+        // Preserve the database entry check even if the host vetoed invocation
+        // while receiving that reply. No physical return is implied.
         Activity[dispatch.Id] = evidence with
         {
             FrozenUntil = Floor, OrdinaryExpired = true, Residual = true

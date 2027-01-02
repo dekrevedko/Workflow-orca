@@ -25,7 +25,8 @@ public static partial class OwnerProcessCertification
         BeforePublication, AfterPublication, BeforeAcknowledgement, AfterAcknowledgement,
         BeforeControlAppend, AfterControlAppend, ExpiredBeforeEntry,
         SameVersion, LiveRollback, Killed, Paused, Forced, StaleAcknowledgement,
-        BeforeParking, AfterParking, SameVersionBudgetExhausted
+        BeforeParking, AfterParking, SameVersionBudgetExhausted, AfterOrdinaryCommit, AfterRateOnlyCommit,
+        BeforeResourceReturn, AfterResourceReturn
     }
 
     private const string WorkerParameters = "ORCA_OWNER_PROCESS";
@@ -35,6 +36,8 @@ public static partial class OwnerProcessCertification
     private sealed record Scenario(Cut Cut, string Schema, string Directory, Guid Definition)
     {
         internal string FileName(string name) => Path.Combine(Directory, name);
+        internal bool ResourceReturn => Cut is Cut.BeforeResourceReturn or Cut.AfterResourceReturn;
+        internal bool CommittedAdmission => Cut is Cut.AfterOrdinaryCommit or Cut.AfterRateOnlyCommit;
         internal bool Parking => Cut is Cut.BeforeParking or Cut.AfterParking;
         internal bool Protected => Cut is Cut.SameVersion or Cut.Forced;
         internal bool Control => Cut is Cut.LiveRollback or Cut.Killed or Cut.Paused or Cut.Forced
@@ -80,20 +83,29 @@ public static partial class OwnerProcessCertification
             Authority = (IInstanceAuthorityStore)Events;
             Pools = container.GetRequiredService<IResourcePoolStore>();
             Outbox = container.GetRequiredService<IWorkflowOutboxStore>();
+            if (p.ResourceReturn) AdvanceTo(ReturnTime);
             var probe = new Boundary(Events, Authority, Pools, Gate) { Inner = Events };
             var resource = ExecutionResourceName.Create("orders-db");
             var definitions = new DurableDefinitionRegistry(container)
             {
-                DistributedResources = p.Parking ? ExecutionResourceCatalog.Create(c =>
-                    c.For(resource).Distributed().MaxStarts(1, TimeSpan.FromMinutes(3))) : ExecutionResourceCatalog.Empty
+                ExecutionResources = p.ResourceReturn
+                    ? ExecutionResourceCatalog.Create(c => c.For(resource).Distributed().MaxConcurrent(1))
+                    : p.Parking || p.CommittedAdmission ? ExecutionResourceCatalog.Create(c =>
+                {
+                    var limit = c.For(resource).Distributed().MaxStarts(1, TimeSpan.FromMinutes(3));
+                    if (p.Cut == Cut.AfterOrdinaryCommit) limit.MaxConcurrent(1);
+                }) : ExecutionResourceCatalog.Empty
             };
-            Processor = new DurableCommandProcessor(new DurableCommandRuntime(probe, Pools) { AuthorityPort = probe })
+            Processor = new DurableCommandProcessor(new DurableCommandRuntime(probe, Pools)
+                { AuthorityPort = probe, ContinuationWake = p.ResourceReturn ? new DurableContinuationWake() : null })
                 { Definitions = definitions, DeadlineClock = TimeProvider.System };
             Runtime = new DurableWorkflowRuntime(Processor, definitions, TimeProvider.System, budget,
                 projectionStore: container.GetRequiredService<IWorkflowProjectionStore>());
             var root = Workflow.Durable<int>(DefinitionId.Parse(p.Definition.ToString()), DefinitionVersion.Initial)
                 .Init<string>(_ => 0);
-            definition = p.Parking
+            definition = p.CommittedAdmission || p.ResourceReturn
+                ? root.Then<Body>().UsingResource(resource).End().Build()
+                : p.Parking
                 ? root.Then<Prime>().UsingResource(resource).Then<Body>().UsingResource(resource)
                     .WithStepTimeout(TimeSpan.FromSeconds(20)).End().Build()
                 : p.Protected
@@ -122,6 +134,18 @@ public static partial class OwnerProcessCertification
             var command = new CancelWorkflowCommand
                 { CommandId = CommandId.New(), InstanceId = id, RequestedAt = await Authority.UtcNowAsync(token) };
             Assert.Equal(DurableCommandOutcome.Committed, (await Processor.ProcessAsync(command, token)).Outcome);
+        }
+
+        // Freeze both processes at the same instant. Only the controller
+        // moves the recovery clock after the original process dies.
+        internal static readonly DateTimeOffset ReturnTime = DateTimeOffset.UnixEpoch.AddYears(65);
+
+        internal async Task<InstanceId> StartWaiterAsync(CancellationToken token)
+        {
+            var waiter = await Runtime.StartOrGetAsync<string, int>(scenario.Schema + "-waiter",
+                definition.DefinitionId, definition.DefinitionVersion, "waiter", token);
+            await Runtime.DriveAsync(waiter.InstanceId, DurableDriveMode.RequiredShared, token);
+            return waiter.InstanceId;
         }
 
         internal async Task StartAsync(CancellationToken token)
@@ -162,6 +186,16 @@ public static partial class OwnerProcessCertification
         {
             var id = context.Execution.WorkflowInstanceId;
             var submission = new Submission(Environment.ProcessId, context.Execution.OperationId.Value, context.Execution.AttemptNumber);
+            if (scenario.ResourceReturn)
+            {
+                Write(scenario.FileName($"entry-{id.Value:N}-{submission.Pid}"), submission);
+                if (original)
+                {
+                    Write(scenario.FileName("holding"), id.Value);
+                    await WaitAsync(scenario.FileName("release"), deadline);
+                }
+                return new StepResult.Completed();
+            }
             Write(scenario.FileName($"entry-{submission.Pid}"), submission);
             if (!original && scenario.Cut == Cut.SameVersion)
             {

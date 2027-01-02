@@ -31,6 +31,11 @@ public static partial class OwnerProcessCertification
             singleCommand ? DurableDriverBudget.Default with { MaxCommandsPerSegment = 1 } : null);
         await host.InitializeAsync(providerType, token);
         await using var worker = new Worker(workerType, connection, p);
+        if (p.ResourceReturn)
+        {
+            await VerifyReturnAsync(host, worker, p, token);
+            return;
+        }
         await worker.ExpectAsync("cut", token);
         var marker = Read<Marker>(p.FileName("cut"));
         Assert.Equal((worker.Id, p.Definition, p.Cut), (marker.Pid, marker.Definition, marker.Cut));
@@ -101,7 +106,22 @@ public static partial class OwnerProcessCertification
                 Cut.BeforeResult or Cut.SameVersion ? 2 : 1, entries.Length);
             Assert.Equal(cut == Cut.BeforeSubmission ? 1 : entries.Length, submits.Length);
             Assert.Equal(entries[0].Operation, Read<Submission>(p.FileName("effect")).Operation);
-            if (p.Cut is Cut.AfterDispatch or Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or
+            if (p.CommittedAdmission)
+            {
+                var unused = Assert.Single(final.Activity.Values, a => !a.EntryConfirmed);
+                var replacement = Assert.Single(final.Activity.Values, a => a.EntryConfirmed);
+                Assert.NotEqual(unused.Dispatch.Id, replacement.Dispatch.Id);
+                Assert.Null(unused.Returned);
+                // Only concurrency-limited policies retain an active permit to
+                // reclaim. The spent start outlives the dead owner in both cases.
+                Assert.True(unused.OrdinaryUntil <= final.Floor);
+                Assert.False(final.ConfirmOrdinary(unused.Dispatch, final.Floor));
+                if (p.Cut == Cut.AfterOrdinaryCommit) Assert.True(unused.OrdinaryExpired);
+                Assert.NotNull(replacement.Returned);
+                Assert.Null(final.OrdinaryWaits);
+                Assert.Equal(Environment.ProcessId, Assert.Single(entries).Pid);
+            }
+            if (p.CommittedAdmission || p.Cut is Cut.AfterDispatch or Cut.BeforeSubmission or Cut.AfterSubmission or Cut.BeforeReceipt or
                 Cut.AfterReceipt or Cut.BeforeResult or Cut.SameVersion)
             {
                 Assert.Equal(2, final.Activity.Count);
@@ -156,6 +176,23 @@ public static partial class OwnerProcessCertification
         Assert.Equal(p.Ack || p.Cut == Cut.AfterPublication, state.Terminal);
         Assert.Equal(p.Ack || p.Cut is Cut.AfterResult or Cut.BeforePublication or Cut.AfterPublication,
             history.Any(e => e is WorkflowStepCompletedEvent));
+        if (p.CommittedAdmission)
+        {
+            // The child was killed after AppendAsync committed and before
+            // returning to the engine. No step or downstream call took place.
+            var grant = Assert.Single(state.Activity.Values);
+            Assert.NotNull(grant.Ordinary);
+            Assert.False(grant.EntryConfirmed);
+            Assert.Empty(Directory.GetFiles(p.Directory, "entry-*"));
+            host.AdvanceTo((await host.Authority.UtcNowAsync(token)).AddSeconds(90));
+            Assert.Contains(id.Value, await host.Authority.DiscoverExpiredAsync(10, token));
+            await host.Runtime.DriveAsync(id, DurableDriveMode.Required, token);
+            var blockedByCharge = await host.ReadAsync(id, token);
+            var wait = Assert.Single(blockedByCharge.OrdinaryWaits!.Values);
+            Assert.Equal(OrdinaryBlock.Window, wait.Reason);
+            Assert.Equal(grant.Dispatch.Id, Assert.Single(blockedByCharge.Activity.Values).Dispatch.Id);
+            Assert.Empty(Directory.GetFiles(p.Directory, "submit-*"));
+        }
         var later = (await host.Authority.UtcNowAsync(token)).AddMinutes(6);
         host.AdvanceTo(later);
         if (p.Ack)
@@ -184,6 +221,62 @@ public static partial class OwnerProcessCertification
         }
         else if (!state.Terminal) await DiscoverAsync(host, id, token);
         await host.Runtime.DriveAsync(id, DurableDriveMode.RequiredShared, token);
+    }
+
+    private static async Task VerifyReturnAsync(Host host, Worker worker, Scenario p, CancellationToken token)
+    {
+        await worker.ExpectAsync("holding", token);
+        var holder = InstanceId.Parse(Read<Guid>(p.FileName("holding")).ToString());
+        var waiter = await host.StartWaiterAsync(token);
+        var pending = await host.ReadAsync(waiter, token);
+        var parked = Assert.Single(pending.OrdinaryWaits!.Values);
+        Assert.Equal(OrdinaryBlock.Capacity, parked.Reason);
+        Assert.True(parked.Due > Host.ReturnTime);
+        Assert.Empty(pending.Activity);
+        Assert.DoesNotContain(waiter.Value, await host.Authority.DiscoverExpiredAsync(10, token));
+        Write(p.FileName("release"), true);
+        await worker.ExpectAsync("cut", token);
+        var marker = Read<Marker>(p.FileName("cut"));
+        Assert.Equal((worker.Id, p.Definition, p.Cut, holder.Value),
+            (marker.Pid, marker.Definition, marker.Cut, marker.Instance));
+        await worker.KillAsync();
+
+        // No handoff message, direct drive or advance to the normal expiry.
+        // The only way to find the waiter early is a committed due mark.
+        var committed = p.Cut == Cut.AfterResourceReturn;
+        var eligible = await host.Authority.DiscoverExpiredAsync(10, token);
+        Assert.Equal(committed, eligible.Contains(waiter.Value));
+        var receipt = Assert.Single((await host.ReadAsync(holder, token)).Activity.Values);
+        Assert.Equal(committed, receipt.Returned is not null);
+        if (!committed)
+        {
+            host.AdvanceTo(parked.Due.AddTicks(-10));
+            Assert.DoesNotContain(waiter.Value, await host.Authority.DiscoverExpiredAsync(10, token));
+            host.AdvanceTo(parked.Due);
+        }
+        await DiscoverAsync(host, waiter, token);
+        var entry = Read<Submission>(Assert.Single(Directory.GetFiles(p.Directory, $"entry-{waiter.Value:N}-*")));
+        Assert.Equal((Environment.ProcessId, 1), (entry.Pid, entry.Attempt));
+        var completed = await host.ReadAsync(waiter, token);
+        Assert.Null(completed.OrdinaryWaits);
+        Assert.NotNull(Assert.Single(completed.Activity.Values).Returned);
+
+        // The killed process never published its result. Recover that
+        // workflow as well, preserving the operation on physical replay.
+        host.AdvanceTo(parked.Due.AddMinutes(1));
+        if (!(await host.ReadAsync(holder, token)).Terminal) await DiscoverAsync(host, holder, token);
+        var executions = Directory.GetFiles(p.Directory, $"entry-{holder.Value:N}-*").Select(Read<Submission>).ToArray();
+        Assert.Equal(2, executions.Length);
+        Assert.Single(executions.Select(x => x.Operation).Distinct());
+        Assert.All(executions, e => Assert.Equal(1, e.Attempt));
+        foreach (var current in new[] { holder, waiter })
+        {
+            Assert.Equal(WorkflowInstanceStatus.Completed,
+                Assert.Single((await host.HistoryAsync(current, token)).OfType<WorkflowTerminalEvent>()).Status);
+            Assert.Null((await host.ReadAsync(current, token)).OrdinaryWaits);
+        }
+        Write(p.FileName("verified.json"), new { marker, waiter = waiter.Value, parked.Due,
+            committed, eligible, entry, executions });
     }
 
     private static async Task DiscoverAsync(Host host, InstanceId id, CancellationToken token)

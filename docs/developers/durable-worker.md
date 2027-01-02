@@ -57,6 +57,10 @@ static class DurableRegistration
 
 ### Share an orders database across workers
 
+For running examples, migration and custom allocation, see
+[execution resource limits](execution-resources.md). For an existing incident
+use the [operator runbook](execution-resource-operations.md).
+
 Use the same resource name and partition on every worker connected to the same
 workflow store. After registering PostgreSQL or the experimental SQL Server
 provider, configure the budget once. This example allows four active step
@@ -165,13 +169,34 @@ the start limit to bound transaction attempts. A waiting invocation parks
 without occupying a worker. On restart the scheduler can rediscover it even
 when the original wake-up was lost.
 
-The first registered definition using a resource binds its limits and class
-map in the store. An incompatible worker fails registration before it can pick
-up work. Restore the original configuration to recover parked work. Drain
-before migrating to a new key, since two keys create independent budgets.
-Durable currently accepts built-in distributed policies only. A permit can
-expire while an unreachable worker is still running. Keep protected execution
-for effects that must retain capacity until verified stop or settlement.
+#### Choosing the scope
+
+For a four-connection pool on **each** host, replace `.Distributed()` with
+`.OnThisHost()`. Two such hosts can start eight saves in parallel and up to
+twenty in a rolling minute. To protect one database with a total limit of
+four saves and ten starts per minute across both hosts, keep `.Distributed()`.
+
+A host keeps its own counters and starts fresh after restart. A timed-out
+call that ignores cancellation keeps its slot until it returns. Waiting jobs
+leave the worker free. The store retains the exact pending step, so a
+compatible replacement can pick it up with its own local capacity.
+
+A lost database reply leaves a local start reserved until the host resolves
+that dispatch. If it committed, the full rate window runs from confirmation.
+A custom `WithPolicy` rule can further restrict local admission. If its
+eligibility expires before the step can start, the committed start still
+counts. The step must qualify again and keeps its original attempt deadline.
+
+Workers sharing a key and partition must agree on scope, classes, enabled
+constraints, rate mode, window and custom policy identity. Numerical limits
+can differ for local profiles. Distributed profiles require identical limits
+and built-in policies. Registration rejects incompatible workers before they
+can take work. Restore the original configuration to resume parked work.
+Drain before migrating to a new key, since two keys create independent budgets.
+
+A distributed permit can expire while an unreachable worker is still running.
+Keep protected execution for effects that must retain capacity until verified
+stop or settlement.
 
 If `owner_renewal_uncertain` appears, check store reachability, lock waits
 and ownership transitions. During owner shutdown a database interruption
