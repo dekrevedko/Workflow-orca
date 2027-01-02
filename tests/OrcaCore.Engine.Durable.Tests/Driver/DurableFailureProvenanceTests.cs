@@ -86,6 +86,27 @@ public sealed class DurableFailureProvenanceTests
             .Which.BranchId.Should().Be(AuthoredBranchId.Create("failing"));
     }
 
+    [Fact]
+    [Trait("Requirement", "CR-014")]
+    public async Task BranchStateCodecFault_StaysWithTheRecoveryPolicy()
+    {
+        var store = new InMemoryWorkflowProvider();
+        var definition = Workflow.Durable<TestState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(value => new TestState { Value = value })
+            .Parallel<string>(branches => branches
+                .Branch<UnreadableState>(AuthoredBranchId.Create("only"), _ => new UnreadableState(),
+                    branch => branch.Return(_ => "unreachable")))
+            .WhenAll((parent, _) => parent.Value).End().Build();
+        var runtime = CreateRuntime(store);
+        runtime.RegisterDefinition(definition);
+
+        var start = async () => await runtime.StartOrGetAsync<string, TestState>("codec-fault",
+            definition.DefinitionId, definition.DefinitionVersion, "input", TestContext.Current.CancellationToken);
+
+        // The projector returned. Only its own exception is a business failure.
+        (await start.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("state codec fault");
+    }
+
     private static DurableWorkflowRuntime CreateRuntime(InMemoryWorkflowProvider store)
     {
         var processor = new DurableCommandProcessor(store);
@@ -110,6 +131,11 @@ public sealed class DurableFailureProvenanceTests
         public string Value { get; set; } = string.Empty;
 
         public List<string> Log { get; set; } = [];
+    }
+
+    private sealed class UnreadableState
+    {
+        public string Name => throw new InvalidOperationException("state codec fault");
     }
 
     private sealed class BranchState

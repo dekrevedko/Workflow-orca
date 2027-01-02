@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using OrcaCore.Abstractions.Errors;
+using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
@@ -51,6 +53,7 @@ public sealed class StructuralFailureTests
     [InlineData("items")]
     [InlineData("projector")]
     [InlineData("limit")]
+    [InlineData("branch")]
     public async Task Issue109_DurableStructuralFailureCommitsAtItsInstruction(string site)
     {
         using var limit = Limit();
@@ -63,6 +66,11 @@ public sealed class StructuralFailureTests
                 ForEachOptions.Create(site == "limit" ? 1 : 3, 1),
                 i => site == "projector" ? throw Fault() : i.Item, b => b.Return(s => s.Value))
                 .WhenAll((s, _) => s.Value);
+        if (site == "branch")
+            builder = builder.Parallel<int>(branches => branches
+                .Branch<int>(AuthoredBranchId.Create("sound"), s => s.Value, b => b.Return(s => s.Value))
+                .Branch<int>(AuthoredBranchId.Create("broken"), _ => throw Fault(), b => b.Return(s => s.Value)))
+                .WhenAll((s, _) => s.Value);
         var flow = builder.End(s => site == "end" ? throw Fault() : s.Value).Build();
         using var host = Worker(flow, new Post());
         await host.StartAsync(ct);
@@ -71,6 +79,45 @@ public sealed class StructuralFailureTests
         var error = await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(async () => await instance.WaitForOutputAsync(ct));
         Verify(error.Failure, site == "limit" ? "SFE-LIMIT-001" : "WF-STEP-UNHANDLED");
         Assert.Equal(WorkflowInstanceStatus.Failed, (await instance.GetSnapshotAsync(ct)).Status);
+        await host.StopAsync(ct);
+    }
+
+    [Theory]
+    [InlineData("root", "return")]
+    [InlineData("root", "throw")]
+    [InlineData("root", "io")]
+    [InlineData("lease", "return")]
+    [InlineData("lease", "throw")]
+    [InlineData("lease", "io")]
+    [InlineData("branch", "return")]
+    public async Task DurableStepFailureKeepsItsCodeAndMessage(string position, string mode)
+    {
+        using var limit = Limit();
+        var ct = limit.Token;
+        var pool = ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("posting")));
+        var builder = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(i => i);
+        if (position == "root") builder.Then<Post>();
+        if (position == "lease") builder.AcquireResources(pool, body => body.Then<Post>());
+        if (position == "branch")
+            builder = builder.Parallel<int>(branches => branches
+                .Branch<int>(AuthoredBranchId.Create("order"), s => s.Value, b => b.Then<Post>().Return(s => s.Value))
+                .Branch<int>(AuthoredBranchId.Create("peer"), s => s.Value, b => b.Return(s => s.Value)))
+                .WhenAll((s, _) => s.Value);
+        var flow = builder.End(s => s.Value).Build();
+        using var host = Worker(flow, new Post(mode));
+        await host.StartAsync(ct);
+        var handle = host.Services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(flow.Reference);
+        var instance = (await handle.StartOrGetAsync(1, Key, ct)).GetHandleOrThrow();
+        var failure = (await Assert.ThrowsAsync<WorkflowOutputUnavailableException>(
+            async () => await instance.WaitForOutputAsync(ct))).Failure;
+        Assert.NotNull(failure);
+        Assert.Equal(mode == "io" ? "WF-STEP-UNHANDLED" : "WF-LEGACY-LIFECYCLE", failure.Code);
+        Assert.Equal("Order: bad", failure.Message);
+        Assert.Empty(failure.Causes);
+        Assert.NotEqual("workflow:$", failure.AuthoredLocation.Value);
+        // The committed summary feeds the lifecycle outbox, telemetry and DAG observation.
+        var projection = await host.Services.GetRequiredService<IWorkflowProjectionStore>().GetAsync(instance.InstanceId, ct);
+        Assert.Equal($"{failure.Code}: Order: bad", projection.Value.ErrorSummary);
         await host.StopAsync(ct);
     }
 
@@ -169,12 +216,16 @@ public sealed class StructuralFailureTests
         return builder.Build();
     }
 
-    private sealed class Post : IStep<int>
+    private sealed class Post(string mode = "") : IStep<int>
     {
         public ConcurrentQueue<int> Postings { get; } = new();
         public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
         {
             Postings.Enqueue(context.State);
+            if (mode == "return")
+                return ValueTask.FromResult<StepResult>(new StepResult.Failed(new WorkflowLifecycleException("Order: bad")));
+            if (mode == "throw") throw new WorkflowLifecycleException("Order: bad");
+            if (mode == "io") throw new IOException("Order: bad");
             return ValueTask.FromResult<StepResult>(new StepResult.Completed());
         }
     }

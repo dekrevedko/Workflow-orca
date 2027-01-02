@@ -1,8 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Durable.Hosting;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Hosting;
 using OrcaCore.Hosting.ResourceLeases;
@@ -135,6 +137,87 @@ public sealed class ScopedLeaseLoopTests
         var settled = (await pools.GetPoolAsync(pool.Value, token)).Value;
         Assert.Empty(settled.HeldTickets);
         Assert.Empty(settled.QueuedWaiters);
+    }
+
+    [Theory]
+    [InlineData("Order: bad", false)]
+    [InlineData(": bad", false)]
+    [InlineData("bad", false)]
+    [InlineData("Order: bad", true)]
+    [Trait("Requirement", "CR-081")]
+    public async Task FailureHeldForSettlementKeepsItsMeaning(string message, bool unhandled)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var pool = ResourcePoolName.Create("held-failure");
+        var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(value => value)
+            .AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(pool)), lease => lease.Then<Reject>())
+            .End(state => state.Value).Build();
+        var registrations = new ServiceCollection().AddOrcaCoreInMemoryDurableProvider();
+        registrations.AddSingleton(p => new Reject(unhandled ? new IOException(message) : new WorkflowLifecycleException(message),
+            p.GetRequiredService<HeldFailures>()));
+        registrations.AddSingleton<HeldFailures>().AddSingleton<IDurableDriverObserver>(p => p.GetRequiredService<HeldFailures>());
+        // A verified rejection releases the lease first, so the failure waits in a checkpoint.
+        ProtectedEffectProbe.Register(registrations, typeof(Reject),
+            (correlation, _) => ValueTask.FromResult<(string, Guid)?>(("Rejected", correlation)));
+        registrations.AddOrcaCoreDurableEngine(new DurableEngineHostOptions
+        {
+            StructuredExecution = new() { MaxConcurrentExecutionPathsPerInstance = 1, StepThrottles = [] },
+            ResourcePools = new()
+            {
+                PartitionId = ResourceGovernancePartitionId.Create("held-failure"),
+                Pools = [DurableResourcePoolDefinition.Create(pool, 1, TimeSpan.FromHours(1))]
+            }
+        }).AddWorkflow(definition);
+        await using var services = registrations.BuildServiceProvider();
+        var facade = services.GetRequiredService<IWorkflowDefinitionRegistry>().GetRequiredHandle(definition.Reference);
+        var run = (await facade.StartOrGetAsync(0, StartIdempotencyKey.Create("held"), token)).GetHandleOrThrow();
+        for (var i = 0; i < 12 && (await run.GetSnapshotAsync(token)).CompletedAt is null; i++)
+            await services.GetRequiredService<DurableWorkflowRuntime>().DriveAsync(run.InstanceId, token);
+
+        var held = Assert.Single(services.GetRequiredService<HeldFailures>().Rows);
+        if (unhandled)
+        {
+            // Workers from before this distinction wrote, and still expect, exactly this form.
+            Assert.Equal(("WF-LEGACY-LIFECYCLE", "IOException: " + message), (held.Code, held.Message));
+            Assert.Empty(held.Causes);
+        }
+        var code = unhandled ? "WF-STEP-UNHANDLED" : "WF-LEGACY-LIFECYCLE";
+        var snapshot = await run.GetSnapshotAsync(token);
+        Assert.Equal(WorkflowInstanceStatus.Failed, snapshot.Status);
+        Assert.Equal((code, message), (snapshot.Failure!.Code, snapshot.Failure.Message));
+        Assert.Empty(snapshot.Failure.Causes);
+        var final = (await services.GetRequiredService<IWorkflowEventStore>().LoadCheckpointAsync(run.InstanceId, token)).Value;
+        Assert.Equal($"{code}: {message}", final.ErrorSummary);
+        var stored = Assert.Single(DurableExecutionEnvelopeV2.Deserialize(final.Payload).Fibers).Failure!;
+        Assert.Equal(("WF-LEGACY-LIFECYCLE", unhandled ? "IOException: " + message : message), (stored.Code, stored.Message));
+        Assert.Empty(stored.Causes);
+        Assert.Equal(held.AuthoredLocation, stored.AuthoredLocation);
+    }
+
+    private sealed class HeldFailures(IWorkflowEventStore events) : IDurableDriverObserver
+    {
+        internal List<DurableFiberFailure> Rows { get; } = [];
+        internal InstanceId? Instance { get; set; }
+
+        public ValueTask OnContinuationStartedAsync(DurableContinuationObservation observation,
+            CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public async ValueTask OnSegmentCompletedAsync(DurableDriverSegmentObservation observation,
+            CancellationToken cancellationToken)
+        {
+            if (Instance is null || (await events.LoadCheckpointAsync(Instance, cancellationToken)) is not { HasValue: true } row) return;
+            foreach (var fiber in DurableExecutionEnvelopeV2.Deserialize(row.Value.Payload).Fibers)
+                if (fiber is { Blocked.Reason: DurableFiberBlockedReason.Settlement, Failure: { } failure }) Rows.Add(failure);
+        }
+    }
+
+    private sealed class Reject(Exception error, HeldFailures held) : IStep<int>
+    {
+        public ValueTask<StepResult> ExecuteAsync(StepContext<int> context, CancellationToken token)
+        {
+            held.Instance = context.Execution.WorkflowInstanceId;
+            throw error;
+        }
     }
 
     private sealed class RetryOnce : IStep<int>

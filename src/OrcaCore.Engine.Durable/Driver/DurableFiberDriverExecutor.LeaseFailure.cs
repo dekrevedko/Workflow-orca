@@ -9,10 +9,30 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal sealed partial class DurableFiberDriverExecutor<TState>
 {
-    private static string FailureSummary(FiberFailure failure) =>
-        failure.Code == "WF-LEGACY-LIFECYCLE" && failure.Message.IndexOf(": ", StringComparison.Ordinal) is > 0 and var split
-            ? $"WF-STEP-UNHANDLED: {failure.Message[(split + 2)..]}"
+    // AC-626 stores an unhandled root exception as WF-LEGACY-LIFECYCLE with "TypeName: message".
+    // An authored lifecycle error can have the same code and text, so only the caller can tell
+    // them apart. The text alone never decides how a new failure is reported.
+    private static string FailureSummary(FiberFailure failure, bool legacyRoot) =>
+        legacyRoot
+            ? $"WF-STEP-UNHANDLED: {failure.Message[(failure.Message.IndexOf(": ", StringComparison.Ordinal) + 2)..]}"
             : $"{failure.Code}: {failure.Message}";
+
+    private static bool LooksLikeLegacyRoot(FiberFailure failure) =>
+        failure is { Code: "WF-LEGACY-LIFECYCLE", Occurrence: FailureOccurrence.Root } &&
+        failure.Message.IndexOf(": ", StringComparison.Ordinal) > 0;
+
+    // A settlement checkpoint keeps only the failure, and another worker may publish it. An
+    // unhandled root failure has no causes, so repeating an authored look-alike as its own
+    // cause keeps the two apart without changing the stored schema or the unhandled bytes.
+    private static FiberFailure HoldFailure(FiberFailure failure, bool legacyRoot) =>
+        !legacyRoot && LooksLikeLegacyRoot(failure)
+            ? new(failure.Code, failure.Message, [failure], failure.AuthoredLocation, failure.Occurrence)
+            : failure;
+
+    // Checkpoints written before this distinction have no cause and publish as before.
+    private static (FiberFailure Failure, bool LegacyRoot) RestoreFailure(FiberFailure held) =>
+        !LooksLikeLegacyRoot(held) ? (held, false) :
+        held.Causes is [var authored] ? (authored, false) : (held, true);
 
     private static bool NeedsQuarantine(DurableOwnedObligationState lease) =>
         lease.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld) ||
@@ -96,11 +116,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 LeaseTickets = DurableLeaseGrantAuthority.Retain(evidence.ReleasedTickets),
                 Settlement = null
             };
-            if (resumed.Failure is { } failure)
+            if (resumed.Failure is { } held)
+            {
+                var (failure, legacyRoot) = RestoreFailure(held);
                 return await PublishFailureAsync(context, execution, resumed, plan.GetInstruction(resumed.InstructionId),
-                    state, leases, version, null, failure,
+                    state, leases, version, null, failure, legacyRoot,
                     intent.Operation is null ? null : StepOperationId.Parse(intent.Operation),
                     intent.Attempt, false, token).ConfigureAwait(false);
+            }
             return await PublishLeaseExitAsync(context, execution, resumed, state, leases, lease, version, token)
                 .ConfigureAwait(false);
         }

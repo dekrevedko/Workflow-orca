@@ -28,7 +28,8 @@ internal static class BranchInputMaterializer
 {
     public static StructuredSerializedValue Materialize(
         CompiledBranchInputPlan inputPlan,
-        object parentState)
+        object parentState,
+        Func<Delegate, object?, object?>? invokeProjector = null)
     {
         ArgumentNullException.ThrowIfNull(inputPlan);
         ArgumentNullException.ThrowIfNull(parentState);
@@ -42,7 +43,11 @@ internal static class BranchInputMaterializer
         var snapshot = StructuredInvocationCache.CreateParentSnapshot(
             inputPlan.ParentStateType,
             parentState);
-        var projected = StructuredInvocationCache.Invoke(inputPlan.Projector, snapshot);
+        // The caller may classify a fault from the authored projector. Snapshot, type and
+        // codec faults stay outside that call.
+        var projected = invokeProjector is null
+            ? StructuredInvocationCache.Invoke(inputPlan.Projector, snapshot)
+            : invokeProjector(inputPlan.Projector, snapshot);
         if (projected is not null && !inputPlan.BranchStateType.IsInstanceOfType(projected))
         {
             throw new InvalidOperationException(

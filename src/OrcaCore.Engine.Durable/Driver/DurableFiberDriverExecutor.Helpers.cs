@@ -625,7 +625,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
 
         var materializedInputs = scopePlan.Branches
             .OrderBy(branch => branch.Ordinal)
-            .Select(branch => BranchInputMaterializer.Materialize(branch.Input, parentState))
+            .Select(branch => BranchInputMaterializer.Materialize(branch.Input, parentState, InvokeSelector))
             .ToArray();
         var started = ScopeReducer.StartScope(
             execution,
@@ -1123,17 +1123,17 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         if (FindActiveScopedLease(fiber, ownedObligations) is { } lease &&
             !NeedsQuarantine(lease) && context.Processor.UsesSerializedLeaseOwnership)
             return await BeginSettlementAsync(context, execution, fiber, state, ownedObligations,
-                lease, currentVersion, consumedWaitId, failure, stepOperationId, stepAttemptNumber,
+                lease, currentVersion, consumedWaitId, HoldFailure(failure, legacyRoot), stepOperationId, stepAttemptNumber,
                 commitCancellationToken).ConfigureAwait(false);
         return await PublishFailureAsync(context, execution, fiber, instruction, state, ownedObligations,
-            currentVersion, consumedWaitId, failure, stepOperationId, stepAttemptNumber,
+            currentVersion, consumedWaitId, failure, legacyRoot, stepOperationId, stepAttemptNumber,
             beforeFirstCheckpoint, commitCancellationToken).ConfigureAwait(false);
     }
 
     private async Task<DurableSegmentResult> PublishFailureAsync(
         DurableDriverContext context, StructuredExecutionState execution, FiberRecord fiber,
         CompiledInstruction instruction, TState state, List<DurableOwnedObligationState> ownedObligations,
-        StreamVersion currentVersion, WaitId? consumedWaitId, FiberFailure failure,
+        StreamVersion currentVersion, WaitId? consumedWaitId, FiberFailure failure, bool legacyRoot,
         StepOperationId? stepOperationId, int? stepAttemptNumber, bool beforeFirstCheckpoint,
         CancellationToken commitCancellationToken)
     {
@@ -1192,7 +1192,7 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 context.InstanceId,
                 failedAt,
                 instruction.Path,
-                FailureSummary(failure),
+                FailureSummary(failure, legacyRoot),
                 beforeFirstCheckpoint ? null : BuildEnvelope(context, execution, state, ownedObligations))
             {
                 ExpectedStreamVersion = currentVersion,
