@@ -2,20 +2,14 @@
   "schemaVersion": 6,
   "recordFormat": "change\\tcapability\\tcapability-kind\\toperation\\trequirement\\tstate\\tdelta-block-sha256\\tcanonical-block-sha256-or-dash",
   "recordCount": 392,
-  "recordBytes": 103972,
-  "recordSha256": "56d273d4a37ec39ccb7fb9321985a29cfc28389efd574da8132ccb8d416be7c6",
+  "recordBytes": 104032,
+  "recordSha256": "619e08d0aad8ee3fe8a838f38a0de6b03113dacee1db11d1dcc1e173f89db309",
   "semanticApprovalEligible": false,
   "pendingCanonicalOperations": [
     {
       "capability": "durable-runtime",
       "count": 2,
       "turnsGreenChange": "plan-resource-aware-scheduling",
-      "turnsGreenTask": "1.2"
-    },
-    {
-      "capability": "state-driven-runtime",
-      "count": 1,
-      "turnsGreenChange": "admit-waiting-workflow-failure",
       "turnsGreenTask": "1.2"
     },
     {
@@ -264,8 +258,8 @@
   "capabilityDirectoryCount": 130,
   "capabilityDirectoryBytes": 10622,
   "capabilityDirectorySha256": "5627abe3b3e68e5cf8335c85a911cd4a3aaad0befe468fe54aef55117e3c0d76",
-  "artifactPath": "openspec/changes/admit-waiting-workflow-failure/artifacts/pending-openspec-provenance-2027-01-01.md",
-  "artifactNormalizedSha256": "5802adfe620dff4d99c38e96d5fcd2e2931d711b70cda6ed0d5fd3defef6362f",
+  "artifactPath": "openspec/changes/admit-waiting-workflow-failure/artifacts/sync-openspec-provenance-2027-01-01.md",
+  "artifactNormalizedSha256": "d27a5e711c1ca002f5dd323d28fa6bbf5a61f470cc0a23dd9116234f04ba630f",
   "canonicalContents": [
     {
       "path": "openspec/specs/developer-facing-surface/spec.md",

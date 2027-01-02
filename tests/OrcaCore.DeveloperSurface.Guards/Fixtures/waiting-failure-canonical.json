@@ -1,0 +1,46 @@
+{
+  "docs/specs/04-requirements-core-runtime.md": {
+    "Current": "a382962a3e2a9f8518283fbdfdf4409eeba2749388792c95c417977760b50ca4",
+    "Original": "e6924b3aee67d2fef3c2a3429efc5c7bad2da4aa9c16dd506e4ac7630fcf464d",
+    "Edits": [
+      {
+        "Start": 44757,
+        "Length": 1030,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/specs/12-acceptance-criteria.md": {
+    "Current": "18828dc530ab4991c5985e79f94b4b525e3b46a50c1df780009a9f01e4b129fc",
+    "Original": "7774209f9ef9c064bd40cf235c5b95128eaeb42d60367d63085b65d1c94584da",
+    "Edits": [
+      {
+        "Start": 103180,
+        "Length": 1115,
+        "Previous": ""
+      }
+    ]
+  },
+  "docs/normative-source-map.md": {
+    "Current": "64f95576fd953700fcbe138efd7d509332f90fbc57f39bfbcae23c93395106b3",
+    "Original": "49d38a4ad52c1d4a236478bc502113e81d1810ca5468cf10b6f0d1a4f72dc1b4",
+    "Edits": [
+      {
+        "Start": 24320,
+        "Length": 543,
+        "Previous": ""
+      }
+    ]
+  },
+  "openspec/specs/state-driven-runtime/spec.md": {
+    "Current": "806d46d2173ca83c9b934d999ddad92391617977cfe7cee3ade02a8e781acb3e",
+    "Original": "53ee5b27830eeae7343f13b77a7e0a8d7d1e9b22887a7077fe17726fffaeb814",
+    "Edits": [
+      {
+        "Start": 17387,
+        "Length": 3007,
+        "Previous": ""
+      }
+    ]
+  }
+}

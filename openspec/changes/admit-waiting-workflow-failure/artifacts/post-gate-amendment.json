@@ -1,0 +1,36 @@
+{
+  "change": "admit-waiting-workflow-failure",
+  "stage": "ApprovedPending",
+  "approvedProposal": "fc0e82501befc6979e93b99262dd23b59fefbb19",
+  "reviewedProposalTree": "29ffeb74a0746a1cc920ddd4b544c71ec16618c2",
+  "approval": "Owner authorized adoption following independent approval of this exact proposal and the paired amendment.",
+  "contracts": "artifacts/contracts.md",
+  "contractSha256": "b29b4f4e4c27d2d8682428f40def95545e85736ab331fd8a9979999cea442c33",
+  "numbered": [
+    "CR-083",
+    "AC-713"
+  ],
+  "requirements": [
+    {
+      "capability": "state-driven-runtime",
+      "operation": "ADDED",
+      "requirement": "An elected failure can end a waiting workflow",
+      "blockSha256": "58b893a6361de3f10397a88f9c317015bbad9632c76ef6911f1b6460610f4e5a"
+    }
+  ],
+  "canonicalEdits": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/waiting-failure-canonical.json",
+  "canonicalTasks": [
+    "1.1",
+    "1.2"
+  ],
+  "implementationTasks": [
+    "2.1",
+    "2.2",
+    "3.1",
+    "3.2"
+  ],
+  "verificationTasks": [
+    "4.1"
+  ],
+  "provenanceSha256": "619e08d0aad8ee3fe8a838f38a0de6b03113dacee1db11d1dcc1e173f89db309"
+}

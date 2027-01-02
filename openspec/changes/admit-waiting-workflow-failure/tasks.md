@@ -1,7 +1,7 @@
 ## 1. Contract
 
-- [ ] 1.1 Review the [contract amendment](artifacts/contracts.md), [evidence](artifacts/evidence.md) and [design](design.md) with one independent reviewer. Recheck the provisional numbers.
-- [ ] 1.2 After owner approval, synchronize `state-driven-runtime` (1) with CR-083, AC-713, the source map, the post-gate registry and the provenance evidence in one checkpoint. Change no product source. Review the checkpoint before task 2.1.
+- [x] 1.1 Review the [contract amendment](artifacts/contracts.md), [evidence](artifacts/evidence.md) and [design](design.md) with one independent reviewer. Recheck the provisional numbers.
+- [x] 1.2 After owner approval, synchronize `state-driven-runtime` (1) with CR-083, AC-713, the source map, the post-gate registry and the provenance evidence in one checkpoint. Change no product source. Review the checkpoint before task 2.1.
 
 ## 2. Core rule and Ephemeral behavior
 
@@ -15,4 +15,4 @@
 
 ## 4. Closeout
 
-- [ ] 4.1 Run strict OpenSpec, provenance and the affected suites. Update the guides if they describe these transitions. Record limits and review the closing checkpoint independently.
+- [ ] 4.1 Run strict OpenSpec, provenance and the affected suites. Tag the AC-713 tests and remove its coverage waiver only when tasks 2.1 through 3.2 are complete. Update the guides if they describe these transitions. Record limits and review the closing checkpoint independently.

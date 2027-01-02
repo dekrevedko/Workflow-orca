@@ -335,7 +335,7 @@ public sealed partial class OpenSpecCorpusGuards
     private const string RuntimeViewReshapeHandoffSha256 =
         "0b8672532ffd7574bd4f94694d4b4bf6cb6c5db3992298792139999e4d6b0cbf";
     private const string CurrentOpenSpecProvenanceSha256 =
-        "5802adfe620dff4d99c38e96d5fcd2e2931d711b70cda6ed0d5fd3defef6362f";
+        "d27a5e711c1ca002f5dd323d28fa6bbf5a61f470cc0a23dd9116234f04ba630f";
     private const string HistoricalCanonicalSourceCommit =
         "ba2478e995023b0712c44705174c2b0e3262f213";
     private const string HistoricalCanonicalRemovalCatalogSha256 =
@@ -380,9 +380,9 @@ public sealed partial class OpenSpecCorpusGuards
         "131d22bea736b6c7c4ac8a310ef1db72c992dcc867776b664c01fe2988d57be6";
     private const string PublicAuthoringCompanionSha256 =
         "5be5b477db7b278581142c9e1ddea9318e0fc59ce4ca0c4eab772811fc5dd9a5";
-    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 101;
+    private const int SupersededOpenSpecProvenanceArtifactCatalogCount = 102;
     private const string SupersededOpenSpecProvenanceArtifactCatalogSha256 =
-        "e01e4d8b49a356f8a21a80796ad9460226d088461a8989f7e9c6a3adfdc3f9b4";
+        "d4dd894e8f94b0baba488e4bed88b5f106e180dc395bcdf5a768dfff3b499109";
     private static readonly (string Path, string NormalizedSha256)[]
         SupersededOpenSpecProvenanceArtifacts =
         [
@@ -588,6 +588,8 @@ public sealed partial class OpenSpecCorpusGuards
                 "3733ba625d7833c1bac4442dea1177c06cf666328f577fa22d4c65acdc747010"),
             ("openspec/changes/centralize-internal-lifecycle-transitions/artifacts/combined-openspec-provenance-2026-12-31.md",
                 "dcaedfc926665e5f5da74c25682b4a69c83ec1710a66da8cf8bb8186dfdcb2a2"),
+            ("openspec/changes/admit-waiting-workflow-failure/artifacts/pending-openspec-provenance-2027-01-01.md",
+                "5802adfe620dff4d99c38e96d5fcd2e2931d711b70cda6ed0d5fd3defef6362f"),
         ];
     private const string EmptyCorePublicApiBaseline =
         "# orcacore-public-api-v1\nassembly OrcaCore.Core\n";
@@ -1613,6 +1615,15 @@ public sealed partial class OpenSpecCorpusGuards
     {
         var root = FixtureDefinitions.RepositoryRoot();
         OpenSpec24History.VerifyMigration();
+        OpenSpec24History.VerifyWaitingFailure();
+        var waitingFailure = ResolveChangeRecord(root, "admit-waiting-workflow-failure");
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(waitingFailure, "artifacts", "post-gate-amendment.json"))))
+            .Should().Be("f3e6e666c18022b9fcfdff1749aebfe6fa031229b669d222e6be15153e663649");
+        Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(waitingFailure, "artifacts", "contracts.md"))))
+            .Should().Be("b29b4f4e4c27d2d8682428f40def95545e85736ab331fd8a9979999cea442c33");
+        var waitingFailureTasks = File.ReadAllLines(Path.Combine(waitingFailure, "tasks.md"));
+        foreach (var task in new[] { "1.1", "1.2" })
+            waitingFailureTasks.Should().ContainSingle(line => line.StartsWith($"- [x] {task} ", StringComparison.Ordinal));
         OpenSpec24History.VerifyInternalLifecycle();
         var lifecycle = ResolveChangeRecord(root, "centralize-internal-lifecycle-transitions");
         Sha256(NormalizeLineEndings(File.ReadAllText(Path.Combine(lifecycle, "artifacts", "post-gate-amendment.json"))))
@@ -5360,7 +5371,8 @@ public sealed partial class OpenSpecCorpusGuards
                                    "optimize-postgresql-workflow-storage" or "optimize-sqlserver-workflow-storage" or
                                    "observe-durable-workflow-state" or "serialize-lease-confirmation-outcomes" or
                                    "validate-outbox-settlement-targets" or
-                                   "centralize-internal-lifecycle-transitions" ||
+                                   "centralize-internal-lifecycle-transitions" or
+                                   "admit-waiting-workflow-failure" ||
                                    IsTypedEventChange(requirement.Change)
                 ? ClassifyLiveAmendment(root, requirement)
                 : requirement.Change is DagObserverChange or DurableStateQueryChange

@@ -138,6 +138,16 @@ internal static class OpenSpec24History
         ReadAmendments("durable-terminal-guidance.json",
             "83c2d8ef61fb2ea0f03d8a31a7f40703eb7f7fb79ba0c9506ea33a7e54212687"));
 
+    private static readonly Lazy<Dictionary<string, Amendment>> WaitingFailure = new(() =>
+        ReadAmendments("waiting-failure-canonical.json",
+            "b896653fb10ce8cbd4b8874a979525486cb769bc95d271732d86a7514e1b6ae1"));
+
+    internal static void VerifyWaitingFailure()
+    {
+        foreach (var path in WaitingFailure.Value.Keys)
+            _ = BeforeOwnership(path, ReadLive(Path.Combine(Root, path)));
+    }
+
     private static readonly Lazy<Dictionary<string, Amendment>> InternalLifecycle = new(() =>
         ReadAmendments("internal-lifecycle-canonical.json",
             "4d166a2e40ed2ec832f72f6d575d2658a91239b9ccc38f74011425316b384918"));
@@ -234,7 +244,8 @@ internal static class OpenSpec24History
 
     internal static string BeforeTypedEvents(string path, string live)
     {
-        var reviewed = Revert(InternalLifecycle.Value, path, live);
+        var reviewed = Revert(WaitingFailure.Value, path, live);
+        reviewed = Revert(InternalLifecycle.Value, path, reviewed);
         reviewed = Revert(OutboxSettlement.Value, path, reviewed);
         reviewed = Revert(ExecutionResources.Value, path, reviewed);
         reviewed = Revert(LeaseConfirmation.Value, path, reviewed);
@@ -258,6 +269,7 @@ internal static class OpenSpec24History
         Revert(Amendments.Value, path, BeforeTypedEvents(path, live));
 
     private static bool IsAmended(string path) =>
+        WaitingFailure.Value.ContainsKey(path) ||
         InternalLifecycle.Value.ContainsKey(path) ||
         OutboxSettlement.Value.ContainsKey(path) ||
         ExecutionResources.Value.ContainsKey(path) ||

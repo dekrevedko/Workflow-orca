@@ -338,3 +338,11 @@ Document 15 retains its existing reconciliation diagnostics. No new telemetry di
 |---|---|---|---|
 | state-driven-runtime | CR-082 in 04 | CR-030 through CR-032 and CR-040 through CR-044 | AC-711, [tasks 2.1 through 4.2](../openspec/changes/centralize-internal-lifecycle-transitions/tasks.md) |
 | quality-and-verification | AC-711 in 12 | CR-082, DU-089, MG-086, PR-012, PR-084 and PR-092 | [Tasks 1.3 and 5.1 through 5.2](../openspec/changes/centralize-internal-lifecycle-transitions/tasks.md) |
+
+## Failure of a waiting workflow
+
+[Amendment record](../openspec/changes/admit-waiting-workflow-failure/artifacts/post-gate-amendment.json) and [contracts](../openspec/changes/admit-waiting-workflow-failure/artifacts/contracts.md) add one declared transition. Runtime source is pending.
+
+| Capability | Owner | Existing boundaries | Evidence |
+|---|---|---|---|
+| state-driven-runtime | CR-083 in 04 | CR-014, CR-014a, CR-030, CR-031 and CR-082 | AC-713, [tasks 2.1 through 3.2](../openspec/changes/admit-waiting-workflow-failure/tasks.md) |
