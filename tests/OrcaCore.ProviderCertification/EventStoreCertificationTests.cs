@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using System.Text;
 using System.Text.Json;
 using OrcaCore.Abstractions.Durable;
+using OrcaCore.Abstractions.Errors;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
 using OrcaCore.Core.Building;
@@ -36,6 +37,7 @@ public abstract partial class EventStoreCertificationTests
             definition.DefinitionId, definition.DefinitionVersion, "input", TestContext.Current.CancellationToken);
         var checkpoint = await fixture.EventStore.LoadCheckpointAsync(failed.InstanceId, TestContext.Current.CancellationToken);
         checkpoint.HasValue.Should().BeTrue();
+        checkpoint.Value.ErrorSummary.Should().Be("WF-STEP-UNHANDLED: durable business witness");
         using var document = JsonDocument.Parse(checkpoint.Value.Payload);
         var root = document.RootElement;
         var fibers = root.GetProperty("fibers");
@@ -43,6 +45,58 @@ public abstract partial class EventStoreCertificationTests
         failure.Should().Contain("durable business witness").And.NotContain("requires a host service provider");
         // Compare the stored JSON slice, without projecting through the new reader or dropping a field.
         Encoding.UTF8.GetBytes(failure).Should().Equal(Encoding.UTF8.GetBytes("""{"code":"WF-LEGACY-LIFECYCLE","message":"InvalidOperationException: durable business witness","authoredLocation":"workflow:$/n:00000001","occurrenceKind":"root","branchId":null,"itemIndex":null,"causes":[]}"""));
+    }
+
+    [Fact]
+    [Trait("Requirement", "CR-014")]
+    public async Task ThrowingBranchState_CommitsTheAuthoredFailureAtItsParallel()
+    {
+        var fixture = CreateFixture();
+        var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<int>(value => value)
+            .Parallel<int>(branches => branches
+                .Branch<int>(AuthoredBranchId.Create("sound"), state => state.Value, branch => branch.Return(state => state.Value))
+                .Branch<int>(AuthoredBranchId.Create("broken"), _ => throw new InvalidOperationException("boom"),
+                    branch => branch.Return(state => state.Value)))
+            .WhenAll((state, _) => state.Value).End().Build();
+
+        var (summary, failure) = await FailAsync<int, int>(fixture, definition, 1);
+
+        summary.Should().Be("WF-STEP-UNHANDLED: boom");
+        failure.Should().Be("""{"code":"WF-STEP-UNHANDLED","message":"boom","authoredLocation":"workflow:$/n:00000001","occurrenceKind":"root","branchId":null,"itemIndex":null,"causes":[]}""");
+    }
+
+    [Theory]
+    [InlineData("return")]
+    [InlineData("throw")]
+    [Trait("Requirement", "CR-014")]
+    public async Task RootLifecycleError_KeepsItsOwnCodeAndWholeMessage(string mode)
+    {
+        var (summary, failure) = await FailAsync<string, GoldenFailureState>(CreateFixture(), Workflow
+            .Durable<GoldenFailureState>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(value => new GoldenFailureState(value)).Then<GoldenFailureStep>().End().Build(), mode);
+
+        summary.Should().Be("WF-LEGACY-LIFECYCLE: Order: bad");
+        failure.Should().Be("""{"code":"WF-LEGACY-LIFECYCLE","message":"Order: bad","authoredLocation":"workflow:$/n:00000001","occurrenceKind":"root","branchId":null,"itemIndex":null,"causes":[]}""");
+    }
+
+    private static async Task<(string? Summary, string Failure)> FailAsync<TInput, TState>(
+        IProviderCertificationFixture fixture, DurableWorkflowDefinition<TInput> definition, TInput input)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var runtime = new DurableWorkflowRuntime(new DurableCommandProcessor(fixture.EventStore),
+            new DurableDefinitionRegistry(new GoldenFailureServices()), TimeProvider.System, projectionStore: fixture.ProjectionStore);
+        runtime.RegisterDefinition(definition);
+        var started = await runtime.StartOrGetAsync<TInput, TState>("failure-" + Guid.NewGuid().ToString("N"),
+            definition.DefinitionId, definition.DefinitionVersion, input, token);
+        var checkpoint = (await fixture.EventStore.LoadCheckpointAsync(started.InstanceId, token)).Value;
+        checkpoint.Status.Should().Be(WorkflowStatus.Failed);
+        var history = await fixture.EventStore.LoadTailAsync(new WorkflowStreamId(started.InstanceId), StreamVersion.Empty, token);
+        history.OfType<WorkflowStepFailedEvent>().Should().ContainSingle().Which.ErrorSummary.Should().Be(checkpoint.ErrorSummary);
+        using var document = JsonDocument.Parse(checkpoint.Payload);
+        var root = document.RootElement.GetProperty("fibers").EnumerateArray().Single(fiber =>
+            fiber.GetProperty("fiberId").GetString() == document.RootElement.GetProperty("rootFiberId").GetString());
+        return (checkpoint.ErrorSummary, root.GetProperty("failure").GetRawText());
     }
 
     private sealed record GoldenFailureState(string Value);
@@ -53,7 +107,12 @@ public abstract partial class EventStoreCertificationTests
     private sealed class GoldenFailureStep : IStep<GoldenFailureState>
     {
         public ValueTask<StepResult> ExecuteAsync(StepContext<GoldenFailureState> context, CancellationToken cancellationToken) =>
-            throw new InvalidOperationException("durable business witness");
+            context.State.Value switch
+            {
+                "return" => ValueTask.FromResult<StepResult>(new StepResult.Failed(new WorkflowLifecycleException("Order: bad"))),
+                "throw" => throw new WorkflowLifecycleException("Order: bad"),
+                _ => throw new InvalidOperationException("durable business witness")
+            };
     }
 
     [Fact]
