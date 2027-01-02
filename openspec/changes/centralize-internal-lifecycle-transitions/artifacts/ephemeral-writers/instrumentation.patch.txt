@@ -1,0 +1,99 @@
+diff --git a/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Steps.cs b/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Steps.cs
+index e0371621..81a5a782 100644
+--- a/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Steps.cs
++++ b/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.Steps.cs
+@@ -33,0 +34 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>
++        StatusProbe.Add($"enterWait|steps|{instance.Status}|-|-|-");
+diff --git a/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.cs b/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.cs
+index e9c449fb..0191d7cc 100644
+--- a/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.cs
++++ b/src/OrcaCore.Engine.Ephemeral/Execution/InMemoryExecutionStateAdapter.cs
+@@ -86,0 +87 @@ internal sealed partial class InMemoryExecutionStateAdapter<TState>(
++        instance.DeriveProbe = () => activeExecution is null ? "none" : ExecutionStatusDeriver.Derive(WorkflowExecutionMode.Ephemeral, activeExecution).Status?.ToString() ?? "invalid";
+diff --git a/src/OrcaCore.Engine.Ephemeral/Execution/SuspensionScheduler.cs b/src/OrcaCore.Engine.Ephemeral/Execution/SuspensionScheduler.cs
+index 52dd7c21..5600451d 100644
+--- a/src/OrcaCore.Engine.Ephemeral/Execution/SuspensionScheduler.cs
++++ b/src/OrcaCore.Engine.Ephemeral/Execution/SuspensionScheduler.cs
+@@ -18,0 +19 @@ internal sealed class SuspensionScheduler<TState>(
++        StatusProbe.Add($"enterWait|delay|{instance.Status}|-|-|-");
+diff --git a/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs b/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs
+index cb2fd589..7adcc9ac 100644
+--- a/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs
++++ b/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowInstance.cs
+@@ -80 +80 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        Status = global::OrcaCore.WorkflowInstanceStatus.Running;
++        SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Running, 80);
+@@ -112 +112 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        Status = status;
++        SetStatusProbe(status, 112);
+@@ -117,0 +118,8 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
++    internal Func<string>? DeriveProbe { get; set; }
++    private string Derived() { try { return DeriveProbe?.Invoke() ?? "none"; } catch (Exception) { return "error"; } }
++    private void SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus to, int line)
++    {
++        StatusProbe.Add($"write|{line}|{(line == 80 ? "new" : Status.ToString())}|{to}|derived={(line == 80 ? "none" : Derived())}|cancelFlag={cancellationRequested}");
++        Status = to;
++    }
++
+@@ -226 +234 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++        SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 226);
+@@ -348 +356 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++        SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 348);
+@@ -371 +379 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Running;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Running, 371);
+@@ -391 +399 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        Status = global::OrcaCore.WorkflowInstanceStatus.Running;
++        SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Running, 391);
+@@ -407 +415 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 407);
+@@ -415 +423 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 415);
+@@ -446 +454 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        Status = global::OrcaCore.WorkflowInstanceStatus.Running;
++        SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Running, 446);
+@@ -481 +489 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 481);
+@@ -494 +502 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 494);
+@@ -512 +520 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        Status = global::OrcaCore.WorkflowInstanceStatus.Running;
++        SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Running, 512);
+@@ -540 +548 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 540);
+@@ -553 +561 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Waiting;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Waiting, 553);
+@@ -655,0 +664 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
++            StatusProbe.Add($"stepStart|-|{Status}|-|derived={Derived()}|cancelFlag={cancellationRequested}");
+@@ -696 +705 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Completed;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Completed, 696);
+@@ -749 +758 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = global::OrcaCore.WorkflowInstanceStatus.Failed;
++            SetStatusProbe(global::OrcaCore.WorkflowInstanceStatus.Failed, 749);
+@@ -836,0 +846 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
++            StatusProbe.Add($"snapshot|-|{Status}|-|derived={Derived()}|cancelFlag={cancellationRequested}");
+@@ -969 +979 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            var result = LifecycleMachine.Fire(Status, trigger);
++            var result = StatusProbe.Fire(Status, trigger, "WorkflowInstance:969", Derived());
+@@ -975 +985 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-            Status = result.Value;
++            SetStatusProbe(result.Value, 975);
+@@ -1011 +1021 @@ internal sealed class WorkflowInstance<TState> : IWorkflowInstance
+-        var result = LifecycleMachine.Fire(Status, trigger);
++        var result = StatusProbe.Fire(Status, trigger, "WorkflowInstance:1011", Derived());
+diff --git a/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowLifecycleTransition.cs b/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowLifecycleTransition.cs
+index 49a713ab..c6af46c6 100644
+--- a/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowLifecycleTransition.cs
++++ b/src/OrcaCore.Engine.Ephemeral/Execution/WorkflowLifecycleTransition.cs
+@@ -11 +11 @@ internal static class WorkflowLifecycleTransition
+-        var result = LifecycleMachine.Fire(instance.Status, trigger);
++        var result = StatusProbe.Fire(instance.Status, trigger, "adapter", "-");

@@ -1,0 +1,139 @@
+using System.Collections.Concurrent;
+using OrcaCore.Abstractions.Primitives;
+using OrcaCore.Core.Lifecycle;
+namespace OrcaCore.Engine.Ephemeral.Execution;
+internal static class StatusProbe
+{
+    private static readonly ConcurrentDictionary<string, int> Counts = new();
+    static StatusProbe() => AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+    {
+        var path = Environment.GetEnvironmentVariable("STATUS_PROBE");
+        if (path is not null) File.WriteAllLines(path, Counts.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => x.Key + "|" + x.Value));
+    };
+    internal static void Add(string key)
+    {
+        Counts.AddOrUpdate(key, 1, (_, n) => n + 1);
+        if (key.Contains("|Waiting|Failed|") || key.Contains("|Waiting|-|derived=Running") || key.Contains("|Waiting|-|derived=invalid"))
+        {
+            var frames = new System.Diagnostics.StackTrace().GetFrames().Select(f => f.GetMethod())
+                .Where(m => m?.DeclaringType?.FullName?.Contains("Engine.Ephemeral") == true && !m.DeclaringType.FullName.Contains("Tests") && !m.DeclaringType.Name.Contains("StatusProbe"))
+                .Select(m => System.Text.RegularExpressions.Regex.Match(m!.DeclaringType!.Name, "<(.+?)>") is { Success: true } x && m.Name == "MoveNext" ? x.Groups[1].Value : m!.Name)
+                .Where(n => !n.StartsWith("SetStatusProbe") && !n.Contains("ExecuteAsync") && n != "ProcessAsync").Take(6);
+            Counts.AddOrUpdate("stack|" + key + "|" + string.Join("<", frames), 1, (_, n) => n + 1);
+        }
+    }
+    internal static Result<global::OrcaCore.WorkflowInstanceStatus> Fire(global::OrcaCore.WorkflowInstanceStatus from, LifecycleTrigger trigger, string site, string derived)
+    {
+        var result = LifecycleMachine.Fire(from, trigger);
+        Add($"fire|{site}|{from}|{trigger}|derived={derived}|{(result.IsSuccess ? "ok" : "REFUSED")}");
+        return result;
+    }
+}
+
+// ---- StatusWriterProbes.cs
+using OrcaCore.Engine.Ephemeral.Execution;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace OrcaCore.Engine.Ephemeral.Tests.Execution;
+
+public sealed class StatusWriterProbes(ITestOutputHelper output)
+{
+    public sealed record S(int N);
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private static Func<int, Task<StepResult>> act = null!;
+    private static int count;
+
+    public sealed class Act : IStep<S>
+    {
+        public async ValueTask<StepResult> ExecuteAsync(StepContext<S> context, CancellationToken cancellationToken) =>
+            await act(Interlocked.Increment(ref count));
+    }
+
+    private async Task Run(string name, Func<int, Task<StepResult>> body, Func<WorkflowInstanceHandle<int>, Task>? during = null)
+    {
+        act = body; count = 0;
+        var definition = Workflow.Ephemeral<S>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new S(0)).Then<Act>().WithRetry(2, TimeSpan.FromMilliseconds(40)).End(_ => 1).Build();
+        await using var services = new ServiceCollection().AddTransient<Act>().BuildServiceProvider();
+        using var engine = new EphemeralWorkflowEngine(TimeProvider.System, new EphemeralWorkflowEngineOptions(), new InMemoryInstanceRegistry(), new InstanceExecutionLane(), services);
+        using var registry = new EphemeralWorkflowDefinitionRegistry(engine);
+        var handle = (await registry.Register(definition).GetHandleOrThrow()
+            .StartOrGetAsync("x", StartIdempotencyKey.Create(Guid.NewGuid().ToString()), Token)).GetHandleOrThrow();
+        if (during is not null) await during(handle);
+        for (var i = 0; i < 100; i++)
+        {
+            var now = await handle.GetSnapshotAsync(Token);
+            if (now.Status is not (WorkflowInstanceStatus.Running or WorkflowInstanceStatus.Waiting) || now.ActiveWaits.Count > 0)
+            { output.WriteLine($"{name}: ended {now.Status}, waits {now.ActiveWaits.Count}, attempts {count}"); return; }
+            await Task.Yield(); Thread.Sleep(20);
+        }
+        Assert.Fail(name + " never settled");
+    }
+
+    private static StepResult Fail() => new StepResult.Failed(new InvalidOperationLike("transient"));
+    private sealed class InvalidOperationLike(string m) : OrcaCoreException("PROBE", m);
+
+    [Fact]
+    public Task P1() => Run("P1 delayed retry fails again", _ => Task.FromResult(Fail()));
+
+    [Fact]
+    public Task P2() => Run("P2 delayed retry returns a wait", n => Task.FromResult(n == 1 ? Fail()
+        : new StepResult.WaitForEvent(WorkflowEventContract.Create(EventName.Create("Go"), EventContractVersion.Initial), CorrelationId.Create("k"))));
+
+    [Fact]
+    public async Task P3()
+    {
+        var entered = new TaskCompletionSource(); var release = new TaskCompletionSource();
+        await Run("P3 delayed retry succeeds", async n => { if (n == 1) return Fail(); entered.SetResult(); await release.Task.WaitAsync(TimeSpan.FromSeconds(10)); return new StepResult.Completed(); },
+            async handle =>
+            {
+                await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), Token);
+                output.WriteLine($"P3: public status while the retried step body runs: {(await handle.GetSnapshotAsync(Token)).Status}");
+                release.SetResult();
+            });
+    }
+}
+
+// ---- RollbackProbe.cs
+using Microsoft.Extensions.Time.Testing;
+using OrcaCore.Engine.Ephemeral.Execution;
+using Xunit;
+
+namespace OrcaCore.Engine.Ephemeral.Tests.Execution;
+
+public sealed class RollbackProbe(ITestOutputHelper output)
+{
+    public sealed record S(int N);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Terminal_then_publication_fault(bool fault)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new FakeTimeProvider();
+        using var entered = new ManualResetEventSlim(); using var release = new ManualResetEventSlim();
+        var definition = Workflow.Ephemeral<S>(DefinitionId.New(), DefinitionVersion.Initial)
+            .Init<string>(_ => new S(0)).CompleteWithin(TimeSpan.FromMinutes(5)).Delay(TimeSpan.FromMinutes(1))
+            .End(_ => { entered.Set(); release.Wait(TimeSpan.FromSeconds(10)); return 1; }).Build();
+        using var engine = new EphemeralWorkflowEngine(clock, new EphemeralWorkflowEngineOptions());
+        using var registry = new EphemeralWorkflowDefinitionRegistry(engine);
+        var handle = (await registry.Register(definition).GetHandleOrThrow()
+            .StartOrGetAsync("x", StartIdempotencyKey.Create(Guid.NewGuid().ToString()), token)).GetHandleOrThrow();
+        Assert.True(engine.TryGetFacadeInstance(handle.InstanceId, out var raw));
+        var instance = (WorkflowInstance<S>)raw!;
+        var thrown = 0;
+        engine.InstanceCommitted += _ =>
+        {
+            if (fault && instance.Status == WorkflowInstanceStatus.TimedOut && Interlocked.Exchange(ref thrown, 1) == 0) throw new InvalidOperationException("publication fault");
+        };
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(10), token));
+        clock.Advance(TimeSpan.FromMinutes(4));
+        for (var i = 0; i < 150 && !(instance.Lifetime.IsTerminal && (!fault || thrown == 1)); i++) Thread.Sleep(10);
+        Thread.Sleep(300);
+        output.WriteLine($"R fault={fault}: thrown={thrown}, lifetime terminal={instance.Lifetime.IsTerminal}, raw status={instance.Status}, public={(await handle.GetSnapshotAsync(token)).Status}");
+        release.Set();
+    }
+}
