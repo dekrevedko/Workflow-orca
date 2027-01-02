@@ -16,23 +16,40 @@ namespace OrcaCore.ProviderCertification;
 
 public static partial class ResourceSettlementCertification
 {
-    private static Task StartOwnerAsync(Fixture f, Actor actor, bool toCompletion = false)
+    private static Task StartOwnerAsync(Fixture f, Actor actor, bool toCompletion = false, Task? until = null)
     {
-        Task run = actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-A", f.OwnerDefinition.DefinitionId, f.OwnerDefinition.DefinitionVersion, "owner", f.Ct);
-        if (toCompletion) run = CompleteOwnerAsync(f, actor, run);
+        var key = f.Partition.Value + "-A";
+        Task run = toCompletion || until is not null
+            ? StartAndCompleteAsync(f, actor, key, f.OwnerDefinition, "owner", until)
+            : actor.Runtime.StartOrGetAsync<string, State>(key, f.OwnerDefinition.DefinitionId, f.OwnerDefinition.DefinitionVersion, "owner", f.Ct);
         f.Tasks.Add(run); return run;
     }
 
-    private static async Task CompleteOwnerAsync(Fixture f, Actor actor, Task visit)
+    private static async Task<InstanceId> StartAndCompleteAsync(Fixture f, Actor actor, string key,
+        DurableWorkflowDefinition<string> definition, string input, Task? until = null)
     {
-        // A slow physical return can consume the visit before the next retry
-        // enters. Monitor the whole sequence of evidenced visits at each barrier.
-        await visit;
-        if ((await f.CheckpointAsync()).Status == WorkflowInstanceStatus.Completed) return;
-        var result = await ProtectedLeaseVisits.DriveAsync(actor.Runtime, f.Owner, f.OutboxStore,
-            () => actor.Cuts.Last().Batch, f.Ct, afterYield: true);
-        Assert.Equal(DurableSegmentOutcome.Terminal, result.Outcome);
-        Assert.Equal(WorkflowInstanceStatus.Completed, (await f.CheckpointAsync()).Status);
+        var instance = (await ProtectedLeaseVisits.StartAsync(actor.Processor, actor.Runtime, key,
+            definition.DefinitionId, definition.DefinitionVersion, input, f.Clock.Now, f.Ct)).InstanceId!;
+        await CompleteAsync(f, actor, instance, actor.Runtime.DriveAsync(instance, f.Ct), until);
+        return instance;
+    }
+
+    private static async Task CompleteAsync(Fixture f, Actor actor, InstanceId instance, Task<DurableSegmentResult> visit, Task? until = null)
+    {
+        // A slow physical return or a stalled host can consume the visit before the next
+        // step enters. Monitor the whole sequence of evidenced visits at each barrier.
+        // A caller that hands the workflow to another host stops at its own barrier.
+        var first = await visit;
+        if (until?.IsCompleted == true || await StatusAsync() == WorkflowInstanceStatus.Completed) return;
+        var result = await ProtectedLeaseVisits.DriveAsync(actor.Runtime, instance, f.OutboxStore,
+            () => actor.Cuts.Last(cut => cut.Batch.StreamId.InstanceId.Equals(instance)).Batch, f.Ct,
+            until: () => until?.IsCompleted == true, prior: first);
+        if (until?.IsCompleted == true) return;
+        Assert.True(result.Outcome == DurableSegmentOutcome.Terminal, $"Unfinished visit: {result}");
+        Assert.Equal(WorkflowInstanceStatus.Completed, await StatusAsync());
+
+        async Task<WorkflowInstanceStatus?> StatusAsync() =>
+            await f.EventStore.LoadCheckpointAsync(instance, f.Ct) is { HasValue: true } saved ? saved.Value.Status : null;
     }
 
     private static async Task AwaitSignalAsync(Fixture f, Task signal, Task running, string oracle)

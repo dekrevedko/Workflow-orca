@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 827,
-    "physicalDeclarations": 2842,
-    "activeFiles": 663,
-    "activeDeclarations": 2113,
+    "physicalFiles": 828,
+    "physicalDeclarations": 2845,
+    "activeFiles": 664,
+    "activeDeclarations": 2116,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -3858,6 +3858,12 @@
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
       "declarations": 0
+    },
+    {
+      "source": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisitTests.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",

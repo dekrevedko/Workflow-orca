@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
@@ -18,22 +19,37 @@ public static class ResourceConfirmationLiveCertification
 public static partial class ResourceSettlementCertification
 {
     internal static async Task RunLiveConfirmationAsync(Func<IServiceCollection> services, Type? providerType,
-        bool withDeadline = false, bool advanceParent = false)
+        bool withDeadline = false, bool advanceParent = false, bool oneCommandVisits = false, bool refuseEntry = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
         await using var f = new Fixture(services, deadline.Token, Case.FailedOutcomeQuarantinesBeforeMerge, TimeSpan.FromHours(2), withDeadline: withDeadline);
         await f.InitializeAsync(providerType);
-        var actor = f.Actor(); var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (oneCommandVisits) f.Budget = new(1, TimeSpan.FromSeconds(30));
+        var actor = f.Actor(); f.Budget = null; var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); f.Finally.Add(() => resume.TrySetResult());
+        IDisposable? busy = null; f.Finally.Add(() => busy?.Dispose());
+        // Refuse the entry that follows the committed admission once, then allow it. A stalled
+        // segment reports the same outcome, so free the step only after one that ended in time.
+        var limit = DurableDriverBudget.Default.ForSharedTurn().MaxSegmentDuration;
+        actor.Segment = segment =>
+        {
+            if (busy is null || segment.Outcome != nameof(DurableSegmentOutcome.BudgetExhausted) || segment.Duration >= limit) return;
+            busy.Dispose(); busy = null;
+        };
         actor.After = async (cut, ct) =>
         {
+            if (refuseEntry && cut.Batch.Checkpoint?.LastStepPath?.EndsWith(":attempt-admission", StringComparison.Ordinal) == true)
+            {
+                refuseEntry = false;
+                busy = Assert.IsAssignableFrom<IDisposable>(actor.Processor.TryEnterStep(cut.Batch.StreamId.InstanceId, ct));
+            }
             if (f.Lease is null || cut.Batch.Checkpoint is not { } cp) return;
             var envelope = DurableExecutionEnvelopeV2.Deserialize(cp.Payload);
             if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult())
                 await resume.Task.WaitAsync(ct);
         };
-        var running = StartOwnerAsync(f, actor, toCompletion: advanceParent);
+        var running = StartOwnerAsync(f, actor, toCompletion: advanceParent, until: advanceParent ? null : failed.Task);
         try
         {
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R06.LiveChildPhysicalEntry");
