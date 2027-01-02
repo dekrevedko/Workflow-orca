@@ -268,7 +268,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Flanks.cs",
-      "sha256": "aff54e641485a701c2f58ee097dd699c835b3d42a4296b7976e22d00da97650d"
+      "sha256": "d64f6c8945a503bfb33f022274ea9bd82875558b39426c93e98d8c516ac8bff9"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Schedules.cs",

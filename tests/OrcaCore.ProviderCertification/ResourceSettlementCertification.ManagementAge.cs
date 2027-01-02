@@ -47,7 +47,7 @@ public static partial class ResourceSettlementCertification
             if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult(cut))
                 await resume.Task.WaitAsync(ct);
         };
-        var running = StartOwnerAsync(f, actor);
+        var running = StartOwnerAsync(f, actor, until: failed.Task);
         try
         {
             await AwaitSignalAsync(f, Task.WhenAll(f.FirstEntered.Task, f.TaskRegistered.Task), running, "R07.AgePhysicalChildEntered:");
@@ -142,7 +142,8 @@ public static partial class ResourceSettlementCertification
             var elapsed = TimeSpan.FromMinutes(5); f.Clock.Advance(elapsed);
             await using var freshRoot = ManagementRoot(f, () => services().AddTransient(_ => new Body(f)).AddTransient(_ => new AfterMerge(f)), events);
             var fresh = freshRoot.GetRequiredService<DurableWorkflowRuntime>(); fresh.RegisterDefinition(f.OwnerDefinition);
-            _ = await fresh.DriveAsync(f.Owner, f.Ct);
+            var takeover = await ProtectedLeaseVisits.DriveAsync(fresh, f.Owner, f.EventStore, f.Ct);
+            Assert.True(takeover.Outcome == DurableSegmentOutcome.Terminal, $"Unfinished visit: {takeover}");
             Assert.Equal(WorkflowInstanceStatus.Completed, (await f.CheckpointAsync()).Status);
             Assert.Equal(1, f.MergeCalls); Assert.Equal(1, f.AfterMergeCalls); Assert.Equal(1, f.OwnerCalls); Assert.Equal(0, f.LiveCalls);
             var after = await f.CheckpointAsync(); Assert.True(after.StreamVersion.Value > checkpoint.StreamVersion.Value);
