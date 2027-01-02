@@ -34,8 +34,8 @@ public static partial class DurableResourceGrantRaceCertification
             .AcquireResources(ResourceLeaseRequest.Create(ResourceLeaseRequirement.Require(ResourcePoolName.Create("slot"))),
                 scope => scope.Then<NoOpStep>())
             .End().Build();
-        var starts = new ProtectedLeaseVisits.StartOutcomes();
-        var firstRuntime = CreateRuntime(first, a, starts);
+        var firstProcessor = CreateProcessor(first, a);
+        var firstRuntime = new DurableWorkflowRuntime(firstProcessor, new DurableDefinitionRegistry(first), TimeProvider.System);
         var secondRuntime = CreateRuntime(second, b);
         firstRuntime.RegisterDefinition(definition);
         secondRuntime.RegisterDefinition(definition);
@@ -118,10 +118,8 @@ public static partial class DurableResourceGrantRaceCertification
         // A stalled host can end that visit first, leaving the workflow runnable.
         async Task DriveFirstAsync()
         {
-            var id = (await firstRuntime.StartOrGetAsync<int, int>($"start-{partition}", definition.DefinitionId,
-                definition.DefinitionVersion, 0, token)).InstanceId;
-            if ((await events.LoadCheckpointAsync(id, token)).Value.Status == WorkflowInstanceStatus.Completed) return;
-            starts.AssertResumable(definition.DefinitionId);
+            var id = (await ProtectedLeaseVisits.StartAsync(firstProcessor, firstRuntime, $"start-{partition}",
+                definition.DefinitionId, definition.DefinitionVersion, 0, DateTimeOffset.UtcNow, token)).InstanceId!;
             Assert.Equal(DurableSegmentOutcome.Terminal,
                 (await ProtectedLeaseVisits.DriveAsync(firstRuntime, id, events, token)).Outcome);
         }
@@ -163,10 +161,11 @@ public static partial class DurableResourceGrantRaceCertification
 
     private static DurableWorkflowRuntime CreateRuntime(ServiceProvider host, IDurableResourceLeaseCertificationGate gate, IDurableDriverObserver? observer = null, IWorkflowEventStore? events = null)
     {
-        var processor = new DurableCommandProcessor(events ?? host.GetRequiredService<IWorkflowEventStore>(),
-            host.GetRequiredService<IResourcePoolStore>()) { LeaseCertificationGate = gate };
-        return new DurableWorkflowRuntime(processor, new DurableDefinitionRegistry(host), TimeProvider.System, driverObserver: observer);
+        return new DurableWorkflowRuntime(CreateProcessor(host, gate, events), new DurableDefinitionRegistry(host), TimeProvider.System, driverObserver: observer);
     }
+
+    private static DurableCommandProcessor CreateProcessor(ServiceProvider host, IDurableResourceLeaseCertificationGate gate, IWorkflowEventStore? events = null) =>
+        new(events ?? host.GetRequiredService<IWorkflowEventStore>(), host.GetRequiredService<IResourcePoolStore>()) { LeaseCertificationGate = gate };
 
     private sealed class NoOpStep : IStep<int>
     {

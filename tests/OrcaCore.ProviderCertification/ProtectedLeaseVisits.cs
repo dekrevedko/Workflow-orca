@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Ids;
 using OrcaCore.Abstractions.Providers;
@@ -14,12 +13,15 @@ internal static class ProtectedLeaseVisits
 {
     internal static async Task<DurableSegmentResult> DriveAsync(
         DurableWorkflowRuntime runtime, InstanceId instance, IWorkflowOutboxStore outbox,
-        Func<ProviderCommitBatch?> lastCommit, CancellationToken token, bool afterYield = false, Func<bool>? until = null)
+        Func<ProviderCommitBatch?> lastCommit, CancellationToken token, bool afterYield = false, Func<bool>? until = null,
+        DurableSegmentResult? prior = null)
     {
+        // The caller made the first visit. Resume only what that visit allows.
+        if (prior is not null && (!CanResume(prior) || until?.Invoke() == true)) return prior;
         HashSet<OutboxRecordId> seen = [];
         for (var turn = 0; turn < 16; turn++)
         {
-            if (afterYield || turn > 0)
+            if (afterYield || prior is not null || turn > 0)
             {
                 var batch = lastCommit();
                 Assert.NotNull(batch);
@@ -44,42 +46,38 @@ internal static class ProtectedLeaseVisits
     {
         for (var turn = 0; turn < 16; turn++)
         {
-            var before = (await events.LoadCheckpointAsync(instance, token)).Value.StreamVersion;
+            var before = await VersionAsync();
             var result = await runtime.DriveAsync(instance, token);
             if (!CanResume(result) || until?.Invoke() == true) return result;
-            var after = (await events.LoadCheckpointAsync(instance, token)).Value.StreamVersion;
-            Assert.True(after.Value > before.Value, "A fresh visit must make progress before another yield.");
+            Assert.True((await VersionAsync()).Value > before.Value, "A fresh visit must make progress before another yield.");
         }
 
         throw new InvalidOperationException("Protected lease fixture exceeded its visit bound.");
+
+        // A new start has no checkpoint yet.
+        async Task<StreamVersion> VersionAsync() => (await new DurableAggregateLoader(events).LoadAsync(instance, token)).StreamVersion;
+    }
+
+    // Commits a start without its visit. The caller then drives the first visit itself and
+    // gets its result, which the runtime's StartOrGet does not return. DriveAsync is the
+    // same visit that StartOrGet makes after this commit.
+    internal static async Task<StartOrGetResult> StartAsync<TInput>(DurableCommandProcessor processor,
+        DurableWorkflowRuntime runtime, string key, DefinitionId definition, DefinitionVersion version, TInput input,
+        DateTimeOffset now, CancellationToken token)
+    {
+        var captured = DurableStartInput.Capture(input);
+        var start = await new DurableStartService(processor).StartOrGetAsync(new StartOrGetRequest(key, definition, version,
+            runtime.Definitions.ResolveBinding(definition, version)!.Fingerprint, captured.Fingerprint.Value, captured.Payload, now), token);
+        Assert.True(start.Created);
+        return start;
     }
 
     // A follow-up segment has one second (DR-083). After a host stall it can run out before
-    // its first command, although an earlier segment of the same visit committed. Such a
-    // result has no message. A refused entry (live owner, busy step) has one and is final here.
+    // its first command, although an earlier segment of the same visit committed. Only the
+    // time and command limits return BudgetExhausted without a message. Every refusal (live
+    // owner, busy step, early retry, incompatible worker) has one and is final here, even
+    // when the segment had already committed.
     private static bool CanResume(DurableSegmentResult result) =>
         result.Outcome is DurableSegmentOutcome.Yielded or DurableSegmentOutcome.PolicyBoundary ||
-        result is { Outcome: DurableSegmentOutcome.BudgetExhausted, CommittedProgress: true } or
-            { Outcome: DurableSegmentOutcome.BudgetExhausted, Message: null };
-
-    // StartOrGet drives a visit but does not return its outcome.
-    internal sealed class StartOutcomes : IDurableDriverObserver
-    {
-        private readonly ConcurrentDictionary<DefinitionId, string> last = new();
-
-        internal void AssertResumable(DefinitionId definition) => Assert.Contains(last.GetValueOrDefault(definition), new[]
-        {
-            nameof(DurableSegmentOutcome.Yielded), nameof(DurableSegmentOutcome.PolicyBoundary),
-            nameof(DurableSegmentOutcome.BudgetExhausted)
-        });
-
-        public ValueTask OnSegmentCompletedAsync(DurableDriverSegmentObservation observation, CancellationToken cancellationToken)
-        {
-            last[observation.DefinitionId] = observation.Outcome;
-            return ValueTask.CompletedTask;
-        }
-
-        public ValueTask OnContinuationStartedAsync(DurableContinuationObservation observation,
-            CancellationToken cancellationToken) => ValueTask.CompletedTask;
-    }
+        result is { Outcome: DurableSegmentOutcome.BudgetExhausted, Message: null };
 }

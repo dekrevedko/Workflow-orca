@@ -28,7 +28,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/DurableResourceGrantRaceCertification.cs",
-      "sha256": "fb0fdbc4e07540d6a6502041b0d3b2bbd6cbb3793fb707c10e0d7a3fbf0ca39f"
+      "sha256": "cfbfd2d2501836ff3b3c602f5f284a54ed56cf5f8e14769a3e32680a3711fc21"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/InMemoryResourceQueueResizeTests.cs",
@@ -60,7 +60,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",
-      "sha256": "3532945caabb0db23e5d92cb99d7b033d87cdf155dcca83a989ef79a50104b5c"
+      "sha256": "20541e8cf4aaed4b7c96485fd571cb6c0322f5aca730d44c6cac7b007427d4b1"
     }
   ],
   "providers": [

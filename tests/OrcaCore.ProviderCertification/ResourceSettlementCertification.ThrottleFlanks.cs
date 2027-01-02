@@ -136,12 +136,11 @@ public static partial class ResourceSettlementCertification
                 "R05.ExpiredOrTerminalGrantedPermitReturned: a transferred permit must be disposed on every segment exit before a successor needs it");
             Assert.Equal(WorkflowInstanceStatus.Completed, (await f.CheckpointAsync()).Status);
         }
-        var successor = await actor.Runtime.StartOrGetAsync<string, State>(f.Partition.Value + "-throttle-successor", f.RivalDefinition.DefinitionId, f.RivalDefinition.DefinitionVersion, "successor", f.Ct);
-        await CompleteAsync(f, actor, successor.InstanceId, f.RivalDefinition.DefinitionId);
-        Assert.Equal(1, f.RivalCalls); Assert.Equal(WorkflowInstanceStatus.Completed, (await f.EventStore.LoadCheckpointAsync(successor.InstanceId, f.Ct)).Value.Status);
-        var entered = Assert.Single(f.Physical, row => row.Kind == "rival-entry"); Assert.Equal(successor.InstanceId.ToString(), entered.Instance);
+        var successor = await StartAndCompleteAsync(f, actor, f.Partition.Value + "-throttle-successor", f.RivalDefinition, "successor");
+        Assert.Equal(1, f.RivalCalls); Assert.Equal(WorkflowInstanceStatus.Completed, (await f.EventStore.LoadCheckpointAsync(successor, f.Ct)).Value.Status);
+        var entered = Assert.Single(f.Physical, row => row.Kind == "rival-entry"); Assert.Equal(successor.ToString(), entered.Instance);
         Assert.NotEqual(targetLease.ProtectionToken, entered.Token); Assert.NotEqual(targetFiber.LogicalOperationKey, entered.Operation);
-        Assert.Single(f.Physical, row => row.Kind == "rival-return" && row.Instance == successor.InstanceId.ToString());
+        Assert.Single(f.Physical, row => row.Kind == "rival-return" && row.Instance == successor.ToString());
         var targetToken = LeaseProtectionToken.Parse(targetLease.ProtectionToken!); var targetStop = StopConfirmationId.Create("observed-no-target-entry-" + f.Partition.Value);
         Assert.Equal(ProtectedWorkStopConfirmationStatus.Released, await f.Host.GetRequiredService<IDurableResourceLeaseRecovery>().ConfirmProtectedWorkStoppedAsync(targetToken, targetStop, f.Ct));
         Assert.Equal(targetTickets, (await f.Pools.GetReleaseEvidenceAsync(targetToken, f.Ct)).Value.ReleasedTickets.OrderBy(row => row.PoolName));

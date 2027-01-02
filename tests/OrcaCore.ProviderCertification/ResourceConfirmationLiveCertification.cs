@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using OrcaCore.Abstractions.Durable;
 using OrcaCore.Abstractions.Providers;
+using OrcaCore.Engine.Durable.Driver;
 using OrcaCore.Engine.Durable.Execution;
 using OrcaCore.Hosting.ResourceLeases;
 using OrcaCore.Runtime.Protocol.ResourceGovernance;
@@ -18,16 +19,30 @@ public static class ResourceConfirmationLiveCertification
 public static partial class ResourceSettlementCertification
 {
     internal static async Task RunLiveConfirmationAsync(Func<IServiceCollection> services, Type? providerType,
-        bool withDeadline = false, bool advanceParent = false)
+        bool withDeadline = false, bool advanceParent = false, bool oneCommandVisits = false, Action? refusedOnce = null)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
         await using var f = new Fixture(services, deadline.Token, Case.FailedOutcomeQuarantinesBeforeMerge, TimeSpan.FromHours(2), withDeadline: withDeadline);
         await f.InitializeAsync(providerType);
-        var actor = f.Actor(); var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (oneCommandVisits) f.Budget = new(1, TimeSpan.FromSeconds(30));
+        var actor = f.Actor(); f.Budget = null; var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); f.Finally.Add(() => resume.TrySetResult());
+        IDisposable? busy = null; f.Finally.Add(() => busy?.Dispose());
+        // One local refusal of the entry that follows the committed admission.
+        if (refusedOnce is not null) actor.Segment = outcome =>
+        {
+            if (busy is null || outcome != nameof(DurableSegmentOutcome.BudgetExhausted)) return;
+            busy.Dispose(); busy = null; refusedOnce();
+        };
+        var refuse = refusedOnce is not null;
         actor.After = async (cut, ct) =>
         {
+            if (refuse && cut.Batch.Checkpoint?.LastStepPath?.EndsWith(":attempt-admission", StringComparison.Ordinal) == true)
+            {
+                refuse = false;
+                busy = Assert.IsAssignableFrom<IDisposable>(actor.Processor.TryEnterStep(cut.Batch.StreamId.InstanceId, ct));
+            }
             if (f.Lease is null || cut.Batch.Checkpoint is not { } cp) return;
             var envelope = DurableExecutionEnvelopeV2.Deserialize(cp.Payload);
             if (envelope.Fibers.Any(row => row.FiberId == f.Lease.FiberId && row.Phase == DurableFiberPhase.Failed) && failed.TrySetResult())

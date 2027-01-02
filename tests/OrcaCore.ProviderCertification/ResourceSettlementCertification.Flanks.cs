@@ -41,7 +41,7 @@ public static partial class ResourceSettlementCertification
             Assert.Single((await f.HistoryAsync()).OfType<WorkflowTimerFiredEvent>());
             var next = f.Actor(first.CommandRuntime);
             // The shared command runtime still records successful appends on the original port.
-            running = CompleteOwnerAsync(f, first, next.Runtime.DriveAsync(f.Owner, f.Ct), visitor: next);
+            running = CompleteAsync(f, first, f.Owner, next.Runtime.DriveAsync(f.Owner, f.Ct));
             f.Tasks.Add(running);
         }
         await AwaitSignalAsync(f, f.SecondEntered.Task, running, "R05.CleanRetryReachesOrdinal2: a definite ordinary failure admits the successful next ordinal");

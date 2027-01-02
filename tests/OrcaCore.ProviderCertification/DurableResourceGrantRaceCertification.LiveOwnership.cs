@@ -112,10 +112,10 @@ public static partial class DurableResourceGrantRaceCertification
         var captured = new LiveAppend(queued, ct) { Inner = submitter.GetRequiredService<IWorkflowEventStore>() };
         var definitions = child ? new DurableDefinitionRegistry(submitter)
             : submitter.GetRequiredService<DurableDefinitionRegistry>();
-        var starts = new ProtectedLeaseVisits.StartOutcomes();
-        var starter = new DurableWorkflowRuntime(new DurableCommandProcessor(
+        var submission = new DurableCommandProcessor(
             waiting || queued ? captured : captured.Inner, submitter.GetRequiredService<IResourcePoolStore>())
-            { Definitions = definitions, DeadlineClock = TimeProvider.System }, definitions, TimeProvider.System, driverObserver: starts);
+            { Definitions = definitions, DeadlineClock = TimeProvider.System };
+        var starter = new DurableWorkflowRuntime(submission, definitions, TimeProvider.System);
         starter.RegisterDefinition(flow);
         var replacement = child
             ? new DurableWorkflowRuntime(processor, peerDefinitions, TimeProvider.System)
@@ -397,12 +397,11 @@ public static partial class DurableResourceGrantRaceCertification
 
         // A stalled host can end the starting visit after the admission commit, before the
         // body enters. Resume it up to the submitter's cut; the peer drives from there.
-        async Task<DurableWorkflowStartResult> StartToCutAsync()
+        async Task<StartOrGetResult> StartToCutAsync()
         {
-            var start = await starter.StartOrGetAsync<int, int>($"owner-{partition}", flow.DefinitionId, flow.DefinitionVersion, 1, ct);
-            if (paused.IsCompleted) return start;
-            starts.AssertResumable(flow.DefinitionId);
-            await ProtectedLeaseVisits.DriveAsync(starter, start.InstanceId, events, ct, () => paused.IsCompleted);
+            var start = await ProtectedLeaseVisits.StartAsync(submission, starter, $"owner-{partition}",
+                flow.DefinitionId, flow.DefinitionVersion, 1, DateTimeOffset.UtcNow, ct);
+            await ProtectedLeaseVisits.DriveAsync(starter, start.InstanceId!, events, ct, () => paused.IsCompleted);
             return start;
         }
     }
