@@ -21,11 +21,9 @@ public sealed class ProtectedLeaseVisitTests
     [Fact]
     public async Task RefusedEntry_IsNotResumed()
     {
-        var refusals = 0;
         var error = await Assert.ThrowsAnyAsync<XunitException>(() => RunAsync(services =>
-            ResourceSettlementCertification.RunLiveConfirmationAsync(services, null, refusedOnce: () => refusals++)));
-        Assert.Equal(1, refusals);
-        Assert.Contains("BudgetExhausted", error.Message, StringComparison.Ordinal);
+            ResourceSettlementCertification.RunLiveConfirmationAsync(services, null, refuseEntry: true)));
+        Assert.Contains("still owns this coordinate", error.Message, StringComparison.Ordinal);
     }
 
     // An early retry reports a refusal together with the progress made before it.

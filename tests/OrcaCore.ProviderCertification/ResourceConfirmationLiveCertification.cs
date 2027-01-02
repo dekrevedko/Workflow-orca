@@ -19,7 +19,7 @@ public static class ResourceConfirmationLiveCertification
 public static partial class ResourceSettlementCertification
 {
     internal static async Task RunLiveConfirmationAsync(Func<IServiceCollection> services, Type? providerType,
-        bool withDeadline = false, bool advanceParent = false, bool oneCommandVisits = false, Action? refusedOnce = null)
+        bool withDeadline = false, bool advanceParent = false, bool oneCommandVisits = false, bool refuseEntry = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(2));
@@ -29,18 +29,19 @@ public static partial class ResourceSettlementCertification
         var actor = f.Actor(); f.Budget = null; var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); f.Finally.Add(() => resume.TrySetResult());
         IDisposable? busy = null; f.Finally.Add(() => busy?.Dispose());
-        // One local refusal of the entry that follows the committed admission.
-        if (refusedOnce is not null) actor.Segment = outcome =>
+        // Refuse the entry that follows the committed admission once, then allow it. A stalled
+        // segment reports the same outcome, so free the step only after one that ended in time.
+        var limit = DurableDriverBudget.Default.ForSharedTurn().MaxSegmentDuration;
+        actor.Segment = segment =>
         {
-            if (busy is null || outcome != nameof(DurableSegmentOutcome.BudgetExhausted)) return;
-            busy.Dispose(); busy = null; refusedOnce();
+            if (busy is null || segment.Outcome != nameof(DurableSegmentOutcome.BudgetExhausted) || segment.Duration >= limit) return;
+            busy.Dispose(); busy = null;
         };
-        var refuse = refusedOnce is not null;
         actor.After = async (cut, ct) =>
         {
-            if (refuse && cut.Batch.Checkpoint?.LastStepPath?.EndsWith(":attempt-admission", StringComparison.Ordinal) == true)
+            if (refuseEntry && cut.Batch.Checkpoint?.LastStepPath?.EndsWith(":attempt-admission", StringComparison.Ordinal) == true)
             {
-                refuse = false;
+                refuseEntry = false;
                 busy = Assert.IsAssignableFrom<IDisposable>(actor.Processor.TryEnterStep(cut.Batch.StreamId.InstanceId, ct));
             }
             if (f.Lease is null || cut.Batch.Checkpoint is not { } cp) return;

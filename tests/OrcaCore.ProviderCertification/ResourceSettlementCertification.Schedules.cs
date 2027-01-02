@@ -45,7 +45,7 @@ public static partial class ResourceSettlementCertification
             () => actor.Cuts.Last(cut => cut.Batch.StreamId.InstanceId.Equals(instance)).Batch, f.Ct,
             until: () => until?.IsCompleted == true, prior: first);
         if (until?.IsCompleted == true) return;
-        Assert.Equal(DurableSegmentOutcome.Terminal, result.Outcome);
+        Assert.True(result.Outcome == DurableSegmentOutcome.Terminal, $"Unfinished visit: {result}");
         Assert.Equal(WorkflowInstanceStatus.Completed, await StatusAsync());
 
         async Task<WorkflowInstanceStatus?> StatusAsync() =>

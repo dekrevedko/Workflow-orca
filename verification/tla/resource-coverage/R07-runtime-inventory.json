@@ -64,11 +64,11 @@
     },
     {
       "path": "scripts/verification/test_resource_settlement_controls.py",
-      "sha256": "505474e48cd1c521f168d72efcdd117adc1f9db477afa7156b5db934d54a19e1"
+      "sha256": "603b617e7daaac9f49f94942d83bb33730e4ceccce74e883362640848c9e0d6c"
     },
     {
       "path": "scripts/verification/test_resource_settlement_qualification.py",
-      "sha256": "c69545d9e935951e428f9b9446ff2a86c024ce461f2580e66550186ba8f307a8"
+      "sha256": "faee0c01cf33c2aea8def19f1af9121c41bb1110b82cb3676fd996843ccbf73c"
     },
     {
       "path": "src/OrcaCore.Durable.Hosting/DurableHostPolicyOptions.cs",
@@ -576,7 +576,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceConfirmationLiveCertification.cs",
-      "sha256": "b2fe3d9b4f97a6a51eb74ae1ac3cb8b38b585de992c0002a8777b7f466ba9eb4"
+      "sha256": "bc5f5b6f2bfd368c34679073b6e4fcedfbc81fe833f46fafc7f17891a3f183b1"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceGovernanceStoreCertificationTests.cs",
@@ -672,7 +672,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Schedules.cs",
-      "sha256": "798acbe817997fd3debda7d2b506ce83b0bc3c08cbc63d6421c72747a92d4470"
+      "sha256": "3adaa0750cc7817e7f3ba352d8c265be9ebec727e4940ac1d1fcff3517097147"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.TerminalFlanks.cs",
@@ -684,7 +684,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.cs",
-      "sha256": "b60c96ad4a36dca0ac7b37f1ec488490bc19f9bb8a3e05bdedd30138eed5317a"
+      "sha256": "ea3a6e3045174428495da93c5cf6d2062552f07f9c0ae42c3b568df4c3460727"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementProcessCertification.Controller.cs",

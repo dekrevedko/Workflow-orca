@@ -311,7 +311,7 @@ public static partial class ResourceSettlementCertification
     private sealed class SegmentObserver(Actor actor) : IDurableDriverObserver
     {
         public ValueTask OnSegmentCompletedAsync(DurableDriverSegmentObservation observation, CancellationToken cancellationToken)
-        { actor.Segment?.Invoke(observation.Outcome); return ValueTask.CompletedTask; }
+        { actor.Segment?.Invoke(observation); return ValueTask.CompletedTask; }
         public ValueTask OnContinuationStartedAsync(DurableContinuationObservation observation, CancellationToken cancellationToken) => ValueTask.CompletedTask;
     }
 
@@ -327,7 +327,7 @@ public static partial class ResourceSettlementCertification
         internal readonly ConcurrentQueue<NativeCut> Cuts = new();
         internal Func<ProviderCommitBatch, CancellationToken, Task>? Before { get; set; }
         internal Func<NativeCut, CancellationToken, Task>? After;
-        internal Action<string>? Segment;
+        internal Action<DurableDriverSegmentObservation>? Segment;
         internal Actor(Fixture f, DurableCommandRuntime? shared)
         {
             Fixture = f; Host = f.Root(); Port = new(f) { Inner = f.EventStore };
