@@ -1,0 +1,73 @@
+#if !A
+using System.Diagnostics;
+using S=WorkflowInstanceStatus;
+using T=LifecycleTrigger;
+using P=ConfirmationState;
+using Q=ConfirmationSignal;
+using L=DurableLeaseObligationPhase;
+using O=OutboxRecordState;
+
+if(args.Length==0) {Check.Verify();return;}
+int count=int.Parse(args[0]),workers=int.Parse(args[1]);
+const int n=120000;
+GC.Collect();
+long before=GC.GetTotalMemory(true);
+long start=Stopwatch.GetTimestamp();
+var engines=new Engine[workers];
+for(int j=0;j<workers;j++)engines[j]=Engine.Create();
+var instances=Enumerable.Range(0,count).Select(i=>new Input(i&15)).ToArray();
+long cold=Stopwatch.GetTimestamp()-start;
+long resident=GC.GetTotalMemory(true)-before;
+var sums=new long[workers];
+var allocations=new long[workers];
+var elapsed=new long[workers];
+var latency=new long[workers*n];
+using var sync=new Barrier(workers);
+var threads=new Thread[workers];
+for(int j=0;j<workers;j++){
+    int index=j;
+    threads[j]=new Thread(()=>{
+        var e=engines[index];
+        long sum=0;
+        int len=count/workers;
+        for(int i=0;i<50000;i++)sum+=Call(e,i);
+        sync.SignalAndWait();
+        long b=GC.GetAllocatedBytesForCurrentThread(),t=Stopwatch.GetTimestamp();
+        for(int i=0;i<n;i++)
+            sum+=Call(e,instances[index*len+i%len].Key+i/len);
+        elapsed[index]=Stopwatch.GetTimestamp()-t;
+        allocations[index]=GC.GetAllocatedBytesForCurrentThread()-b;
+        sync.SignalAndWait();
+        for(int i=0;i<n;i++){
+            int key=instances[index*len+i%len].Key+i/len;
+            long a=Stopwatch.GetTimestamp();
+            sum+=Call(e,key);
+            latency[n*index+i]=Stopwatch.GetTimestamp()-a;
+        }
+        sums[index]=sum;
+    });
+    threads[j].Start();
+}
+foreach(var thread in threads)thread.Join();
+Array.Sort(latency);
+Console.WriteLine($"{count},{workers},{Stopwatch.Frequency},{cold},{resident},{n*workers},{elapsed.Max()},{allocations.Sum()},{latency[(latency.Length*95+99)/100-1]},{sums.Sum()}");
+GC.KeepAlive(instances);
+static int Call(Engine e,int i)=>(i&15) switch {
+    0=>(int)e.Workflow(S.Pending,T.Start).Why,
+    1=>(int)e.Workflow(S.Completed,T.Start).Why,
+    2=>(int)e.Workflow(S.Waiting,T.Timeout).Why,
+    3=>(int)e.Workflow(S.Running,T.Fail).Why,
+    4=>(int)e.Publication(P.PendingRepair,Q.OwnerBusy).Why,
+    5=>(int)e.Publication(P.CorrectingLegacyId,Q.Committed).Why,
+    6=>(int)e.Publication(P.Deferred,Q.Stale).Why,
+    7=>(int)e.Publication(P.PendingRepair,Q.Stale).Why,
+    8=>(int)e.Lease(L.Quarantined,Proof.Exact).Why,
+    9=>(int)e.Lease(L.Quarantined,Proof.Foreign).Why,
+    10=>(int)e.Lease(L.Quarantined,Proof.Missing).Why,
+    11=>(int)e.Lease(L.Released,Proof.Exact).Why,
+    12=>(int)e.Settle(O.Claimed,ActionId.Mark,new(true,true,true,true,true)).Why,
+    13=>(int)e.Settle(O.Claimed,ActionId.Release,new(true,true,true,false,true)).Why,
+    14=>(int)e.Settle(O.Claimed,ActionId.Poison,new(false,true,true,true,true)).Why,
+    _=>(int)e.Settle(O.Claimed,ActionId.Retry,new(true,false,true,true,true)).Why };
+readonly record struct Input(int Key);
+#endif

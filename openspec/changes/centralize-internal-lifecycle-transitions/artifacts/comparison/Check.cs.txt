@@ -1,0 +1,89 @@
+#if !A
+using S=WorkflowInstanceStatus;
+using T=LifecycleTrigger;
+using P=ConfirmationState;
+using Q=ConfirmationSignal;
+using L=DurableLeaseObligationPhase;
+using O=OutboxRecordState;
+static class Check
+{
+    static void Require(bool ok) { if (!ok) throw new InvalidOperationException("oracle mismatch"); }
+    internal static void Verify()
+    {
+        var e=Engine.Create();
+        int workflow=0,election=0,publish=0,lease=0,outbox=0;
+        foreach(var s in Enum.GetValues<S>())foreach(var t in Enum.GetValues<T>())
+        {
+            S? expected=(s,t) switch {
+                (S.Pending,T.Start) or (S.Waiting,T.Unpark or T.MatchWait)=>S.Running,
+                (S.Running,T.Park or T.EnterWait)=>S.Waiting,
+                (S.Running,T.Complete)=>S.Completed,
+                (S.Running,T.Fail)=>S.Failed,
+                (S.Running or S.Waiting or S.CancellationRequested,T.Cancel)=>S.Cancelled,
+                (S.Running or S.Waiting or S.CancellationRequested,T.Timeout)=>S.TimedOut,
+                (S.Running or S.Waiting or S.CancellationRequested,T.Terminate)=>S.Terminated,
+                _=>null };
+            var got=e.Workflow(s,t);
+            Require(got.Target==expected && got.Allowed==expected.HasValue && got==e.Workflow(s,t));
+            Require(got.Why==(expected.HasValue?Reason.Trigger:Reason.Illegal));
+            workflow++;
+        }
+        for(int i=0;i<32;i++) {
+            bool bit(int b)=>(i&(1<<b))!=0;
+            var order=InstanceDecisionOrder.Elect(bit(0),bit(1),bit(2),bit(3),bit(4));
+            int rank=0;while(rank<5 && !bit(rank))rank++;
+            Require((int)order==rank);
+            election++;
+        }
+        foreach(var p in Enum.GetValues<P>())foreach(var q in Enum.GetValues<Q>())
+        {
+            var a=e.Publication(p,q);
+            bool ok=Reference.CanTransition(p,q,out var next);
+            Require(a.Allowed==ok && a.Target==(ok?next:(P?)null));
+            Require(a.Why==(!ok?Reason.Illegal:q==Q.Stale?Reason.Stale:q==Q.Committed?Reason.Committed:Reason.Busy));
+            publish++;
+        }
+        foreach(var l in Enum.GetValues<L>())foreach(var proof in Enum.GetValues<Proof>())
+        {
+            var got=e.Lease(l,proof);
+            var expected=default(Decision<L>);
+            if(l==L.Quarantined) {
+                if(proof==Proof.Exact)expected=new(Kind.Apply,L.Released,Reason.Confirmed);
+                if(proof==Proof.Foreign)expected=new(Kind.Reject,null,Reason.Foreign);
+                if(proof==Proof.Missing)expected=new(Kind.Revalidate,null,Reason.ProofMissing);
+            }
+            if(l==L.Released && proof==Proof.Exact)expected=new(Kind.Satisfied,null,Reason.Replay);
+            if(l==L.Held && proof==Proof.TicketLoss)expected=new(Kind.Apply,L.LeaseLost,Reason.Lost);
+            Require(got==expected);lease++;
+        }
+        foreach(var s in Enum.GetValues<O>())foreach(var a in Enum.GetValues<ActionId>())for(int i=0;i<32;i++)
+        {
+            var f=new Claim((i&1)!=0,(i&2)!=0,(i&4)!=0,(i&8)!=0,(i&16)!=0);
+            var got=e.Settle(s,a,f);
+            bool valid=s==O.Claimed && (i&7)==7 && ((i&24)!=16 || a==ActionId.Release);
+            var to=a==ActionId.Mark?O.Dispatched:a==ActionId.Poison?O.Poisoned:O.Retryable;
+            var why=a==ActionId.Mark?Reason.Delivered:a==ActionId.Poison?Reason.Poison:a==ActionId.Release?Reason.Released:Reason.Failure;
+            Require(got==(valid?new Decision<O>(Kind.Apply,to,why):default));
+            outbox++;
+        }
+        Require(e.Workflow((S)999,T.Start)==default && e.Workflow(S.Running,(T)999)==default);
+        Require(!e.Settle(O.Claimed,ActionId.Mark,new(false,true,true,true,true)).Allowed);
+        Require(!e.Lease(L.Quarantined,Proof.Missing).Allowed);
+        Require(!e.Workflow(S.Completed,T.Start).Allowed);
+#if B || C
+        for(int i=0;i<2;i++)
+        {
+            Rule<S,T,int>[] rules=[
+                new(S.Pending,T.Start,Decision<S>.Move(S.Running,Reason.Trigger),static n=>n>0),
+                new(S.Pending,T.Start,Decision<S>.Move(S.Running,Reason.Trigger),static n=>n<10)];
+            if(i==1) Array.Reverse(rules);
+            var bad=new Matcher<S,T,int>(rules);
+            bool rejected=false;
+            try {bad.Decide(S.Pending,T.Start,5);}catch(InvalidOperationException){rejected=true;}
+            Require(rejected && bad.Decide(S.Pending,T.Start,12).Allowed);
+        }
+#endif
+        Console.WriteLine($"workflow={workflow} election={election} publication={publish} lease={lease} claim={outbox} OK");
+    }
+}
+#endif

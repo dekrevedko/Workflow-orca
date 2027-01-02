@@ -1,0 +1,10 @@
+arm,mode,bytes,exitCode,result
+B,aot,3055104,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+B,jit,80767484,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+B,trim,20310539,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+C,aot,1345536,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+C,jit,80593382,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+C,trim,20248053,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+Control,aot,1180160,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+Control,jit,80588262,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
+Control,trim,20222965,0,workflow=90 election=32 publication=24 lease=36 claim=640 OK
