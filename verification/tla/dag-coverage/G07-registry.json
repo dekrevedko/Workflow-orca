@@ -1055,6 +1055,7 @@
         "OrcaCore.Engine.Durable.Tests.Driver.DurableContinuationWakeTests.WaitingReaderAndPulseFloodRetainOneRescan",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableDeadlineWinnerRaceTests.SelectedTimeout_RemainsWinnerWhenPostSelectionWorkCompletesExecution",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableDeadlineWinnerRaceTests.TimeoutWinnerSelector_SelectsOnceAndDoesNotReobserveTaskCompletion",
+        "OrcaCore.Engine.Durable.Tests.Driver.DurableFailureProvenanceTests.BranchStateCodecFault_StaysWithTheRecoveryPolicy",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableFailureProvenanceTests.SelectedParallel_WhenAllOutcomesPreservesOrderedFailureProvenance",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableOwnerElectionTests.ACommittedRetryCanBeCancelledOrAdmittedOnlyAfterCapacityIsReserved(delay: 0, stop: False)",
         "OrcaCore.Engine.Durable.Tests.Driver.DurableOwnerElectionTests.ACommittedRetryCanBeCancelledOrAdmittedOnlyAfterCapacityIsReserved(delay: 0, stop: True)",
