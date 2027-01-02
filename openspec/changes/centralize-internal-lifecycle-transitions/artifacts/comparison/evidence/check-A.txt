@@ -1,0 +1,4 @@
+duplicate Start at Running: CanFire=True, expected CanTransition=False
+after duplicate Running
+after failed entry Running
+raw pairs=90, no native typed reason/target from CanFire. Direct adapter-free arm withheld.

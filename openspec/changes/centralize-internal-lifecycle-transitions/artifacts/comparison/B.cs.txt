@@ -1,0 +1,33 @@
+using Stateless;
+
+// A worker owns the scratch machine. A call never writes workflow state.
+sealed class Matcher<S,T,F> where S:struct,Enum where T:struct,Enum
+{
+    readonly record struct Slot(S Source, Decision<S> Selection);
+    readonly StateMachine<Slot,T> machine;
+    Slot slot;
+    F facts = default!;
+    internal Matcher(Rule<S,T,F>[] rules)
+    {
+        machine = new(() => slot, x => slot = x, FiringMode.Immediate);
+        machine.OnUnhandledTrigger((_,_) => slot = default);
+        foreach (var rule in rules)
+        {
+            var config = machine.Configure(new(rule.From, default));
+            var dest = new Slot(rule.From,rule.Result);
+            if (rule.Guard is null) config.Permit(rule.Trigger,dest);
+            else config.PermitIf(rule.Trigger,dest,()=>rule.Guard(facts));
+        }
+    }
+    internal Decision<S> Decide(S from,T trigger,F input)
+    {
+        slot = new(from, default);
+        facts = input;
+        try
+        {
+            machine.Fire(trigger);
+            return slot.Selection;
+        }
+        finally { facts = default!; slot = default; }
+    }
+}

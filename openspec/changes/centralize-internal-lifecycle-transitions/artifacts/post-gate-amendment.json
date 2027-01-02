@@ -1,0 +1,56 @@
+{
+  "change": "centralize-internal-lifecycle-transitions",
+  "stage": "ApprovedPending",
+  "approvedProposal": "c7e7dc2a55a1146a942cc2a82be7388edd1e1b75",
+  "reviewedProposalTree": "68ca07a56a9632eb2953772e2acd4b2414826a13",
+  "approval": "Owner authorized adoption following independent approval of this exact proposal and the paired amendments.",
+  "contracts": "artifacts/contracts.md",
+  "contractSha256": "26fd9590b4381b222e1c4609155b97467d1e682ab909e2e558dc2341ba85c526",
+  "numbered": [
+    "CR-082",
+    "AC-711"
+  ],
+  "requirements": [
+    {
+      "capability": "quality-and-verification",
+      "operation": "ADDED",
+      "requirement": "Internal lifecycle rules have independent executable transition coverage",
+      "blockSha256": "79ac8c506dd5f83ca1c739d9737d419541455884f97bac45adf8378b9c36bc0e"
+    },
+    {
+      "capability": "state-driven-runtime",
+      "operation": "ADDED",
+      "requirement": "Internal transition checks and application share one decision",
+      "blockSha256": "b8a74d52dd4de5c6a3701fda2e5b3f0695944b03ee776bfbec19db1ee4e27409"
+    }
+  ],
+  "canonicalEdits": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/internal-lifecycle-canonical.json",
+  "canonicalTasks": [
+    "1.1",
+    "1.2"
+  ],
+  "comparisonTasks": [
+    "1.3",
+    "1.4",
+    "1.5",
+    "1.6",
+    "1.7"
+  ],
+  "implementationTasks": [
+    "2.1",
+    "2.2",
+    "2.3",
+    "2.4",
+    "2.5",
+    "3.1",
+    "3.2",
+    "4.1",
+    "4.2"
+  ],
+  "verificationTasks": [
+    "5.1",
+    "5.2"
+  ],
+  "formattingRevision": "The integration with master 1f3014f2 moves one existing sentence of the state-driven-runtime requirement into its last scenario for strict OpenSpec 2.4 validation. The requirement hash above includes that move. The provenance hash identifies the original adoption record.",
+  "provenanceSha256": "54598bd7f7a33d10d8382392dd237afb845fd837f550c455e7c7c993c508998f"
+}
