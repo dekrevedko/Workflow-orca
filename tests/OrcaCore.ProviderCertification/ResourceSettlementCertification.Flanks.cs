@@ -24,7 +24,15 @@ public static partial class ResourceSettlementCertification
     private static async Task CleanRetryAsync(Fixture f)
     {
         var first = f.Actor();
-        var running = StartOwnerAsync(f, first, toCompletion: f.Schedule != Case.CleanDelayedRetry);
+        // The delayed case stops at its committed retry timer, which only the clock can fire.
+        var delayed = f.Schedule == Case.CleanDelayedRetry ? new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) : null;
+        if (delayed is not null)
+            first.After = (cut, _) =>
+            {
+                if (cut.Batch.Events.OfType<WorkflowTimerScheduledEvent>().Any()) delayed.TrySetResult();
+                return Task.CompletedTask;
+            };
+        var running = StartOwnerAsync(f, first, toCompletion: delayed is null, until: delayed?.Task);
         if (f.Schedule == Case.CleanDelayedRetry)
         {
             await running;

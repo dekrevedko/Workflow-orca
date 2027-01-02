@@ -21,18 +21,26 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
         failure is { Code: "WF-LEGACY-LIFECYCLE", Occurrence: FailureOccurrence.Root } &&
         failure.Message.IndexOf(": ", StringComparison.Ordinal) > 0;
 
-    // A settlement checkpoint keeps only the failure, and another worker may publish it. An
-    // unhandled root failure has no causes, so repeating an authored look-alike as its own
-    // cause keeps the two apart without changing the stored schema or the unhandled bytes.
+    // Settlement can resume on another worker. A root step has no causes, so a fixed-size
+    // marker distinguishes an authored lifecycle failure without copying a potentially large
+    // message. Keep the legacy unhandled checkpoint bytes unchanged (AC-626).
+    private static readonly FiberFailure AuthoredMarker = new("WF-LEGACY-LIFECYCLE", "Authored lifecycle failure");
+
     private static FiberFailure HoldFailure(FiberFailure failure, bool legacyRoot) =>
         !legacyRoot && LooksLikeLegacyRoot(failure)
-            ? new(failure.Code, failure.Message, [failure], failure.AuthoredLocation, failure.Occurrence)
+            ? new(failure.Code, failure.Message, [AuthoredMarker], failure.AuthoredLocation, failure.Occurrence)
             : failure;
 
-    // Checkpoints written before this distinction have no cause and publish as before.
-    private static (FiberFailure Failure, bool LegacyRoot) RestoreFailure(FiberFailure held) =>
-        !LooksLikeLegacyRoot(held) ? (held, false) :
-        held.Causes is [var authored] ? (authored, false) : (held, true);
+    private static (FiberFailure Failure, bool LegacyRoot) RestoreFailure(FiberFailure held)
+    {
+        if (!LooksLikeLegacyRoot(held)) return (held, false);
+        // Older workers wrote no marker. Preserve the original interpretation for those records.
+        if (held.Causes.Count == 0) return (held, true);
+        if (held.Causes is [var marker] && marker.Code == AuthoredMarker.Code &&
+            marker.Message == AuthoredMarker.Message && marker.Causes.Count == 0)
+            return (new(held.Code, held.Message, null, held.AuthoredLocation, held.Occurrence), false);
+        return (held, false);
+    }
 
     private static bool NeedsQuarantine(DurableOwnedObligationState lease) =>
         lease.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld) ||

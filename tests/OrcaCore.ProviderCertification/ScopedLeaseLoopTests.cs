@@ -144,9 +144,12 @@ public sealed class ScopedLeaseLoopTests
     [InlineData(": bad", false)]
     [InlineData("bad", false)]
     [InlineData("Order: bad", true)]
+    [InlineData("Order: ", false, 2_200_000)]
     [Trait("Requirement", "CR-081")]
-    public async Task FailureHeldForSettlementKeepsItsMeaning(string message, bool unhandled)
+    public async Task FailureHeldForSettlementKeepsItsMeaning(string message, bool unhandled, int padding = 0)
     {
+        // A single copy fits the default 4 MiB envelope. Duplicating it would prevent settlement.
+        message += new string('x', padding);
         var token = TestContext.Current.CancellationToken;
         var pool = ResourcePoolName.Create("held-failure");
         var definition = Workflow.Durable<int>(DefinitionId.New(), DefinitionVersion.Initial).Init<int>(value => value)

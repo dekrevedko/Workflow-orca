@@ -256,8 +256,11 @@ public static partial class DurableResourceGrantRaceCertification
                         EventId = EventId.Create("accepted"), EventName = "payment",
                         EventContractVersion = payment.Version.Value, CorrelationId = correlation,
                         OccurredAt = clock.Now, Route = new DurableEventRouteEnvelope { Kind = InboxRouteKinds.Direct, InstanceId = id }
-                    }, ct);
+                    }, ct, driveAfterDelivery: false);
                     Assert.Equal(DurableCommandOutcome.Committed, result.Outcome);
+                    // The same visit the delivery makes, driven here so that its result is known.
+                    var visit = await ProtectedLeaseVisits.DriveAsync(replacement, id, events, ct);
+                    Assert.True(visit.Outcome == DurableSegmentOutcome.Terminal, $"Unfinished visit: {visit}");
                     projection.Resume.TrySetResult();
                     var after = await pending;
                     Assert.Empty(after.ActiveWaits);

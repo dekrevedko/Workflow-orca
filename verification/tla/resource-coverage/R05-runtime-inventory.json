@@ -156,7 +156,7 @@
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/Fixtures/package-source-provenance.json",
-      "sha256": "76bc3d1141165b3389c9915d2382a6f79448fa6ed5b6c1bec4c198b258f26b16"
+      "sha256": "b56d91c07515159102be6265272752ea425c3b8e2b749e2bd83309b0365f01e1"
     },
     {
       "path": "tests/OrcaCore.DeveloperSurface.Guards/OpenSpecCorpusGuards.DurableResumeMetadata.cs",
@@ -268,7 +268,7 @@
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Flanks.cs",
-      "sha256": "aff54e641485a701c2f58ee097dd699c835b3d42a4296b7976e22d00da97650d"
+      "sha256": "d64f6c8945a503bfb33f022274ea9bd82875558b39426c93e98d8c516ac8bff9"
     },
     {
       "path": "tests/OrcaCore.ProviderCertification/ResourceSettlementCertification.Schedules.cs",
@@ -392,7 +392,7 @@
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Driver/DurableFiberDriverExecutor.LeaseFailure.cs",
-      "sha256": "daffb61e8ff640473dbdecdb5f51af445cdf462343a513406560e75c0f4f57a6"
+      "sha256": "fa4b33c74e2a1322a52987a08ef4a30fe7aa1597a8b49a7220c817f381fab586"
     },
     {
       "path": "src/OrcaCore.Engine.Durable/Execution/DurableCommandProcessor.ControlSettlement.cs",
