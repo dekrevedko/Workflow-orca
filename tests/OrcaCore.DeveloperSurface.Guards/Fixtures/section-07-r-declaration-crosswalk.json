@@ -3,10 +3,10 @@
   "sourceBaseline": "d76192f089dd07f68e310c21fe4e5a38dd93cf7f",
   "targetBase": "287fbde74681c015235d76f6498c031addfd9ac1",
   "accounting": {
-    "physicalFiles": 828,
-    "physicalDeclarations": 2870,
-    "activeFiles": 664,
-    "activeDeclarations": 2141,
+    "physicalFiles": 829,
+    "physicalDeclarations": 2878,
+    "activeFiles": 665,
+    "activeDeclarations": 2149,
     "maintenanceOnlyFiles": 8,
     "maintenanceOnlyDeclarations": 41,
     "compileExcludedFiles": 131,
@@ -1451,7 +1451,7 @@
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableFailureProvenanceTests.cs",
       "ownerProject": "tests/OrcaCore.Engine.Durable.Tests/OrcaCore.Engine.Durable.Tests.csproj",
       "status": "active",
-      "declarations": 1
+      "declarations": 2
     },
     {
       "source": "tests/OrcaCore.Engine.Durable.Tests/Driver/DurableFiberEnvelopeMapperTests.cs",
@@ -2825,7 +2825,7 @@
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/StructuralFailureTests.cs",
       "ownerProject": "tests/OrcaCore.Integration.Tests/OrcaCore.Integration.Tests.csproj",
       "status": "active",
-      "declarations": 5
+      "declarations": 6
     },
     {
       "source": "tests/OrcaCore.Integration.Tests/CurrentSurface/SubscriptionRebusTests.cs",
@@ -3539,7 +3539,7 @@
       "source": "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 34
+      "declarations": 36
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/GovernanceRetryCertificationTests.cs",
@@ -3866,6 +3866,12 @@
       "declarations": 0
     },
     {
+      "source": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisitTests.cs",
+      "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
+      "status": "active",
+      "declarations": 3
+    },
+    {
       "source": "tests/OrcaCore.ProviderCertification/ProtectedLeaseVisits.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
@@ -4151,7 +4157,7 @@
       "source": "tests/OrcaCore.ProviderCertification/ScopedLeaseLoopTests.cs",
       "ownerProject": "tests/OrcaCore.ProviderCertification/OrcaCore.ProviderCertification.csproj",
       "status": "active",
-      "declarations": 2
+      "declarations": 3
     },
     {
       "source": "tests/OrcaCore.ProviderCertification/Section7GovernanceScenarioHost.cs",

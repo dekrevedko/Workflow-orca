@@ -9,10 +9,38 @@ namespace OrcaCore.Engine.Durable.Driver;
 
 internal sealed partial class DurableFiberDriverExecutor<TState>
 {
-    private static string FailureSummary(FiberFailure failure) =>
-        failure.Code == "WF-LEGACY-LIFECYCLE" && failure.Message.IndexOf(": ", StringComparison.Ordinal) is > 0 and var split
-            ? $"WF-STEP-UNHANDLED: {failure.Message[(split + 2)..]}"
+    // AC-626 stores an unhandled root exception as WF-LEGACY-LIFECYCLE with "TypeName: message".
+    // An authored lifecycle error can have the same code and text, so only the caller can tell
+    // them apart. The text alone never decides how a new failure is reported.
+    private static string FailureSummary(FiberFailure failure, bool legacyRoot) =>
+        legacyRoot
+            ? $"WF-STEP-UNHANDLED: {failure.Message[(failure.Message.IndexOf(": ", StringComparison.Ordinal) + 2)..]}"
             : $"{failure.Code}: {failure.Message}";
+
+    private static bool LooksLikeLegacyRoot(FiberFailure failure) =>
+        failure is { Code: "WF-LEGACY-LIFECYCLE", Occurrence: FailureOccurrence.Root } &&
+        failure.Message.IndexOf(": ", StringComparison.Ordinal) > 0;
+
+    // Settlement can resume on another worker. A root step has no causes, so a fixed-size
+    // marker distinguishes an authored lifecycle failure without copying a potentially large
+    // message. Keep the legacy unhandled checkpoint bytes unchanged (AC-626).
+    private static readonly FiberFailure AuthoredMarker = new("WF-LEGACY-LIFECYCLE", "Authored lifecycle failure");
+
+    private static FiberFailure HoldFailure(FiberFailure failure, bool legacyRoot) =>
+        !legacyRoot && LooksLikeLegacyRoot(failure)
+            ? new(failure.Code, failure.Message, [AuthoredMarker], failure.AuthoredLocation, failure.Occurrence)
+            : failure;
+
+    private static (FiberFailure Failure, bool LegacyRoot) RestoreFailure(FiberFailure held)
+    {
+        if (!LooksLikeLegacyRoot(held)) return (held, false);
+        // Older workers wrote no marker. Preserve the original interpretation for those records.
+        if (held.Causes.Count == 0) return (held, true);
+        if (held.Causes is [var marker] && marker.Code == AuthoredMarker.Code &&
+            marker.Message == AuthoredMarker.Message && marker.Causes.Count == 0)
+            return (new(held.Code, held.Message, null, held.AuthoredLocation, held.Occurrence), false);
+        return (held, false);
+    }
 
     private static bool NeedsQuarantine(DurableOwnedObligationState lease) =>
         lease.LeasePhase == nameof(DurableLeaseObligationPhase.AmbiguousHeld) ||
@@ -96,11 +124,14 @@ internal sealed partial class DurableFiberDriverExecutor<TState>
                 LeaseTickets = DurableLeaseGrantAuthority.Retain(evidence.ReleasedTickets),
                 Settlement = null
             };
-            if (resumed.Failure is { } failure)
+            if (resumed.Failure is { } held)
+            {
+                var (failure, legacyRoot) = RestoreFailure(held);
                 return await PublishFailureAsync(context, execution, resumed, plan.GetInstruction(resumed.InstructionId),
-                    state, leases, version, null, failure,
+                    state, leases, version, null, failure, legacyRoot,
                     intent.Operation is null ? null : StepOperationId.Parse(intent.Operation),
                     intent.Attempt, false, token).ConfigureAwait(false);
+            }
             return await PublishLeaseExitAsync(context, execution, resumed, state, leases, lease, version, token)
                 .ConfigureAwait(false);
         }

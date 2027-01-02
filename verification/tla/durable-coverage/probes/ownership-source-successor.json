@@ -60,7 +60,7 @@
     },
     "tests/OrcaCore.ProviderCertification/EventStoreCertificationTests.cs": {
       "historical": "4ed72727d0c0d3c20b0f1674efb74d44e8e8d0f39f89b9d0c1a2d907e9dd7d02",
-      "current": "c9163e0d9d0789b3efa8c48fca7044d5483eab3dea90afe6ca6dc0ebb837f995"
+      "current": "4efcea8d602fc9895467c503fc9c048ad80809c9e6c71c5582e275f9fb0930eb"
     },
     "tests/OrcaCore.TestSupport/Providers/FakeWorkflowEventStore.cs": {
       "historical": "63f3506358829a40e8ac7c2ae94b2215a118afd80b2f456552e7e25984d0b7ad",

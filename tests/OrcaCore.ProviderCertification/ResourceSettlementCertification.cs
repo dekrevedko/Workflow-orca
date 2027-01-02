@@ -122,6 +122,7 @@ public static partial class ResourceSettlementCertification
         internal ResourcePoolTicket[] EligibleTerminalTickets = [];
         internal Action? BeforeBodyFactory;
         internal GovernanceReadProbe? GovernanceProbe;
+        internal DurableDriverBudget? Budget; // For the next actor.
         internal string? Operation;
         internal DateTimeOffset Deadline1;
         internal Task<StepResult>? FirstAuthorTask;
@@ -220,7 +221,7 @@ public static partial class ResourceSettlementCertification
             });
             var host = collection.BuildServiceProvider(); roots.Add(host); return host;
         }
-        internal Actor Actor(DurableCommandRuntime? shared = null, bool singleCommand = false) => new(this, shared, singleCommand);
+        internal Actor Actor(DurableCommandRuntime? shared = null) => new(this, shared);
         internal async Task InitializeAsync(Type? providerType)
         {
             if (providerType is not null) await Host.GetServices<IHostedService>().Single(row => row.GetType().Assembly == providerType.Assembly).StartAsync(Ct);
@@ -307,6 +308,13 @@ public static partial class ResourceSettlementCertification
         }
     }
 
+    private sealed class SegmentObserver(Actor actor) : IDurableDriverObserver
+    {
+        public ValueTask OnSegmentCompletedAsync(DurableDriverSegmentObservation observation, CancellationToken cancellationToken)
+        { actor.Segment?.Invoke(observation); return ValueTask.CompletedTask; }
+        public ValueTask OnContinuationStartedAsync(DurableContinuationObservation observation, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    }
+
     private sealed class Actor
     {
         internal readonly Fixture Fixture;
@@ -319,7 +327,8 @@ public static partial class ResourceSettlementCertification
         internal readonly ConcurrentQueue<NativeCut> Cuts = new();
         internal Func<ProviderCommitBatch, CancellationToken, Task>? Before { get; set; }
         internal Func<NativeCut, CancellationToken, Task>? After;
-        internal Actor(Fixture f, DurableCommandRuntime? shared, bool singleCommand)
+        internal Action<DurableDriverSegmentObservation>? Segment;
+        internal Actor(Fixture f, DurableCommandRuntime? shared)
         {
             Fixture = f; Host = f.Root(); Port = new(f) { Inner = f.EventStore };
             Port.Append = async (batch, token) =>
@@ -372,8 +381,8 @@ public static partial class ResourceSettlementCertification
                 Definitions = bound ? Definitions : null
             };
             Runtime = new DurableWorkflowRuntime(Processor, Definitions, f.Clock.TimeProvider,
-                driverBudget: singleCommand || f.Schedule is Case.RequiredBoundaryAndIndependentWDrift or Case.ExpiryLosesToActiveLocalClaim or Case.CancellationRetiresReadyAdmission or Case.TerminationRetiresReadyAdmission or Case.TerminalWinnerRejectsPreparedEntry or Case.EntryValidationFailureAfterDeadline or Case.RunnableLosesToLiveRuntimeScope ? new(1, TimeSpan.FromSeconds(30)) : null,
-                projectionStore: f.ProjectionStore);
+                driverBudget: f.Budget ?? (f.Schedule is Case.RequiredBoundaryAndIndependentWDrift or Case.ExpiryLosesToActiveLocalClaim or Case.CancellationRetiresReadyAdmission or Case.TerminationRetiresReadyAdmission or Case.TerminalWinnerRejectsPreparedEntry or Case.EntryValidationFailureAfterDeadline or Case.RunnableLosesToLiveRuntimeScope ? new(1, TimeSpan.FromSeconds(30)) : null),
+                projectionStore: f.ProjectionStore, driverObserver: new SegmentObserver(this));
             Runtime.RegisterDefinition(f.OwnerDefinition); Runtime.RegisterDefinition(f.RivalDefinition);
         }
     }

@@ -24,7 +24,15 @@ public static partial class ResourceSettlementCertification
     private static async Task CleanRetryAsync(Fixture f)
     {
         var first = f.Actor();
-        var running = StartOwnerAsync(f, first, toCompletion: f.Schedule != Case.CleanDelayedRetry);
+        // The delayed case stops at its committed retry timer, which only the clock can fire.
+        var delayed = f.Schedule == Case.CleanDelayedRetry ? new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) : null;
+        if (delayed is not null)
+            first.After = (cut, _) =>
+            {
+                if (cut.Batch.Events.OfType<WorkflowTimerScheduledEvent>().Any()) delayed.TrySetResult();
+                return Task.CompletedTask;
+            };
+        var running = StartOwnerAsync(f, first, toCompletion: delayed is null, until: delayed?.Task);
         if (f.Schedule == Case.CleanDelayedRetry)
         {
             await running;
@@ -41,7 +49,7 @@ public static partial class ResourceSettlementCertification
             Assert.Single((await f.HistoryAsync()).OfType<WorkflowTimerFiredEvent>());
             var next = f.Actor(first.CommandRuntime);
             // The shared command runtime still records successful appends on the original port.
-            running = CompleteOwnerAsync(f, first, next.Runtime.DriveAsync(f.Owner, f.Ct));
+            running = CompleteAsync(f, first, f.Owner, next.Runtime.DriveAsync(f.Owner, f.Ct));
             f.Tasks.Add(running);
         }
         await AwaitSignalAsync(f, f.SecondEntered.Task, running, "R05.CleanRetryReachesOrdinal2: a definite ordinary failure admits the successful next ordinal");
