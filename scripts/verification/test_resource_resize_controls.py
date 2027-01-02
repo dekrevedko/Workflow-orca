@@ -62,7 +62,7 @@ def main():
     revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT).decode().strip()
     tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],cwd=ROOT).decode().strip()
     inventory=json.loads((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_text())
-    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='ee30a7c4b029a47c3417c63112da541565ee433eec6f08a25f7e20dfee64f2e3'
+    assert sha((ROOT/'verification/tla/resource-coverage/R02-runtime-inventory.json').read_bytes())=='e90d24e06b02b59b8e9ff498bddb0505ee32a0416cee7110b4cb4a0f7421dcf9'
     for entry in inventory['sourceInputs']:assert sha((ROOT/entry['path']).read_bytes())==entry['sha256'],entry['path']
     cases=[('RevokeOnShrink','MixedPoolDebt','AssertOriginalQueueTickets','R02.ShrinkRetainsTickets:'),
         ('FalseFreeOnRestore','MixedPoolDebt','QueueResizeAsync','R02.DebtBlocksAdmission:'),

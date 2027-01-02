@@ -16,12 +16,12 @@ internal static class ProtectedLeaseVisits
         Func<ProviderCommitBatch?> lastCommit, CancellationToken token, bool afterYield = false, Func<bool>? until = null,
         DurableSegmentResult? prior = null)
     {
-        // The caller made the first visit. Resume only what that visit allows.
+        // The caller made the first visit, which counts towards the bound. Resume only what it allows.
         if (prior is not null && (!CanResume(prior) || until?.Invoke() == true)) return prior;
         HashSet<OutboxRecordId> seen = [];
-        for (var turn = 0; turn < 16; turn++)
+        for (var turn = prior is null ? 0 : 1; turn < 16; turn++)
         {
-            if (afterYield || prior is not null || turn > 0)
+            if (afterYield || turn > 0)
             {
                 var batch = lastCommit();
                 Assert.NotNull(batch);
